@@ -5,7 +5,8 @@ Authors: Chung Thai Nguyen, Quang Dao
 -/
 module
 
-public import CompPoly.Fields.Binary.BF128Ghash.XPowTwoPowGcdCertificate
+public import CompPoly.Fields.Binary.BF128Ghash.Prelude
+import CompPoly.Data.Polynomial.RabinCertificateBinarySparse
 
 /-!
 # BinaryField128Ghash
@@ -31,6 +32,11 @@ For GHASH (`n=128`, `q=2`), the only prime factor of `128` is `2`.
 Thus, we only need to check:
 1. `P | (X^(2^128) + X)`   (Note: `-X = +X` in `GF(2)`)
 2. `EuclideanDomain.gcd(P, X^(2^64) + X) = 1`
+
+`ghashPoly_irreducible` discharges both conditions with one kernel evaluation of
+`CompPoly.RabinCert.BinarySparse.check`
+(`CompPoly/Data/Polynomial/RabinCertificateBinarySparse.lean`), with `ghashPoly` written as
+`modulus 128 [0, 1, 2, 7]` and one cofactor for `X^(2^64) + X`.
 
 ## References
 * [NIST-SP-800-38D] Dworkin, M. Recommendation for Block Cipher Modes of Operation:
@@ -122,27 +128,17 @@ lemma irreducible_of_rabin_128_passed_over_GF2 (P : Polynomial (ZMod 2))
   -- This provides the final False.
   exact (irreducible_iff.mp h_q_irr).1 (isUnit_of_dvd_one h_q_dvd_gcd)
 
-/-- `ghashPoly` is irreducible, using Rabin's Irreducibility Test:
-- `X_pow_2_pow_128_eq`: X^(2^128) = X (mod ghashPoly)
-- `rabin_gcd_condition_gHashPoly`: EuclideanDomain.gcd(X^(2^64) + X, ghashPoly) = 1 -/
+/-- `ghashPoly` is irreducible. It is `modulus 128 [0, 1, 2, 7]`, and the kernel evaluates the
+Boolean `CompPoly.RabinCert.BinarySparse.check` with the single cofactor for `128 / 2 = 64`, which
+`scripts/gen_rabin_certificate_binary_sparse.py 128 0 1 2 7` produces. -/
 theorem ghashPoly_irreducible : Irreducible ghashPoly := by
-  let : GCDMonoid (Polynomial (ZMod 2)) := by apply EuclideanDomain.gcdMonoid
-  apply irreducible_of_rabin_128_passed_over_GF2
-  · exact ghashPoly_natDegree
-  · -- Trace Condition: ghashPoly | X^(2^128) + X
-    have h_ghashPoly_monic : ghashPoly.Monic := by exact ghashPoly_monic
-    rw [← EuclideanDomain.mod_eq_zero]
-    -- (A + B) % P = 0 ↔ (A % P + B % P) % P = 0
-    rw [CanonicalEuclideanDomain.add_mod_eq (hn := ghashPoly_ne_zero)]
-    have h_X_mod_ghashPoly_eq_X : X % ghashPoly = X := by
-      rw [Polynomial.mod_eq_self_iff (hq0 := by exact ghashPoly_ne_zero)]
-      · simp only [degree_X, ghashPoly_degree, Nat.one_lt_ofNat]
-    -- Simplify X % P -> X (since deg(X) = 1 < 128)
-    rw [X_pow_2_pow_128_eq, add_comm]
-    rw [X_mod_ghashPoly]
-    simp only [CharTwo.add_self_eq_zero, EuclideanDomain.zero_mod]
-  · -- GCD Condition: ⊢ EuclideanDomain.gcd (X ^ 2 ^ 64 + X) ghashPoly = 1
-    apply rabin_gcd_condition_gHashPoly
+  have h : ghashPoly = CompPoly.RabinCert.BinarySparse.modulus 128 [0, 1, 2, 7] := by
+    simp only [ghashPoly, CompPoly.RabinCert.BinarySparse.modulus, List.map_cons, List.map_nil,
+      List.sum_cons, List.sum_nil, pow_zero, pow_one, add_zero]
+    ring
+  rw [h]
+  exact CompPoly.RabinCert.BinarySparse.irreducible_of_check
+    (certs := [(64, 0x9e4af928ddbc838a41a8cafd2c95b018)]) (by decide +kernel)
 
 -- Register the Fact instance so other files can use it automatically
 instance : Fact (Irreducible ghashPoly) := ⟨ghashPoly_irreducible⟩
