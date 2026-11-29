@@ -127,6 +127,18 @@ Run `uv run --no-project --python 3.12 python scripts/gen_rabin_certificate.py -
 against known-answer cases, including a reducible sextic that the prime-degree form of
 the test would wrongly accept.
 
+### `gen_rabin_certificate_binary_sparse.py`
+
+The script is a generator outside the TCB. For a modulus `z^n + z^e1 + z^e2 + ...` over `GF(2)`, it
+prints the Lean list `certs : List (ℕ × ℕ)` that `CompPoly.RabinCert.BinarySparse.check` takes.
+Each entry is a pair `(n / ℓ, c)` for a prime `ℓ ∣ n`, where `c * (z^(2^(n/ℓ)) + z) = 1` modulo the
+modulus. The script checks that product and `z^(2^n) = z` in Python. It exits with a non-zero
+status if the modulus is reducible or outside the limits of the checker. The kernel re-checks every
+cofactor. Run it as `python3 scripts/gen_rabin_certificate_binary_sparse.py <n> <e1> <e2> ...`.
+The command
+`uv run --no-project --python 3.12 python scripts/gen_rabin_certificate_binary_sparse.py --self-test`
+compares the generator with trial division on every sparse modulus of degree at most 12.
+
 ### `check-docs-integrity.py`
 
 The script makes three checks over every tracked `.md` file:

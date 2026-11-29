@@ -220,6 +220,17 @@ handles this with kernel-checked certificates:
   degree-64 modulus, `BF64/Basic.lean` went from about 27 s to 3 s and the certificate data
   module from about 5 s to 2 s.
 
+- For a sparse `X^n + ∑ X^e` over `GF(2)` with `2 ≤ n ≤ 1024` and `2e ≤ n` for every `e`,
+  [`Data/Polynomial/RabinCertificateBinarySparse.lean`](../../CompPoly/Data/Polynomial/RabinCertificateBinarySparse.lean)
+  needs no chain. It trades generality for cost. Its Boolean `check n es certs` recomputes
+  `X^(2^n)` by `n` squarings in the kernel, and `certs` holds only one inverse of
+  `X^(2^(n/ℓ)) + X` for each prime `ℓ ∣ n`. A proof is `irreducible_of_check (by decide +kernel)`.
+  `scripts/gen_rabin_certificate_binary_sparse.py` computes the inverses.
+- Choose between the two bitmask checkers by the modulus. Use `RabinCertificateBinarySparse` when
+  the modulus meets the limits above, because its certificate is a few cofactors instead of a
+  chain. Use `RabinCertificateBinary` for any other `GF(2)` modulus, such as a dense one, one with
+  an exponent `e > n / 2`, or one of degree above 1024.
+
 **Composite degree needs one coprimality check per prime factor**, and the prime-degree collapse
 is *unsound* there rather than merely weak. `Polynomial.irreducible_of_rabin` already quantifies
 over `d.primeFactors`; the packaged forms are:
