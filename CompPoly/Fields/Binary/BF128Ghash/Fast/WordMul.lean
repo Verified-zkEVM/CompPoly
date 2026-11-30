@@ -24,6 +24,7 @@ compute carry-less products, stated with `BinaryField.carryLessMulNat`:
 * `toNat_bmul64`: `bmul64 x y` is the low 64 bits of the carry-less product of `x` and `y`.
 * `testBit_rev64`: `rev64` reverses the 64 bits of a word.
 * `toNat_bmul64Hi`: `bmul64Hi (rev64 x) (rev64 y)` is the high 64 bits of the product.
+* `lowWord_eq`: `lowWord n` is `n.toUInt64` on every platform.
 
 The proof of `toNat_bmul64` reads the integer product of two operands masked to every
 fourth bit as a sum of carry-less coefficient counts times powers of two
@@ -403,5 +404,17 @@ theorem toNat_bmul64Hi (x y : UInt64) :
       show 126 - (63 - (1 + n)) = 64 + n by omega]
   · rw [testBit_lt_two_pow_of_le (rev64 _).toNat_lt (by omega : 64 ≤ 1 + n),
       testBit_carryLessMulNat_of_le y.toNat_lt (by omega)]
+
+/-! ### Reading the low word of a natural number -/
+
+/-- `lowWord` agrees with `Nat.toUInt64`, whatever the platform's word size. -/
+theorem lowWord_eq (n : ℕ) : lowWord n = n.toUInt64 := by
+  unfold lowWord
+  split
+  · next h =>
+    apply UInt64.toNat_inj.1
+    simp only [Nat.toUSize, USize.toNat_toUInt64, USize.toNat_ofNat', h, Nat.reducePow,
+      Nat.toUInt64, UInt64.toNat_ofNat']
+  · rfl
 
 end BF128Ghash.Fast

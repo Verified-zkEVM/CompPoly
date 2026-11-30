@@ -195,6 +195,12 @@ module would miss the definitions that `Arithmetic` has already compiled. In `Ar
 and `invItohTsujii_eq_invFast` precedes the `Inv` instance. Modules that import
 `Arithmetic`, including `Impl`, `Bytes` and `Aes.Ghash`, see the lemmas too.
 
+The conversions are bignum operations and cost more than the kernel. `toFast` reads the low
+limb with `Fast.lowWord`, which on a 64-bit platform goes through `Nat.toUSize`: on a natural
+number above `2 ^ 63` that read costs a fraction of `Nat.toUInt64`. `lowWord_eq` proves the
+two equal. `ofFast` builds the word as `lo ^^^ hi <<< 64`, and the other formulations measured
+no faster.
+
 Addition stays a single exclusive-or of the bit-vector words. Converting to limbs and back
 costs more than that exclusive-or.
 
