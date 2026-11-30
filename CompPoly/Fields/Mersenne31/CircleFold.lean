@@ -6,7 +6,7 @@ Authors: Adrien Lacombe
 module
 
 public import CompPoly.Fields.Mersenne31.Circle
-import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.NoncommRing
 
 /-!
 # M31 circle-to-line fold
@@ -70,7 +70,7 @@ def foldCircleToLine {R : Type*} [Ring R] [Algebra Field R] (D : CircleDomain)
 
 /-- Folding evaluations of $A(x) + y B(x)$ gives evaluations of $2 (A(x) + \alpha B(x))$.
 Taking `A` and `B` to be polynomial evaluations gives the polynomial fold identity. -/
-theorem foldCircleToLine_eval {R : Type*} [CommRing R] [Algebra Field R] (D : CircleDomain)
+theorem foldCircleToLine_eval {R : Type*} [Ring R] [Algebra Field R] (D : CircleDomain)
     (hD : D.Valid) (α : R) (A B : Field → R) :
     D.foldCircleToLine α (Vector.ofFn fun j =>
       let p := D.pointAt j.val
@@ -89,7 +89,12 @@ theorem foldCircleToLine_eval {R : Type*} [CommRing R] [Algebra Field R] (D : Ci
   simp only [foldCircleToLine, Vector.getElem_ofFn, hl, hr, Point.conjugate_x,
     Point.conjugate_y, map_neg, linePointAt]
   change (_ + _ + α * ((_ - _) * algebraMap Field R p.y⁻¹)) = 2 * (A p.x + α * B p.x)
-  linear_combination 2 * α * B p.x * hinv
+  have hcancel : (algebraMap Field R p.y * B p.x) * algebraMap Field R p.y⁻¹ = B p.x := by
+    rw [mul_assoc, ← Algebra.commutes p.y⁻¹ (B p.x), ← mul_assoc, hinv, one_mul]
+  calc
+    _ = 2 * (A p.x + α * ((algebraMap Field R p.y * B p.x) * algebraMap Field R p.y⁻¹)) := by
+      noncomm_ring
+    _ = _ := by rw [hcancel]
 
 end CircleDomain
 

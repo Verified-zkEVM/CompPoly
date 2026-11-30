@@ -188,7 +188,7 @@ distinct x-coordinates. Each corresponding y-coordinate is nonzero.
 `CircleDomain.foldCircleToLine` pairs input position `i` with `D.halfCoset.size + i`
 and returns one value per projected point in first-half order. For paired values $u$ and $v$, the result is
 $(u + v) + \alpha (u - v) y^{-1}$, with the inverse taken in M31.
-The inputs and challenge can belong to any commutative M31 algebra.
+The inputs and challenge can belong to any M31 algebra, including matrix algebras. The challenge multiplies on the left.
 
 `CircleDomain.foldCircleToLine_eval` proves that samples of $A(x) + y B(x)$ fold to
 samples of $2 (A(x) + \alpha B(x))$. The factor of two follows the unnormalized

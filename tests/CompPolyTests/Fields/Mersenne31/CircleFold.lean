@@ -24,6 +24,15 @@ example (c : CanonicCoset) (i : Fin c.circleDomain.halfCoset.size) :
     (c.circleDomain.halfCoset.pointAt i.val).y ≠ 0 :=
   c.circleDomain.halfPoint_y_ne_zero c.circleDomain_valid i
 
+-- The correctness theorem has the same algebra assumptions as the executable fold.
+example {R : Type*} [Ring R] [Algebra Field R] (D : CircleDomain) (hD : D.Valid)
+    (α : R) (A B : Field → R) :
+    D.foldCircleToLine α (Vector.ofFn fun j =>
+      let p := D.pointAt j.val
+      A p.x + algebraMap Field R p.y * B p.x) =
+      Vector.ofFn fun i => 2 * (A (D.linePointAt i) + α * B (D.linePointAt i)) :=
+  D.foldCircleToLine_eval hD α A B
+
 -- Specialize the function-level identity to CompPoly polynomial evaluations.
 example (D : CircleDomain) (hD : D.Valid) (α : Field) (A B : CompPoly.CPolynomial Field) :
     D.foldCircleToLine α (Vector.ofFn fun j =>
