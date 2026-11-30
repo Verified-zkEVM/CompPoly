@@ -13,8 +13,10 @@ public import CompPoly.Fields.Mersenne31.Fast
 /-!
   # Mersenne31 prime field `2^{31} - 1`
 
-  This facade exports the canonical `ZMod` model and the native-word field implementation.
-  It also exports the circle group, canonical domains, and the circle-to-line fold.
+  This facade exports the canonical `ZMod` model from `CompPoly.Fields.Mersenne31.Basic` and
+  the native-word field implementation from `CompPoly.Fields.Mersenne31.Fast`. It also exports
+  the circle group and canonical domains from `CompPoly.Fields.Mersenne31.Circle`, and the
+  circle-to-line fold from `CompPoly.Fields.Mersenne31.CircleFold`.
 -/
 
 @[expose] public section

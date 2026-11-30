@@ -186,15 +186,21 @@ with the full coset's bounded point range. For an individual full-coset position
 For a valid circle domain, `CircleDomain.linePointAt` projects its first half onto
 distinct x-coordinates. Each corresponding y-coordinate is nonzero.
 `CircleDomain.foldCircleToLine` pairs input position `i` with `D.halfCoset.size + i`
-and returns one value per projected point in first-half order. For paired values $u$ and $v$, the result is
+and returns one value per projected point in first-half order. Let $u$ be the first-half value,
+$v$ the value at the conjugate position, and $y$ the ordinate of the point of $u$. The result is
 $(u + v) + \alpha (u - v) y^{-1}$, with the inverse taken in M31.
 The inputs and challenge can belong to any M31 algebra, including matrix algebras. The challenge multiplies on the left.
+`CircleDomain.getElem_foldCircleToLine` states this formula for each output position, and
+`CircleDomain.linePointAt_def` identifies each projected point with the x-coordinate of the
+first-half point at the same position.
 
 `CircleDomain.foldCircleToLine_eval` proves that samples of $A(x) + y B(x)$ fold to
 samples of $2 (A(x) + \alpha B(x))$. The factor of two follows the unnormalized
 [STWO circle-to-line butterfly](https://github.com/starkware-libs/stwo/blob/d5a6afa9be3bea86032156401d37c079ddd3204d/crates/stwo/src/prover/backend/cpu/fri.rs#L93-L114).
 CompPoly takes values in domain traversal order. STWO stores the pairs adjacently
-in bit-reversed order.
+in bit-reversed order, and its output is also in bit-reversed order over the line domain.
+STWO fixes the destination to the line domain of `Coset::half_odds` one log size below the
+source. CompPoly projects `D.halfCoset` instead, which is the same coset for canonical domains.
 
 ## Irreducibility: Rabin, Collapsed
 

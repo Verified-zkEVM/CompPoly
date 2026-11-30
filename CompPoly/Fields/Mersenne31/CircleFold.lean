@@ -26,6 +26,10 @@ namespace CircleDomain
 def linePointAt (D : CircleDomain) (i : Fin D.halfCoset.size) : Field :=
   (D.halfCoset.pointAt i.val).x
 
+/-- A projected line point is the x-coordinate of the first-half point at the same position. -/
+theorem linePointAt_def (D : CircleDomain) (i : Fin D.halfCoset.size) :
+    D.linePointAt i = (D.halfCoset.pointAt i.val).x := by rfl
+
 /-- A valid half coset contains no conjugate pair, including self-conjugate points. -/
 private theorem halfPoint_ne_neg (D : CircleDomain) (hD : D.Valid)
     (i j : Fin D.halfCoset.size) : D.halfCoset.pointAt i.val ≠ -D.halfCoset.pointAt j.val := by
@@ -57,7 +61,10 @@ theorem card_range_linePointAt (D : CircleDomain) (hD : D.Valid) :
   simpa only [Nat.card_fin] using Nat.card_range_of_injective (D.linePointAt_injective hD)
 
 /-- Fold the two evaluations at each conjugate pair with challenge `α`.
-The ordinate is inverted in M31 before it is embedded into the value algebra. -/
+Output `i` is `(u + v) + α * ((u - v) * y⁻¹)`. Here `u` is the first-half value at position `i`
+and `y` is the ordinate of its point. The value `v` sits at the conjugate position
+`D.halfCoset.size + i`. The ordinate is inverted in M31 before it is embedded into the value
+algebra. -/
 def foldCircleToLine {R : Type*} [Ring R] [Algebra Field R] (D : CircleDomain)
     (α : R) (values : Vector R D.size) : Vector R D.halfCoset.size :=
   Vector.ofFn fun i =>
@@ -67,6 +74,19 @@ def foldCircleToLine {R : Type*} [Ring R] [Algebra Field R] (D : CircleDomain)
     let v := values[D.halfCoset.size + i.val]'(by omega)
     let y := (D.halfCoset.pointAt i.val).y
     (u + v) + α * ((u - v) * algebraMap Field R y⁻¹)
+
+/-- Each folded value combines the first-half value at position `i` with its conjugate value
+at position `D.halfCoset.size + i`, dividing their difference by the first-half ordinate. -/
+@[simp]
+theorem getElem_foldCircleToLine {R : Type*} [Ring R] [Algebra Field R] (D : CircleDomain)
+    (α : R) (values : Vector R D.size) (i : Nat) (hi : i < D.halfCoset.size) :
+    (D.foldCircleToLine α values)[i] =
+      (values[i]'(by have := D.size_eq_two_mul_halfSize; omega) +
+          values[D.halfCoset.size + i]'(by have := D.size_eq_two_mul_halfSize; omega)) +
+        α * ((values[i]'(by have := D.size_eq_two_mul_halfSize; omega) -
+            values[D.halfCoset.size + i]'(by have := D.size_eq_two_mul_halfSize; omega)) *
+          algebraMap Field R (D.halfCoset.pointAt i).y⁻¹) := by
+  simp only [foldCircleToLine, Vector.getElem_ofFn]
 
 /-- Folding evaluations of $A(x) + y B(x)$ gives evaluations of $2 (A(x) + \alpha B(x))$.
 Taking `A` and `B` to be polynomial evaluations gives the polynomial fold identity. -/
