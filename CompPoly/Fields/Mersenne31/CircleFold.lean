@@ -1,0 +1,109 @@
+/-
+Copyright (c) 2026 CompPoly Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Adrien Lacombe
+-/
+module
+
+public import CompPoly.Fields.Mersenne31.Circle
+import Mathlib.Tactic.LinearCombination
+
+/-!
+# M31 circle-to-line fold
+
+A valid domain pairs each first-half point with its conjugate. Projecting one point per
+pair to its x-coordinate gives the line domain. The fold uses the unnormalized inverse
+butterfly from STWO, with inputs in CompPoly's half-then-conjugate order.
+-/
+
+public section
+
+namespace Mersenne31.Circle
+
+/-- Circle points with the same x-coordinate are equal or conjugate. -/
+theorem Point.eq_or_eq_neg_of_x_eq {p q : Point} (hx : p.x = q.x) : p = q ∨ p = -q := by
+  have hp := p.onCircle
+  have hq := q.onCircle
+  change p.x ^ 2 + p.y ^ 2 = 1 at hp
+  change q.x ^ 2 + q.y ^ 2 = 1 at hq
+  rw [hx] at hp
+  have hy : p.y ^ 2 = q.y ^ 2 := add_left_cancel (hp.trans hq.symm)
+  rcases sq_eq_sq_iff_eq_or_eq_neg.mp hy with h | h
+  · exact Or.inl (Point.ext hx h)
+  · exact Or.inr (Point.ext (hx.trans (Point.conjugate_x q).symm)
+      (h.trans (Point.conjugate_y q).symm))
+
+namespace CircleDomain
+
+/-- The projected line domain, in first-half traversal order. -/
+def linePointAt (D : CircleDomain) (i : Fin D.halfCoset.size) : Field :=
+  (D.halfCoset.pointAt i.val).x
+
+/-- A valid half coset contains no conjugate pair, including self-conjugate points. -/
+private theorem halfPoint_ne_neg (D : CircleDomain) (hD : D.Valid)
+    (i j : Fin D.halfCoset.size) : D.halfCoset.pointAt i.val ≠ -D.halfCoset.pointAt j.val := by
+  intro h
+  apply ((valid_iff D).mp hD).2 i j
+  apply CirclePointIndex.toPoint_injective
+  simpa only [Coset.pointAt_def, CirclePointIndex.toPoint_neg] using h
+
+/-- Each first-half ordinate is invertible in M31. -/
+theorem halfPoint_y_ne_zero (D : CircleDomain) (hD : D.Valid) (i : Fin D.halfCoset.size) :
+    (D.halfCoset.pointAt i.val).y ≠ 0 := by
+  intro hy
+  apply halfPoint_ne_neg D hD i i
+  apply Point.ext
+  · exact (Point.conjugate_x _).symm
+  · rw [Point.conjugate_y, hy, neg_zero]
+
+/-- Distinct first-half positions give distinct projected line points. -/
+theorem linePointAt_injective (D : CircleDomain) (hD : D.Valid) :
+    Function.Injective D.linePointAt := by
+  intro i j h
+  rcases Point.eq_or_eq_neg_of_x_eq h with he | he
+  · exact D.halfCoset.pointAt_injective ((valid_iff D).mp hD).1 he
+  · exact (halfPoint_ne_neg D hD i j he).elim
+
+/-- The projected line domain has one point per conjugate pair. -/
+theorem card_range_linePointAt (D : CircleDomain) (hD : D.Valid) :
+    Nat.card (Set.range D.linePointAt) = D.halfCoset.size := by
+  simpa only [Nat.card_fin] using Nat.card_range_of_injective (D.linePointAt_injective hD)
+
+/-- Fold the two evaluations at each conjugate pair with challenge `α`.
+The ordinate is inverted in M31 before it is embedded into the value algebra. -/
+def foldCircleToLine {R : Type*} [Ring R] [Algebra Field R] (D : CircleDomain)
+    (α : R) (values : Vector R D.size) : Vector R D.halfCoset.size :=
+  Vector.ofFn fun i =>
+    have hi := i.isLt
+    have hs := D.size_eq_two_mul_halfSize
+    let u := values[i.val]'(by omega)
+    let v := values[D.halfCoset.size + i.val]'(by omega)
+    let y := (D.halfCoset.pointAt i.val).y
+    (u + v) + α * ((u - v) * algebraMap Field R y⁻¹)
+
+/-- Folding evaluations of `A(x) + y B(x)` gives evaluations of `2 (A(x) + α B(x))`.
+Taking `A` and `B` to be polynomial evaluations gives the polynomial fold identity. -/
+theorem foldCircleToLine_eval {R : Type*} [CommRing R] [Algebra Field R] (D : CircleDomain)
+    (hD : D.Valid) (α : R) (A B : Field → R) :
+    D.foldCircleToLine α (Vector.ofFn fun j =>
+      let p := D.pointAt j.val
+      A p.x + algebraMap Field R p.y * B p.x) =
+      Vector.ofFn fun i => 2 * (A (D.linePointAt i) + α * B (D.linePointAt i)) := by
+  apply Vector.ext
+  intro k hk
+  let p := D.halfCoset.pointAt k
+  have hl : D.pointAt k = p := by
+    rw [pointAt_def, indexAt_left D k hk, ← Coset.pointAt_def]
+  have hr : D.pointAt (D.halfCoset.size + k) = -p := by
+    rw [pointAt_def, indexAt_right, CirclePointIndex.toPoint_neg, ← Coset.pointAt_def]
+  have hy := D.halfPoint_y_ne_zero hD ⟨k, hk⟩
+  have hinv : algebraMap Field R p.y * algebraMap Field R p.y⁻¹ = 1 := by
+    rw [← map_mul, mul_inv_cancel₀ hy, map_one]
+  simp only [foldCircleToLine, Vector.getElem_ofFn, hl, hr, Point.conjugate_x,
+    Point.conjugate_y, map_neg, linePointAt]
+  change (_ + _ + α * ((_ - _) * algebraMap Field R p.y⁻¹)) = 2 * (A p.x + α * B p.x)
+  linear_combination 2 * α * B p.x * hinv
+
+end CircleDomain
+
+end Mersenne31.Circle
