@@ -124,9 +124,17 @@ theorem toNat_reduce_clMul (V : B256) : (reduce_clMul V).toNat = Fast.ghashReduc
   simp only [reduce_clMul, BitVec.extractLsb_toNat, toNat_fold_step, Nat.reduceSub, Nat.reduceAdd,
     Nat.shiftRight_zero, Fast.ghashReduceNat]
 
-/-- The two limbs of an element's polynomial-basis word, low limb first. -/
+/-- The two limbs of an element's polynomial-basis word, low limb first. The high limb
+`n >>> 64` is below `2 ^ 64`, so `Fast.lowWord` reads it through `Nat.toUSize`.
+`toFast_eq_ofNat` states that `toFast` is `Fast.FastBF128Ghash.ofNat`. -/
 @[inline] def toFast (a : ConcreteBF128Ghash) : Fast.FastBF128Ghash :=
-  Fast.FastBF128Ghash.ofNat a.toBitVec.toNat
+  let n := a.toBitVec.toNat
+  ⟨n.toUInt64, Fast.lowWord (n >>> 64)⟩
+
+theorem toFast_eq_ofNat (a : ConcreteBF128Ghash) :
+    toFast a = Fast.FastBF128Ghash.ofNat a.toBitVec.toNat := by
+  simp only [toFast, Fast.lowWord_eq]
+  rfl
 
 /-- The element whose polynomial-basis word has the two limbs, low limb first. -/
 @[inline] def ofFast (v : Fast.FastBF128Ghash) : ConcreteBF128Ghash :=
@@ -138,7 +146,7 @@ theorem toNat_reduce_clMul (V : B256) : (reduce_clMul V).toNat = Fast.ghashReduc
   (Fast.FastBF128Ghash.toNat_eq_xor v).symm
 
 @[simp] theorem toNat_toFast (a : ConcreteBF128Ghash) : (toFast a).toNat = a.toBitVec.toNat := by
-  rw [toFast, Fast.FastBF128Ghash.toNat_ofNat, Nat.mod_eq_of_lt a.toBitVec.isLt]
+  rw [toFast_eq_ofNat, Fast.FastBF128Ghash.toNat_ofNat, Nat.mod_eq_of_lt a.toBitVec.isLt]
 
 theorem ofFast_eq_iff (v : Fast.FastBF128Ghash) (a : ConcreteBF128Ghash) :
     ofFast v = a ↔ v.toNat = a.toBitVec.toNat := by
