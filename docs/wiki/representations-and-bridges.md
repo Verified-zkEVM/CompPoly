@@ -110,11 +110,13 @@ multiplication per new entry; `lagrangeBasisFast_eq_lagrangeBasis` proves it equ
 `lagrangeBasis`.
 
 The fold is opt-in: `evalMle` stays the default, so existing callers do not change. The
-preliminary figures below come from one plain run of the `multilinear-hypercube-koalabear`
-group at eight variables on one machine. They are not A/B verdicts. That group keeps each table
-across calls, so every call of `evalMleFold` copies the table on its first write. On
-`KoalaBear.Fast.Field`, the fold took 0.34× the time of `evalMle`. On the `ZMod` carrier
-`KoalaBear.Field`, it took 2.07× the time of `evalMle`, so use `evalMle` there.
+`multilinear-hypercube-koalabear` bench group times the fold against `evalMle`. That group keeps
+each table across calls, so every call of `evalMleFold` copies the table on its first write.
+On `KoalaBear.Fast.Field`, the fold is faster than `evalMle`. On the `ZMod` carrier
+`KoalaBear.Field`, it is slower. The compiled `ZMod` loop rebuilds the `MulZeroClass` and
+`Distrib` instances from the `CommRing` instance on every step, while `evalMle` rebuilds them
+once per layer. Use `evalMle` on `ZMod` carriers. The `multilinear-lagrange-basis-koalabear`
+group times `lagrangeBasisFast` against `lagrangeBasis`.
 
 `CMlPolynomial.evalWithProducts` supports coefficient evaluation through a separate
 product accumulator. It returns a value in the coefficient type after reducing the

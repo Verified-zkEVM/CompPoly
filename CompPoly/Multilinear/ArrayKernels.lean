@@ -32,7 +32,7 @@ namespace CompPoly
 
 namespace CMlPolynomialEval
 
-variable {R : Type*} [CommRing R] {n : ℕ}
+variable {R : Type*} {n : ℕ} [CommRing R]
 
 /-! ### The in-place fold -/
 
@@ -179,7 +179,7 @@ private theorem getD_foldLayers (u : Array R) :
     · exact getD_foldLayer_evalMleStep values _ a hsize ha
 
 /-- The in-place fold computes `evalMle`. -/
-theorem evalMleFold_eq_evalMle (p : CMlPolynomialEval R n) (x : Vector R n) :
+@[simp] theorem evalMleFold_eq_evalMle (p : CMlPolynomialEval R n) (x : Vector R n) :
     evalMleFold p x = evalMle p x :=
   getD_foldLayers x.toArray n p x 0 p.toArray (fun j hj ↦ by simp [hj])
     (by simp) (fun k hk ↦ by simp [hk])
@@ -274,7 +274,7 @@ private theorem getD_doubleLayers (u : Array R) :
         (le_trans (Nat.pow_le_pow_right (by norm_num) (by omega)) hsize) ht
 
 /-- The doubling table is the Lagrange basis. -/
-theorem lagrangeBasisFast_eq_lagrangeBasis (w : Vector R n) :
+@[simp] theorem lagrangeBasisFast_eq_lagrangeBasis (w : Vector R n) :
     lagrangeBasisFast w = lagrangeBasis w := by
   refine Vector.ext fun k hk ↦ ?_
   have h := getD_doubleLayers w.toArray n 0 ((Array.replicate (2 ^ n) 0).set! 0 1)
