@@ -38,6 +38,7 @@ multivariate-dense-koalabear
 multivariate-sparse-koalabear
 multilinear-coeff-koalabear
 multilinear-hypercube-koalabear
+multilinear-lagrange-basis-koalabear
 multilinear-many-mle-koalabear
 bivariate-full-koalabear
 bivariate-divlinear-koalabear-y32
