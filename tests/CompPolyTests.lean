@@ -32,6 +32,7 @@ public import CompPolyTests.Data.MvPolynomial.Notation
 public import CompPolyTests.Data.Polynomial.Frobenius
 public import CompPolyTests.Data.Polynomial.Rabin
 public import CompPolyTests.Data.Polynomial.RabinCertificate
+public import CompPolyTests.Data.Polynomial.RabinCertificateBinarySparse
 public import CompPolyTests.Data.RingTheory.AlgebraTower
 public import CompPolyTests.Data.RingTheory.AlgebraTower.Coordinates
 public import CompPolyTests.Fields.BLS12_377.Fast
@@ -46,6 +47,9 @@ public import CompPolyTests.Fields.Binary.Aes.Arithmetic
 public import CompPolyTests.Fields.Binary.Aes.Field
 public import CompPolyTests.Fields.Binary.Aes.Ghash
 public import CompPolyTests.Fields.Binary.BF128Ghash.Arithmetic
+public import CompPolyTests.Fields.Binary.BF128Ghash.Fast.Bytes
+public import CompPolyTests.Fields.Binary.BF128Ghash.Fast.Field
+public import CompPolyTests.Fields.Binary.BF128Ghash.Fast.Kernel
 public import CompPolyTests.Fields.Binary.BF128Ghash.Operations
 public import CompPolyTests.Fields.Binary.BF128Ghash.Prelude
 public import CompPolyTests.Fields.Binary.BF128Ghash.Presentation
@@ -90,6 +94,7 @@ public import CompPolyTests.LinearAlgebra.Dense
 public import CompPolyTests.LinearAlgebra.PolynomialMatrix.Approximant
 public import CompPolyTests.LinearAlgebra.TensorProduct.Basis
 public import CompPolyTests.Multilinear.ArrayKernels
+public import CompPolyTests.Multilinear.Basic
 public import CompPolyTests.Multilinear.Bytes
 public import CompPolyTests.Multilinear.Equiv
 public import CompPolyTests.Multilinear.ProductAccumulation

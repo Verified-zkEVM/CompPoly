@@ -80,6 +80,7 @@ public import CompPoly.Data.ExtTreeMap.ExtTreeMap
 public import CompPoly.Data.Fin.BigOperators
 public import CompPoly.Data.List.Lemmas
 public import CompPoly.Data.MvPolynomial.Notation
+public import CompPoly.Data.Nat.BitSplit
 public import CompPoly.Data.Nat.Bitwise
 public import CompPoly.Data.Option.Lemmas
 public import CompPoly.Data.Polynomial.Frobenius
@@ -87,6 +88,7 @@ public import CompPoly.Data.Polynomial.MonomialBasis
 public import CompPoly.Data.Polynomial.Rabin
 public import CompPoly.Data.Polynomial.RabinCertificate
 public import CompPoly.Data.Polynomial.RabinCertificateBinary
+public import CompPoly.Data.Polynomial.RabinCertificateBinarySparse
 public import CompPoly.Data.RingTheory.AlgebraTower
 public import CompPoly.Data.RingTheory.AlgebraTower.Basis
 public import CompPoly.Data.RingTheory.AlgebraTower.Coordinates
@@ -124,10 +126,13 @@ public import CompPoly.Fields.Binary.Aes.Ghash
 public import CompPoly.Fields.Binary.BF128Ghash.Arithmetic
 public import CompPoly.Fields.Binary.BF128Ghash.Basic
 public import CompPoly.Fields.Binary.BF128Ghash.Bytes
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Basic
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Bytes
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Defs
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Kernel
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.WordMul
 public import CompPoly.Fields.Binary.BF128Ghash.Impl
 public import CompPoly.Fields.Binary.BF128Ghash.Prelude
-public import CompPoly.Fields.Binary.BF128Ghash.XPowTwoPowGcdCertificate
-public import CompPoly.Fields.Binary.BF128Ghash.XPowTwoPowModCertificate
 public import CompPoly.Fields.Binary.BF64
 public import CompPoly.Fields.Binary.BF64.BaseCertificate
 public import CompPoly.Fields.Binary.BF64.Basic
@@ -137,6 +142,7 @@ public import CompPoly.Fields.Binary.BF64.Impl
 public import CompPoly.Fields.Binary.BF64.Reduce
 public import CompPoly.Fields.Binary.Common
 public import CompPoly.Fields.Binary.Common.Arithmetic
+public import CompPoly.Fields.Binary.Common.CarryLessNat
 public import CompPoly.Fields.Binary.Tower.Abstract.Algebra
 public import CompPoly.Fields.Binary.Tower.Abstract.Basis
 public import CompPoly.Fields.Binary.Tower.Abstract.Core
