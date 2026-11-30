@@ -14,7 +14,8 @@ public import CompPoly.Fields.Binary.BF128Ghash.Fast.Square
 The runtime module `Fast.Defs` imports nothing, and the kernel proofs in `Fast.Kernel` and
 `Fast.Square` import no polynomial ring or quotient. The second boundary lets the specification
 arithmetic import the kernel proofs. These checks protect both boundaries and test the word
-kernels on fixed vectors. The expected values come from an independent bitwise carry-less
+kernels on fixed vectors. A further check keeps `CompPoly.Data.Nat.Bitwise`, which imports
+`NNReal`, `ENNReal` and `Finsupp`, out of the kernel proofs. The expected values come from an independent bitwise carry-less
 multiplication and reduction.
 -/
 
@@ -45,6 +46,8 @@ run_cmd do
   for name in #[`Polynomial, `AdjoinRoot] do
     if env.contains name then
       throwError "Fast.Kernel exposed a polynomial declaration: {name}"
+  if env.header.moduleNames.contains `CompPoly.Data.Nat.Bitwise then
+    throwError "Fast.Kernel imports CompPoly.Data.Nat.Bitwise"
 
 -- 64-bit words
 #guard bmul64 3 3 = 5
