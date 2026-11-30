@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import CompPolyBench.Common
-public import CompPoly.Fields.Binary.BF128Ghash.Arithmetic
+import CompPoly.Fields.Binary.BF128Ghash.Arithmetic
 
 /-!
 # GHASH field benchmarks
@@ -27,7 +27,7 @@ namespace CompPolyBench
 swapped limbs differ. -/
 private def checksumBF128Ghash (x : ConcreteBF128Ghash) : Nat := x.toBitVec.toNat
 
-/-- Timed sink of a GHASH element: its low word, without the allocating checksum. -/
+/-- Timed sink of a GHASH element: its low 64 bits. -/
 private def sinkBF128Ghash (x : ConcreteBF128Ghash) : UInt64 := x.toBitVec.toNat.toUInt64
 
 /-- Time one GHASH operation over a fixed pool of operand pairs; a unary operation ignores
