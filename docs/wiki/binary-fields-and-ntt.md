@@ -19,6 +19,7 @@ CompPoly/Fields/Binary/
       Defs.lean
       WordMul.lean
       Kernel.lean
+      Square.lean
       Basic.lean
       Bytes.lean
     Prelude.lean
@@ -154,8 +155,9 @@ this reduction differs from BearSSL, which works in the bit-reflected basis. The
 BearSSL code keeps its MIT notice in the header of `Fast/Defs` and in `NOTICE`. Squaring
 multiplies nothing: the carry-less square of a word moves bit `i` to bit `2 i`, so `spread32`
 spreads each 32-bit quarter of the limbs into one limb of the square before the reduction.
-Inversion runs the Itoh–Tsujii chain of
-`invItohTsujii` over this multiplication, and natural powers use binary exponentiation.
+Inversion runs the Itoh–Tsujii chain of `invItohTsujii`, which squares with `square` and
+multiplies with this multiplication. Natural powers use binary exponentiation, which also
+squares with `square`.
 
 The modules split runtime code from proofs:
 
@@ -396,7 +398,7 @@ Algorithm changes often cascade into `Intermediate`, `Impl`, and `Correctness`.
 
 - For GHASH: `Prelude` -> `Basic` -> `Impl`
 - For the two-limb GHASH carrier: `Fast/Defs` -> `Common/CarryLessNat` -> `Fast/WordMul` ->
-  `Fast/Kernel` -> `Fast/Basic` -> `Fast/Bytes`
+  `Fast/Kernel` -> `Fast/Square` -> `Fast/Basic` -> `Fast/Bytes`
 - For polynomial-basis `GF(2^64)`: `Basic` -> `Reduce` -> `Impl` -> `Ext3`
 - For tower fields: `Prelude` / `Basic` -> `Abstract` or `Concrete` branch ->
   `Equiv` / `Impl`

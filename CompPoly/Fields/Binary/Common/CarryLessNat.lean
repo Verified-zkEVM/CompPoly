@@ -250,12 +250,6 @@ theorem testBit_carryLessMulNat (a b n k : ℕ) :
 
 /-! ### Squares -/
 
-/-- A sum over `range n` of a function that vanishes from `N` on is its sum over `range N`. -/
-theorem sum_range_eq_of_vanish {f : ℕ → ℕ} {n N : ℕ} (hf : ∀ i, N ≤ i → f i = 0) (h : N ≤ n) :
-    ∑ i ∈ Finset.range n, f i = ∑ i ∈ Finset.range N, f i := by
-  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le h
-  rw [Finset.sum_range_add, Finset.sum_eq_zero (fun i _ ↦ hf (N + i) (by omega)), Nat.add_zero]
-
 /-- A sum over `0, …, k` of a function symmetric under `i ↦ k - i` has the parity of its
 middle term. -/
 theorem sum_range_symm_mod_two {g : ℕ → ℕ} {k : ℕ} (hg : ∀ i ≤ k, g (k - i) = g i) :
@@ -293,8 +287,8 @@ theorem testBit_carryLessMulNat_self {a n : ℕ} (ha : a < 2 ^ n) (k : ℕ) :
       (by omega) hi)), Bool.false_eq_true, false_and, ↓reduceIte]
   have hcount : clCount a a n k = ∑ i ∈ Finset.range (k + 1), f i := by
     change ∑ i ∈ Finset.range n, f i = _
-    rw [← sum_range_eq_of_vanish (n := n + (k + 1)) hvan' (by omega),
-      sum_range_eq_of_vanish hvan (by omega)]
+    rw [← Finset.eventually_constant_sum (n := n + (k + 1)) hvan' (by omega),
+      Finset.eventually_constant_sum hvan (by omega)]
   have hsym : ∀ i ≤ k, f (k - i) = f i := by
     intro i hi
     simp only [f, Nat.sub_sub_self hi]
