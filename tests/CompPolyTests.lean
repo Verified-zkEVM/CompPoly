@@ -47,9 +47,14 @@ public import CompPolyTests.Fields.Binary.Aes.Arithmetic
 public import CompPolyTests.Fields.Binary.Aes.Field
 public import CompPolyTests.Fields.Binary.Aes.Ghash
 public import CompPolyTests.Fields.Binary.BF128Ghash.Arithmetic
+public import CompPolyTests.Fields.Binary.BF128Ghash.Fast.Bytes
+public import CompPolyTests.Fields.Binary.BF128Ghash.Fast.Field
+public import CompPolyTests.Fields.Binary.BF128Ghash.Fast.Kernel
 public import CompPolyTests.Fields.Binary.BF128Ghash.Operations
 public import CompPolyTests.Fields.Binary.BF128Ghash.Prelude
 public import CompPolyTests.Fields.Binary.BF128Ghash.Presentation
+public import CompPolyTests.Fields.Binary.BF128Ghash.Routing.Check
+public import CompPolyTests.Fields.Binary.BF128Ghash.Routing.Downstream
 public import CompPolyTests.Fields.Binary.BF64
 public import CompPolyTests.Fields.Binary.BF64.Presentation
 public import CompPolyTests.Fields.Binary.Bytes
@@ -90,6 +95,7 @@ public import CompPolyTests.Fields.Secp256k1.Fast
 public import CompPolyTests.LinearAlgebra.Dense
 public import CompPolyTests.LinearAlgebra.PolynomialMatrix.Approximant
 public import CompPolyTests.LinearAlgebra.TensorProduct.Basis
+public import CompPolyTests.Multilinear.ArrayKernels
 public import CompPolyTests.Multilinear.Basic
 public import CompPolyTests.Multilinear.Bytes
 public import CompPolyTests.Multilinear.Equiv

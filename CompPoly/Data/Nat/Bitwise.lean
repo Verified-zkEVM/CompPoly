@@ -7,6 +7,7 @@ module
 
 public import Batteries.Data.Nat.Bitwise.Lemmas
 public import CompPoly.Data.Fin.BigOperators
+public import CompPoly.Data.Nat.BitSplit
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.Ring.Star
 public import Mathlib.Data.Nat.Bitwise

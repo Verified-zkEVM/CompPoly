@@ -80,6 +80,7 @@ public import CompPoly.Data.ExtTreeMap.ExtTreeMap
 public import CompPoly.Data.Fin.BigOperators
 public import CompPoly.Data.List.Lemmas
 public import CompPoly.Data.MvPolynomial.Notation
+public import CompPoly.Data.Nat.BitSplit
 public import CompPoly.Data.Nat.Bitwise
 public import CompPoly.Data.Option.Lemmas
 public import CompPoly.Data.Polynomial.Frobenius
@@ -125,6 +126,12 @@ public import CompPoly.Fields.Binary.Aes.Ghash
 public import CompPoly.Fields.Binary.BF128Ghash.Arithmetic
 public import CompPoly.Fields.Binary.BF128Ghash.Basic
 public import CompPoly.Fields.Binary.BF128Ghash.Bytes
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Basic
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Bytes
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Defs
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Kernel
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Square
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.WordMul
 public import CompPoly.Fields.Binary.BF128Ghash.Impl
 public import CompPoly.Fields.Binary.BF128Ghash.Prelude
 public import CompPoly.Fields.Binary.BF64
@@ -136,6 +143,7 @@ public import CompPoly.Fields.Binary.BF64.Impl
 public import CompPoly.Fields.Binary.BF64.Reduce
 public import CompPoly.Fields.Binary.Common
 public import CompPoly.Fields.Binary.Common.Arithmetic
+public import CompPoly.Fields.Binary.Common.CarryLessNat
 public import CompPoly.Fields.Binary.Tower.Abstract.Algebra
 public import CompPoly.Fields.Binary.Tower.Abstract.Basis
 public import CompPoly.Fields.Binary.Tower.Abstract.Core
@@ -265,6 +273,7 @@ public import CompPoly.LinearAlgebra.PolynomialMatrix.Shifted
 public import CompPoly.LinearAlgebra.PolynomialMatrix.ShiftedReduction
 public import CompPoly.LinearAlgebra.PolynomialMatrix.StrassenCorrectness
 public import CompPoly.LinearAlgebra.TensorProduct.Basis
+public import CompPoly.Multilinear.ArrayKernels
 public import CompPoly.Multilinear.Basic
 public import CompPoly.Multilinear.Bytes
 public import CompPoly.Multilinear.Equiv
