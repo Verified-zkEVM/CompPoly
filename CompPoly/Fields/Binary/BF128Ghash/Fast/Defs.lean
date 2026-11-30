@@ -3,8 +3,10 @@ Copyright (c) 2026 CompPoly Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 
-`bmul64` and `rev64` are adapted from `src/hash/ghash_ctmul64.c` of BearSSL, which carries
-the following notice.
+`bmul64`, `rev64` and the Karatsuba multiplication over bit-reversed operands in
+`FastBF128Ghash.mul` are adapted from `br_ghash_ctmul64` in `src/hash/ghash_ctmul64.c` of
+BearSSL. Only the reduction is rewritten, for the non-reflected polynomial basis. BearSSL
+carries the following notice.
 
 Copyright (c) 2016 Thomas Pornin <pornin@bolet.org>
 
@@ -51,10 +53,13 @@ Squaring needs no multiplication. The carry-less square of a word moves bit `i` 
 `2 i`, so `spread32` spreads each 32-bit quarter of the limbs into one limb of the square,
 and `reduce` folds the result.
 
-The correctness statements live in `CompPoly.Fields.Binary.BF128Ghash.Fast.Kernel`,
-`CompPoly.Fields.Binary.BF128Ghash.Fast.Square` and
-`CompPoly.Fields.Binary.BF128Ghash.Fast.Basic`. This module has no imports, so a
-native executable can link the kernel without compiling Mathlib to C.
+`CompPoly.Fields.Binary.BF128Ghash.Fast.WordMul` proves the word kernels correct, and
+`CompPoly.Fields.Binary.BF128Ghash.Fast.Kernel` proves that `mul` reduces the carry-less
+product. `CompPoly.Fields.Binary.BF128Ghash.Fast.Square` proves that `square` agrees with the
+carry-less square. `CompPoly.Fields.Binary.BF128Ghash.Arithmetic` proves that `mul` and `inv`
+agree with the specification (`ofFast_mul` and `ofFast_inv`), and
+`CompPoly.Fields.Binary.BF128Ghash.Fast.Basic` builds the field structure. This module has no
+imports, so a native executable can link the kernel without compiling Mathlib to C.
 
 ## References
 

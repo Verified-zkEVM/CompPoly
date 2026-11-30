@@ -26,7 +26,8 @@ the kernel, converting through `toFast` and `ofFast`. They precede the `Mul` and
 instances, so the compiled instances call the kernel too. A function that reaches these
 operations through an instance, or through a generic function specialized at
 `ConcreteBF128Ghash`, therefore runs the kernel. The kernel's correctness proofs
-(`BF128Ghash.Fast.toNat_mul` and `BF128Ghash.Fast.toNat_square`) import no polynomial ring.
+(`BF128Ghash.Fast.FastBF128Ghash.toNat_mul` and `BF128Ghash.Fast.FastBF128Ghash.toNat_square`)
+import no polynomial ring.
 
 `CompPoly.Fields.Binary.BF128Ghash.Impl` proves correspondence with the polynomial quotient
 and supplies the canonical ring and field instances. The coordinates here describe
@@ -130,11 +131,11 @@ theorem toNat_reduce_clMul (V : B256) : (reduce_clMul V).toNat = Fast.ghashReduc
 /-- The element whose polynomial-basis word has the two limbs, low limb first. -/
 @[inline] def ofFast (v : Fast.FastBF128Ghash) : ConcreteBF128Ghash :=
   ofBitVec (BitVec.ofNatLT (v.lo.toNat ^^^ v.hi.toNat <<< 64)
-    (Fast.toNat_eq_xor v ▸ Fast.FastBF128Ghash.toNat_lt v))
+    (Fast.FastBF128Ghash.toNat_eq_xor v ▸ Fast.FastBF128Ghash.toNat_lt v))
 
 @[simp] theorem toNat_ofFast (v : Fast.FastBF128Ghash) :
     (ofFast v).toBitVec.toNat = v.toNat :=
-  (Fast.toNat_eq_xor v).symm
+  (Fast.FastBF128Ghash.toNat_eq_xor v).symm
 
 @[simp] theorem toNat_toFast (a : ConcreteBF128Ghash) : (toFast a).toNat = a.toBitVec.toNat := by
   rw [toFast, Fast.FastBF128Ghash.toNat_ofNat, Nat.mod_eq_of_lt a.toBitVec.isLt]
@@ -184,7 +185,7 @@ def mulFast (a b : ConcreteBF128Ghash) : ConcreteBF128Ghash :=
 theorem ofFast_mul (u v : Fast.FastBF128Ghash) :
     ofFast (Fast.FastBF128Ghash.mul u v) = mul (ofFast u) (ofFast v) := by
   simp only [ofFast_eq_iff, mul, toBitVec_ofBitVec, toNat_reduce_clMul, toNat_clMul, toNat_ofFast,
-    Fast.toNat_mul]
+    Fast.FastBF128Ghash.toNat_mul]
 
 @[csimp] theorem mul_eq_mulFast : @mul = @mulFast := by
   funext a b

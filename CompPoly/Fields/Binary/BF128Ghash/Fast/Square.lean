@@ -14,8 +14,8 @@ public import CompPoly.Fields.Binary.BF128Ghash.Fast.Kernel
 This module proves that `FastBF128Ghash.square` computes the reduced carry-less square:
 
 * `testBit_spread32`: `spread32` moves bit `i` of the low half of a word to bit `2 i`.
-* `toNat_square`: `FastBF128Ghash.square a` is the GHASH reduction of the carry-less square
-  of `a`, so `FastBF128Ghash.square_eq_mul` holds.
+* `FastBF128Ghash.toNat_square`: `FastBF128Ghash.square a` is the GHASH reduction of the
+  carry-less square of `a`, so `FastBF128Ghash.square_eq_mul` holds.
 
 A bit map records, for each bit of a word, which bit of the input it holds, if any. Each
 stage `(y ||| y <<< k) &&& m` of `spread32` acts on bit maps by `spreadMap`, provided that
@@ -150,7 +150,7 @@ private theorem spread_limbs (lo hi : UInt64) :
         (spread32 (hi >>> 32)).toNat <<< 192 =
       carryLessMulNat (lo.toNat ^^^ hi.toNat <<< 64) (lo.toNat ^^^ hi.toNat <<< 64) 128 := by
   have hlt : lo.toNat ^^^ hi.toNat <<< 64 < 2 ^ 128 := by
-    rw [← toNat_mk]
+    rw [← FastBF128Ghash.toNat_mk]
     exact FastBF128Ghash.toNat_lt _
   refine Nat.eq_of_testBit_eq fun k ↦ ?_
   rw [testBit_carryLessMulNat_self hlt]
@@ -180,7 +180,7 @@ private theorem spread_limbs (lo hi : UInt64) :
       show ¬ k - 192 < 64 by omega, hlo (k / 2) (by omega), hhi (k / 2 - 64) (by omega)]
 
 /-- `FastBF128Ghash.square` computes the GHASH reduction of the carry-less square. -/
-theorem toNat_square (a : FastBF128Ghash) :
+theorem FastBF128Ghash.toNat_square (a : FastBF128Ghash) :
     (FastBF128Ghash.square a).toNat = ghashReduceNat (carryLessMulNat a.toNat a.toNat 128) := by
   simp only [FastBF128Ghash.square, toNat_reduce, spread_limbs, ← toNat_eq_xor]
 
