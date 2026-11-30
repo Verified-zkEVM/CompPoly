@@ -6,9 +6,10 @@ for an **arbitrary monic modulus** `f` as a dense coefficient vector and proves 
 modulus stored by its lower coefficients); binomials `X^d - W` keep the ergonomic front-end
 `BinomialParams`, mapped in by `BinomialParams.toExtensionParams`.
 
-This page owns extension-field architecture. Nothing in it assumes odd characteristic, and
-its characteristic-two consumers include `BF64.Ext3`, the cubic extension of `GF(2^64)`, and
-`AesField`, the degree-eight AES polynomial presentation over `ZMod 2` (see below). The rest
+This page owns extension-field architecture. Nothing in it assumes odd characteristic. Its
+characteristic-two consumers are `BF64.Ext2` and `BF64.Ext3`, the quadratic and cubic
+extensions of `GF(2^64)`, and `AesField`, the degree-eight AES polynomial presentation over
+`ZMod 2` (see below). The rest
 of the char-2 stack — the GHASH field, the tower fields, the additive NTT — is a separate,
 independent development that predates this
 framework; see [`binary-fields-and-ntt.md`](binary-fields-and-ntt.md).
@@ -55,11 +56,12 @@ makes a cheap Frobenius and a norm-based inverse possible. See "Choosing a gener
 | Factor-degree bound | [`../../CompPoly/ToMathlib/Polynomial/Irreducible.lean`](../../CompPoly/ToMathlib/Polynomial/Irreducible.lean) | `exists_factor_natDegree_le_of_reducible` |
 | Binomial criterion | [`../../CompPoly/Fields/Extension/Binomial.lean`](../../CompPoly/Fields/Extension/Binomial.lean) | the collapse to base-field exponentiations; `irreducible_X_pow_sub_C_iff`, `irreducible_X_pow_four_sub_C_iff` |
 | Rabin certificates | [`../../CompPoly/Data/Polynomial/RabinCertificate.lean`](../../CompPoly/Data/Polynomial/RabinCertificate.lean) | kernel-checked chains for non-binomial moduli; `runChain_sound`, `irreducible_of_rabin_prime_degree`, `irreducible_of_rabin_two_prime_factors`, `irreducible_of_rabin_prime_power`, `irreducible_of_rabin_degree_six` |
-| Carrier and raw arithmetic | [`../../CompPoly/Fields/Extension/Arithmetic.lean`](../../CompPoly/Fields/Extension/Arithmetic.lean) | `ExtensionParams`, `BinomialParams` (+ `toExtensionParams`), `Ext P`, `Ext.shiftReduce`, `Ext.monomialMod`, `Ext.mul` (spec), `Ext.red` + `Ext.mulTbl` (compiled, via `@[csimp]`) |
+| Carrier and raw arithmetic | [`../../CompPoly/Fields/Extension/Arithmetic.lean`](../../CompPoly/Fields/Extension/Arithmetic.lean) | `ExtensionParams`, `BinomialParams` (+ `toExtensionParams`), `Ext P`, `Ext.shiftReduce`, `Ext.monomialMod`, `Ext.mul` (spec), `Ext.red` + `Ext.mulTbl`, Karatsuba `Ext.mulQuad` at `d = 2`, and `Ext.mulFast`, which dispatches between them (compiled, via `@[csimp]`) |
 | Polynomial specification | [`../../CompPoly/Fields/Extension/Defs.lean`](../../CompPoly/Fields/Extension/Defs.lean) | `ExtensionParams.poly`, degree/monicity, binomial correspondence |
 | Finiteness and cardinality | [`../../CompPoly/Fields/Extension/Cardinality.lean`](../../CompPoly/Fields/Extension/Cardinality.lean) | `Finite`, optional `Fintype`, cardinality certificates, `card_ext`, `nat_card_ext` |
 | Bridge and `CommRing` | [`../../CompPoly/Fields/Extension/Bridge.lean`](../../CompPoly/Fields/Extension/Bridge.lean) | `toQuot`, `toQuot_shiftReduce`, `toQuot_mul`, `instCommRing` |
-| Bijectivity and `Field` | [`../../CompPoly/Fields/Extension/Field.lean`](../../CompPoly/Fields/Extension/Field.lean) | `ringEquivQuot`, inverse correctness, `instField` |
+| Degree-two norm | [`../../CompPoly/Fields/Extension/Quadratic.lean`](../../CompPoly/Fields/Extension/Quadratic.lean) | `Ext.conjQuad`, `Ext.normQuad`, `Ext.invQuad`, `Ext.mul_conjQuad`, `Ext.mul_invQuad` |
+| Bijectivity and `Field` | [`../../CompPoly/Fields/Extension/Field.lean`](../../CompPoly/Fields/Extension/Field.lean) | `ringEquivQuot`, inverse correctness, `Ext.inv_eq_invQuad`, `Ext.fieldInv` (the norm inverse at `d = 2` in compiled code, via `@[csimp]`), `instField` |
 
 Import `CompPoly.Fields.Extension.Arithmetic` for raw presentations, coordinates and ring
 arithmetic, including the canonical inverse candidate. The raw carrier has no algebraic
@@ -100,6 +102,13 @@ Two things about it are worth knowing when reading the rest of this page:
   and a root of `y^3 + y + 1` would satisfy `a^7 = 1`; `gcd(7, 2^64 - 1) = 1` forces `a = 1`,
   which is not a root. That is a short direct argument, not the Rabin pipeline. The *base*
   modulus of `BF64` — the degree-64 one over `GF(2)` — does use the certificate pipeline.
+
+[`Binary/BF64/Ext2.lean`](../../CompPoly/Fields/Binary/BF64/Ext2.lean) adjoins a root of
+`y^2 + x·y + 1` over `GF(2^64)`, giving `GF(2^128)`. It is the field `E` of leanVM, with the
+same parameters as leanVM's `eParams`. A quadratic is irreducible exactly when it has no root.
+The substitution `y = x·t` turns a root into a solution of `t^2 + t = x⁻²`, and the absolute
+trace of `x⁻²`, which the kernel evaluates, is one. Every `t^2 + t` has trace zero, so no root
+exists. The proof follows the field-modulus lemmas of leanVM.
 
 [`Binary/Aes/Basic.lean`](../../CompPoly/Fields/Binary/Aes/Basic.lean) instantiates the same
 framework over `ZMod 2` with `X^8 + X^4 + X^3 + X + 1`. Its byte interface is separate from
@@ -513,8 +522,8 @@ in. The current instantiation over `ZMod`, however, is **not** fast. Measured wi
 For scale, a hand-written Rust degree-4 BabyBear multiply is a few nanoseconds. Do not quote
 this framework as performance-ready until the items below are done.
 
-Those numbers are with the reduction table in place. The same benchmarks with `@[csimp]` removed
-from `mul_eq_mulTbl`, i.e. running the specification directly, on the same machine:
+Those numbers are with the reduction table in place. The same benchmarks on the same machine,
+with the `@[csimp]` swap removed so that they run the specification directly:
 
 | Operation | Spec (`mul`) | Table (`mulTbl`) | Speedup |
 |---|---|---|---|
@@ -535,9 +544,10 @@ The remaining causes, in order of size:
    *Asymptotics.* `mul` — the specification — expands each product monomial through
    `monomialMod (i + j) = shiftReduce^[i+j] 1`, recomputed for every `(m, i, j)`. That is what
    keeps the correctness proof one additive lemma, and what made the compiled code roughly
-   O(d⁵). `Ext.red` now holds `X^0 … X^(2d-2) mod f`, and `Ext.mulTbl` consults it instead;
-   `mul_eq_mulTbl` is registered `@[csimp]`, so compilation is swapped while every proof still
-   refers to `Ext.mul`. That is O(d³). The remaining step to O(d²) is a schoolbook convolution
+   O(d⁵). `Ext.red` now holds `X^0 … X^(2d-2) mod f`, and `Ext.mulTbl` consults it instead.
+   The `@[csimp]` lemma `mul_eq_mulFast` swaps compilation to `Ext.mulFast`. It runs `mulTbl`
+   at degree three and above and Karatsuba at degree two. Every proof still refers to
+   `Ext.mul`. That is O(d³). The remaining step to O(d²) is a schoolbook convolution
    to length `2d - 1` folded through `red`, rather than the current triple sum, plus hoisting
    `red` out of `mulTbl` so it is computed once per `P` rather than once per multiplication.
 
@@ -563,8 +573,16 @@ The remaining causes, in order of size:
 
    The cost hinges on Frobenius being sparse, which is exactly what the modulus choice above
    buys. For a binomial with `d ∣ q - 1` it is a coordinate-wise scaling by powers of
-   `W^((q-1)/d)`; for `Ext6` it is `θ ↦ θ^2` with all-`±1` entries, since `p ≡ 2 mod 9`. Neither
-   `Ext.frobenius` nor `Ext.norm` exists yet.
+   `W^((q-1)/d)`; for `Ext6` it is `θ ↦ θ^2` with all-`±1` entries, since `p ≡ 2 mod 9`.
+
+   Degree two already has the norm inverse. There the conjugate is explicit,
+   `conj(a + b·X) = (a - b·c₁) - b·X`, so no Frobenius map is needed.
+   [`Quadratic.lean`](../../CompPoly/Fields/Extension/Quadratic.lean) proves
+   `x⁻¹ = N(x)⁻¹ · conj(x)` for any monic quadratic. It costs six base multiplications and one
+   base inverse. `Field.lean` makes the field inverse `Ext.fieldInv` run it in compiled code
+   through a `@[csimp]` lemma. That lemma lives at the field level because it needs the
+   certificates, which the raw `Ext.inv` does not have. For `d ≥ 3` neither `Ext.frobenius`
+   nor a general `Ext.norm` exists yet.
 
 None of these is hidden behind an abstraction that makes replacing it awkward, and each is
 guarded by the `#guard` regressions in

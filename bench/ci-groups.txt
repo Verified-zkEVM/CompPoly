@@ -65,6 +65,9 @@ fields-extension-koalabear-ext4-mul
 fields-extension-koalabear-ext4-inv
 fields-extension-babybear-ext4-mul
 fields-extension-babybear-ext4-inv
+fields-extension-bf64-ext2-mul
+fields-extension-bf64-ext2-sq
+fields-extension-bf64-ext2-inv
 fields-mont64x4-bn254-inv
 fields-mont64x4-bls12-381-inv
 fields-mont64x4-bls12-377-inv

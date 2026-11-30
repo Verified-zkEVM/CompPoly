@@ -20,9 +20,12 @@ does not separate alternative algebra structures on that same type. Distinct coe
 presentations should use nominal coefficient types and explicit ring maps. The polynomial quotient
 interpretation uses commutative coefficients; the raw formulas are defined for any ring.
 
-Multiplication reduces monomials with `shiftReduce`. The executable reduction-table implementation
-`mulTbl` is connected to `mul` by `mul_eq_mulTbl`. Power uses binary exponentiation, and the
-canonical inverse candidate uses the literal exponent `q^d - 2`.
+Multiplication reduces monomials with `shiftReduce`. Compiled code runs `mulFast` in its place,
+by the `@[csimp]` lemma `mul_eq_mulFast`. At degree two `mulFast` is the Karatsuba product
+`mulQuad`, with three base multiplications for the unreduced product and two for the reduction.
+At higher degree it is the reduction-table implementation `mulTbl`. `mul_eq_mulQuad` and
+`mul_eq_mulTbl` prove each equal to `mul`. Power uses binary exponentiation, and the canonical
+inverse candidate uses the literal exponent `q^d - 2`.
 
 This module supplies no cardinality or irreducibility certificate. Polynomial specifications and
 quotient correspondence belong to `Extension/Defs.lean` and `Extension/Bridge.lean`; certified field
@@ -306,9 +309,9 @@ performs `d^3`, and the reduced monomials come from the table instead of being r
 `monomialMod` for every output coefficient. The sums are `Fin.foldl` loops rather than
 `Finset.sum`, which compiles to list-building `Multiset` machinery.
 
-`mul` remains the definition everything is proved about; `mul_eq_mulTbl` below swaps this in for
-compilation via `@[csimp]`. The loops live in `convCoeff` and `contractCoeff`, for the reason
-given there.
+`mul` remains the definition everything is proved about; `mul_eq_mulTbl` below proves the two
+equal, and `mulFast` runs this at degree three and above. The loops live in `convCoeff` and
+`contractCoeff`, for the reason given there.
 
 Specialised on `P` as well as on the instances: at a call site whose modulus is a constant, which
 is every concrete extension field, the table `red P` is then a closed term the compiler
@@ -352,7 +355,7 @@ theorem sum_fin_add_eq_sum_fin_ite {M : Type*} [AddCommMonoid M] {d : ℕ} (i : 
       omega
   rw [hset, Finset.sum_image fun a _ b _ h => Nat.add_left_cancel h]
 
-@[csimp] theorem mul_eq_mulTbl : @mul = @mulTbl := by
+theorem mul_eq_mulTbl : @mul = @mulTbl := by
   funext F _ P x y
   refine Ext.ext fun m => ?_
   simp only [mul, mulTbl, contractCoeff, coeff_ofFn, Fin.foldl_add_eq_add_sum, zero_add,
@@ -363,6 +366,73 @@ theorem sum_fin_add_eq_sum_fin_ite {M : Type*} [AddCommMonoid M] {d : ℕ} (i : 
   refine (Finset.sum_congr rfl fun j _ => ?_).trans (sum_fin_add_eq_sum_fin_ite i fun k =>
     coeffNat x i * coeffNat y (k - (i : ℕ)) * coeffNat (monomialMod k) m)
   simp only [Nat.add_sub_cancel_left]
+
+/-! ### The degree-two fast path
+
+At `d = 2` the modulus is `X^2 + c₁·X + c₀`, so `X^2 = -c₀ - c₁·X`. The product of `x₀ + x₁·X`
+and `y₀ + y₁·X` is `v₀ + (x₀y₁ + x₁y₀)·X + v₁·X^2`, with `v₀ = x₀y₀` and `v₁ = x₁y₁`. Karatsuba
+computes the middle coefficient as `(x₀ + x₁)(y₀ + y₁) - v₀ - v₁`, which holds in any ring, not
+only a commutative one. Reducing `v₁·X^2` costs two more multiplications, five in all. The
+table-driven `mulTbl` spends ten at `d = 2`: four for the unreduced product and six for the
+contraction.
+-/
+
+/-- The cancellation behind the Karatsuba middle coefficient. -/
+theorem karatsuba_middle {G : Type*} [AddCommGroup G] (a b c d t : G) :
+    a + b + (c + d) - a - d - t = b + (c + -t) := by
+  rw [add_assoc a, add_sub_cancel_left, ← add_assoc b c d, add_sub_cancel_right, sub_eq_add_neg,
+    add_assoc]
+
+/-- Karatsuba multiplication at degree two: three base multiplications for the unreduced product
+and two for the reduction by `X^2 = -c₀ - c₁·X`. `mul_eq_mulQuad` proves it equal to `mul`. -/
+@[inline]
+def mulQuad (h : P.d = 2) (x y : Ext P) : Ext P :=
+  let x0 := x.coeffs[0]'(by omega)
+  let x1 := x.coeffs[1]'(by omega)
+  let y0 := y.coeffs[0]'(by omega)
+  let y1 := y.coeffs[1]'(by omega)
+  let c0 := P.lower[0]'(by omega)
+  let c1 := P.lower[1]'(by omega)
+  let v0 := x0 * y0
+  let v1 := x1 * y1
+  let m := (x0 + x1) * (y0 + y1)
+  ofVector ⟨#[v0 - v1 * c0, m - v0 - v1 - v1 * c1], by simp [h]⟩
+
+theorem mul_eq_mulQuad (h : P.d = 2) (x y : Ext P) : mul x y = mulQuad h x y := by
+  revert h x y
+  obtain ⟨d, two_le, lower, q⟩ := P
+  intro h x y
+  change d = 2 at h
+  subst h
+  have h1 : ∀ i, coeff (1 : Ext ⟨2, two_le, lower, q⟩) i = if (i : ℕ) = 0 then 1 else 0 :=
+    fun _ => coeff_ofFn _ _
+  ext ⟨m, hm⟩
+  simp only [mul, coeff_ofFn, Fin.sum_univ_two, Fin.isValue, Fin.val_zero, Fin.val_one,
+    Nat.add_zero, monomialMod, Function.iterate_succ_apply', Function.iterate_zero_apply]
+  simp only [shiftReduce, coeff_ofFn, coeffNat, h1]
+  rcases m with _ | _ | m
+  · simp [mulQuad, coeff, ofVector, ExtensionParams.lowerCoeff, sub_eq_add_neg]
+  · simp [mulQuad, coeff, ofVector, ExtensionParams.lowerCoeff]
+    rw [add_mul, mul_add, mul_add, karatsuba_middle]
+  · exact absurd hm (by simp)
+
+/--
+The compiled implementation of `mul`: Karatsuba `mulQuad` at degree two, the table-driven
+`mulTbl` at degree three and above.
+
+Specialised on `P` for the same reason as `mulTbl`. At a call site whose modulus is a constant,
+the degree test and the table `red P` then involve only closed terms.
+-/
+@[specialize P]
+def mulFast (x y : Ext P) : Ext P :=
+  if h : P.d = 2 then mulQuad h x y else mulTbl x y
+
+@[csimp] theorem mul_eq_mulFast : @mul = @mulFast := by
+  funext F _ P x y
+  unfold mulFast
+  split_ifs with h
+  · exact mul_eq_mulQuad h x y
+  · rw [mul_eq_mulTbl]
 
 instance : Mul (Ext P) := ⟨mul⟩
 
@@ -444,8 +514,11 @@ Inverse laws require finite-cardinality and irreducibility certificates. For arb
 this operation need not send zero to zero. -/
 def inv (x : Ext P) : Ext P := x ^ (P.q ^ P.d - 2)
 
-instance instInv : Inv (Ext P) := ⟨inv⟩
-instance instDiv : Div (Ext P) := ⟨fun x y => x * inv y⟩
+/-- The raw inverse candidate as `x⁻¹`. Its priority is low so that, where `Ext P` is a field,
+`x⁻¹` elaborates through `Ext.instField`, whose inverse runs the degree-two norm formula. -/
+instance (priority := low) instInv : Inv (Ext P) := ⟨inv⟩
+/-- Division by the raw inverse candidate, at low priority for the same reason as `instInv`. -/
+instance (priority := low) instDiv : Div (Ext P) := ⟨fun x y => x * inv y⟩
 
 theorem inv_def (x : Ext P) : x⁻¹ = x ^ (P.q ^ P.d - 2) := rfl
 theorem div_def (x y : Ext P) : x / y = x * y⁻¹ := rfl

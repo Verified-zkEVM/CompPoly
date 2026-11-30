@@ -78,7 +78,7 @@ The `Binary/` subtree provides characteristic-2 field infrastructure used by GHA
   `BitVec 8` coordinates and a separate kernel-checked irreducibility certificate.
 - `Binary/Aes/Ghash.lean` — the executable, certified embedding at the selected GHASH root.
 - `Binary/BF128Ghash/*` — GF(2^128) model, a nominal polynomial-basis carrier with explicit `BitVec 128` coordinates, and certificates for the GHASH modulus.
-- `Binary/BF64/*` — polynomial-basis GF(2^64) (`GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`) with a nominal carrier storing a `UInt64` word of polynomial-basis coordinates, whose compiled arithmetic runs on the word kernel `BF64.Fast`, plus its degree-3 extension GF(2^192). A different basis from the GF(2^64) rung of `Binary/Tower/`, so the two disagree on bit-level encodings.
+- `Binary/BF64/*` — polynomial-basis GF(2^64) (`GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`) with a nominal carrier storing a `UInt64` word of polynomial-basis coordinates, whose compiled arithmetic runs on the word kernel `BF64.Fast`, plus its degree-2 extension GF(2^128) (leanVM's field `E`) and its degree-3 extension GF(2^192). A different basis from the GF(2^64) rung of `Binary/Tower/`, so the two disagree on bit-level encodings.
 - `Binary/AdditiveNTT/*` — additive-NTT domain/algorithm/correctness stack.
 - `Binary/Tower/*` — abstract/concrete binary tower-field constructions and supporting lemmas.
 - `Binary/Tower/Fast.lean` — packed machine-word tower arithmetic with a GF(2^8) table base, proven against the concrete tower; `Field` instances up to GF(2^128).
@@ -90,8 +90,10 @@ The `Binary/` subtree provides characteristic-2 field infrastructure used by GHA
 base field, with the `Field` structure proved against `AdjoinRoot f`, plus
 `Algebra F (Ext P)`, a base embedding `ofBase`, and the adjoined root `gen`. Binomial moduli
 `X^d - W` are the special case entered through `BinomialParams.toExtensionParams`, and get
-`gen ^ d = ofBase W`. Nothing assumes odd characteristic: `Binary/BF64/Ext3.lean` instantiates
-the framework over `GF(2^64)`, though the odd-characteristic instances are still the
+`gen ^ d = ofBase W`. At degree two, compiled code multiplies by Karatsuba and inverts through
+the norm (`Extension/Quadratic.lean`). Nothing assumes odd characteristic: `Binary/BF64/Ext2.lean` and
+`Binary/BF64/Ext3.lean` instantiate the framework over `GF(2^64)`, though the
+odd-characteristic instances are still the
 better-exercised path.
 
 Irreducibility of the defining polynomial comes from Rabin's test. For a binomial it collapses to

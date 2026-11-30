@@ -37,6 +37,7 @@ CompPoly/Fields/Binary/
     Reduce.lean
     Impl.lean
     Bytes.lean
+    Ext2.lean
     Ext3.lean
   Tower/
     Abstract/*
@@ -235,8 +236,8 @@ those definitions only, not every call site.
 ## Polynomial-Basis GF(2^64) Surface
 
 `Binary/BF64/` builds `GF(2^64)` as the flat quotient
-`GF(2)[x] / (x^64 + x^4 + x^3 + x + 1)`, together with its degree-three extension
-`GF(2^192)`.
+`GF(2)[x] / (x^64 + x^4 + x^3 + x + 1)`, together with its degree-two extension
+`GF(2^128)` and its degree-three extension `GF(2^192)`.
 
 This is a *different presentation* from the `GF(2^64)` that appears as level 6 of
 `Binary/Tower/`. The tower builds it by iterated quadratic extension, so the two use
@@ -269,6 +270,10 @@ encoding is observable.
   carries the nominal field elements, each storing a `UInt64` word of polynomial-basis
   coordinates, their quotient bridge, and the `CommRing` / `Field` instances built around an
   Itoh-Tsujii inverse.
+- [`../../CompPoly/Fields/Binary/BF64/Ext2.lean`](../../CompPoly/Fields/Binary/BF64/Ext2.lean)
+  instantiates the extension framework at `y^2 + x·y + 1`, the field `E` of leanVM. A
+  quadratic is irreducible when it has no root; the proof reduces a root to a trace condition
+  that the kernel evaluates.
 - [`../../CompPoly/Fields/Binary/BF64/Ext3.lean`](../../CompPoly/Fields/Binary/BF64/Ext3.lean)
   instantiates the extension framework at `y^3 + y + 1`, whose irreducibility needs no
   certificate.
@@ -280,16 +285,16 @@ the maps are inverse and introduce no implicit conversion to another field prese
 For example, `BF64.ofBitVec (2#64)` denotes `X`, while `(2 : BF64)` is zero. Raw reference
 vectors must use the coordinate constructor rather than field numeral casts.
 
-`BF64` and `BF64.Ext3` expose proof-only `Finite` instances and the cardinality theorems
-`BF64.nat_card_bf64` and `BF64.nat_card_ext3`. They provide no default enumeration dictionary.
-A proof that needs `Fintype` can choose `Fintype.ofFinite` locally; `card_bf64` and `card_ext3`
-then apply to that chosen enumeration. Arithmetic does not enumerate these enormous fields.
+`BF64`, `BF64.Ext2` and `BF64.Ext3` expose proof-only `Finite` instances and the cardinality
+theorems `BF64.nat_card_bf64`, `BF64.nat_card_ext2` and `BF64.nat_card_ext3`. They provide no
+default enumeration dictionary. A proof that needs `Fintype` can choose `Fintype.ofFinite`
+locally; `card_bf64`, `card_ext2` and `card_ext3` then apply to that chosen enumeration. Arithmetic does not enumerate these enormous fields.
 The [native startup test](../../tests/README.md#native-startup-and-field-arithmetic) checks
 linked initialization and actual base/extension arithmetic under resource bounds.
 
 The instances here are assembled field-by-field on purpose: a transport such as
 `Function.Injective.commRing` takes the bridge as *data* and would make the arithmetic
-noncomputable, which would also break `Ext3`. The `#guard` checks in
+noncomputable, which would also break `Ext2` and `Ext3`. The `#guard` checks in
 [`../../tests/CompPolyTests/Fields/Binary/BF64.lean`](../../tests/CompPolyTests/Fields/Binary/BF64.lean)
 run the compiled arithmetic and fail the build if that ever regresses.
 
@@ -451,7 +456,7 @@ Algorithm changes often cascade into `Intermediate`, `Impl`, and `Correctness`.
 
 - Shared BitVec or characteristic-2 helper lemma: `Binary/Common.lean`
 - GHASH field model or certificate proof: `Binary/BF128Ghash/`
-- Polynomial-basis `GF(2^64)` or its cubic extension: `Binary/BF64/`
+- Polynomial-basis `GF(2^64)` or its quadratic or cubic extension: `Binary/BF64/`
 - General tower-field structure or extension lemmas: `Binary/Tower/`
 - Additive-NTT basis, domain, or correctness proof: `Binary/AdditiveNTT/`
 
@@ -461,7 +466,7 @@ Algorithm changes often cascade into `Intermediate`, `Impl`, and `Correctness`.
 - For the two-limb GHASH carrier: `Common/WordDefs` -> `Fast/Defs` -> `Common/CarryLessNat` ->
   `Common/Word` -> `Fast/Kernel` -> `Fast/Square` -> `Fast/Basic` -> `Fast/Bytes`
 - For polynomial-basis `GF(2^64)`: `Basic` -> `Fast/Defs` -> `Fast/Kernel` -> `Reduce` ->
-  `Impl` -> `Ext3`
+  `Impl` -> `Ext2` / `Ext3`
 - For tower fields: `Prelude` / `Basic` -> `Abstract` or `Concrete` branch ->
   `Equiv` / `Impl`
 - For additive NTT: `Domain` -> `NovelPolynomialBasis` -> `Intermediate` ->
