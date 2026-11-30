@@ -101,7 +101,7 @@ private def top : FastBF128Ghash := ⟨0, 0x8000000000000000⟩
 -- Statements the kernel proofs provide
 example (a b : FastBF128Ghash) :
     (FastBF128Ghash.mul a b).toNat = ghashReduceNat (carryLessMulNat a.toNat b.toNat 128) :=
-  toNat_mul a b
+  FastBF128Ghash.toNat_mul a b
 example (x y : UInt64) : (bmul64 x y).toNat = carryLessMulNat x.toNat y.toNat 64 % 2 ^ 64 :=
   toNat_bmul64 x y
 

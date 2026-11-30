@@ -22,7 +22,7 @@ These operations and the explicit word maps require no irreducibility certificat
 `toFast` and `ofFast` convert to and from the two-limb words of
 `CompPoly.Fields.Binary.BF128Ghash.Fast.Defs`. `ofFast_mul`, `ofFast_square` and `ofFast_inv`
 state that the two-limb kernel multiplies, squares and inverts as these definitions do. Their
-proofs use `BF128Ghash.Fast.toNat_mul`, which imports no polynomial ring.
+proofs use `BF128Ghash.Fast.FastBF128Ghash.toNat_mul`, which imports no polynomial ring.
 
 `CompPoly.Fields.Binary.BF128Ghash.Impl` proves correspondence with the polynomial quotient
 and supplies the canonical ring and field instances. The coordinates here describe
@@ -126,11 +126,11 @@ theorem toNat_reduce_clMul (V : B256) : (reduce_clMul V).toNat = Fast.ghashReduc
 /-- The element whose polynomial-basis word has the two limbs, low limb first. -/
 @[inline] def ofFast (v : Fast.FastBF128Ghash) : ConcreteBF128Ghash :=
   ofBitVec (BitVec.ofNatLT (v.lo.toNat ^^^ v.hi.toNat <<< 64)
-    (Fast.toNat_eq_xor v ▸ Fast.FastBF128Ghash.toNat_lt v))
+    (Fast.FastBF128Ghash.toNat_eq_xor v ▸ Fast.FastBF128Ghash.toNat_lt v))
 
 @[simp] theorem toNat_ofFast (v : Fast.FastBF128Ghash) :
     (ofFast v).toBitVec.toNat = v.toNat :=
-  (Fast.toNat_eq_xor v).symm
+  (Fast.FastBF128Ghash.toNat_eq_xor v).symm
 
 @[simp] theorem toNat_toFast (a : ConcreteBF128Ghash) : (toFast a).toNat = a.toBitVec.toNat := by
   rw [toFast, Fast.FastBF128Ghash.toNat_ofNat, Nat.mod_eq_of_lt a.toBitVec.isLt]
@@ -176,7 +176,7 @@ def mul (a b : ConcreteBF128Ghash) : ConcreteBF128Ghash :=
 theorem ofFast_mul (u v : Fast.FastBF128Ghash) :
     ofFast (Fast.FastBF128Ghash.mul u v) = mul (ofFast u) (ofFast v) := by
   simp only [ofFast_eq_iff, mul, toBitVec_ofBitVec, toNat_reduce_clMul, toNat_clMul, toNat_ofFast,
-    Fast.toNat_mul]
+    Fast.FastBF128Ghash.toNat_mul]
 
 instance : Mul ConcreteBF128Ghash where mul := mul
 

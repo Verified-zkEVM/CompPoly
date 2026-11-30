@@ -24,8 +24,6 @@ CompPoly/Fields/Binary/
     Prelude.lean
     Basic.lean
     Impl.lean
-    XPowTwoPowGcdCertificate.lean
-    XPowTwoPowModCertificate.lean
   BF64.lean
   BF64/
     BaseCertificate.lean
@@ -107,14 +105,15 @@ The GHASH model lives under `Binary/BF128Ghash/`.
   carrier, word maps, XOR addition, folded multiplication, and named inversion without
   polynomial quotients or irreducibility certificates.
 - [`../../CompPoly/Fields/Binary/BF128Ghash/Prelude.lean`](../../CompPoly/Fields/Binary/BF128Ghash/Prelude.lean)
-  defines the GHASH polynomial and the low-level verification helpers used by the
-  later certificate files.
+  defines the GHASH polynomial and the `Nat`-based checker `checkDivStep` with its soundness
+  theorem.
 - [`../../CompPoly/Fields/Binary/BF128Ghash/Basic.lean`](../../CompPoly/Fields/Binary/BF128Ghash/Basic.lean)
-  packages the field surface.
+  packages the field surface. It proves `ghashPoly_irreducible` by one kernel evaluation of
+  `CompPoly.RabinCert.BinarySparse.check`
+  ([`../../CompPoly/Data/Polynomial/RabinCertificateBinarySparse.lean`](../../CompPoly/Data/Polynomial/RabinCertificateBinarySparse.lean)).
 - [`../../CompPoly/Fields/Binary/BF128Ghash/Impl.lean`](../../CompPoly/Fields/Binary/BF128Ghash/Impl.lean)
   reexports the arithmetic, proves its quotient correspondence, and assembles the canonical
   ring and field instances.
-- The `XPowTwoPow*Certificate.lean` files encode concrete certificate proofs.
 - `Fast/` holds `BF128Ghash.Fast.FastBF128Ghash`, a second carrier for the same field that
   stores the polynomial-basis word as two `UInt64` limbs. See
   [Two-limb GHASH carrier](#two-limb-ghash-carrier).
@@ -147,9 +146,12 @@ bit `i` of `hi` is the coefficient of `X^(64 + i)`. Multiplication is Karatsuba 
 Each 64-by-64 carry-less product comes from sixteen integer multiplications of operands masked
 to every fourth bit (`bmul64`, after BearSSL's `ghash_ctmul64`). The high half of a product is
 the low half of the product of the bit-reversed operands, reversed again and shifted right
-by one bit. Two folds with `X^128 = X^7 + X^2 + X + 1` reduce the 256-bit product. The adapted
-BearSSL code keeps its MIT notice in the header of `Fast/Defs` and in `NOTICE`. Inversion runs the Itoh–Tsujii chain of
-`invItohTsujii` over this multiplication, and natural powers use binary exponentiation.
+by one bit. This Karatsuba layout over bit-reversed operands also follows BearSSL's
+`br_ghash_ctmul64`. Two folds with `X^128 = X^7 + X^2 + X + 1` reduce the 256-bit product. Only
+this reduction differs from BearSSL, which works in the bit-reflected basis. The adapted
+BearSSL code keeps its MIT notice in the header of `Fast/Defs` and in `NOTICE`. Inversion runs
+the Itoh–Tsujii chain of `invItohTsujii` over this multiplication, and natural powers use
+binary exponentiation.
 
 The modules split runtime code from proofs:
 
@@ -163,8 +165,9 @@ The modules split runtime code from proofs:
 - [`Fast/WordMul`](../../CompPoly/Fields/Binary/BF128Ghash/Fast/WordMul.lean) proves
   `toNat_bmul64`, `testBit_rev64` and `toNat_bmul64Hi`.
 - [`Fast/Kernel`](../../CompPoly/Fields/Binary/BF128Ghash/Fast/Kernel.lean) proves
-  `toNat_mul`: the kernel computes `ghashReduceNat (carryLessMulNat a b 128)`. It imports no
-  polynomial ring or quotient, so `Arithmetic` can import it.
+  `FastBF128Ghash.toNat_mul`: the kernel computes
+  `ghashReduceNat (carryLessMulNat a b 128)`. It imports no polynomial ring or quotient, so
+  `Arithmetic` can import it.
 - `Arithmetic` connects the kernel to the specification (`toNat_reduce_clMul`) and proves
   `ofFast_mul`, `ofFast_square` and `ofFast_inv`.
 - [`Fast/Basic`](../../CompPoly/Fields/Binary/BF128Ghash/Fast/Basic.lean) proves the
@@ -360,7 +363,7 @@ Algorithm changes often cascade into `Intermediate`, `Impl`, and `Correctness`.
 
 ## Reading Order Suggestions
 
-- For GHASH: `Prelude` -> `Basic` -> `Impl` -> certificate files
+- For GHASH: `Prelude` -> `Basic` -> `Impl`
 - For the two-limb GHASH carrier: `Fast/Defs` -> `Common/CarryLessNat` -> `Fast/WordMul` ->
   `Fast/Kernel` -> `Fast/Basic` -> `Fast/Bytes`
 - For polynomial-basis `GF(2^64)`: `Basic` -> `Reduce` -> `Impl` -> `Ext3`
