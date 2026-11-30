@@ -87,6 +87,7 @@ private def top : FastBF128Ghash := ⟨0, 0x8000000000000000⟩
 #guard lowWord (2 ^ 127 + 2 ^ 64 + 5) = 5
 #guard lowWord (2 ^ 64 - 1) = 0xFFFFFFFFFFFFFFFF
 #guard lowWord (2 ^ 63) = 0x8000000000000000
+#guard lowWord (2 ^ 64) = 0
 #guard a.square = a.mul a
 #guard b.square = b.mul b
 #guard ones.square = ones.mul ones

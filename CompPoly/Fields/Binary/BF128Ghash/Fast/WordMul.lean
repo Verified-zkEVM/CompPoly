@@ -413,7 +413,7 @@ theorem lowWord_eq (n : ℕ) : lowWord n = n.toUInt64 := by
   split
   · next h =>
     apply UInt64.toNat_inj.1
-    simp only [Nat.toUSize, USize.toNat_toUInt64, USize.toNat_ofNat', h, Nat.reducePow,
+    simp only [Nat.toUSize, USize.toNat_toUInt64, USize.toNat_ofNat', h.1, Nat.reducePow,
       Nat.toUInt64, UInt64.toNat_ofNat']
   · rfl
 
