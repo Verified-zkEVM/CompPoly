@@ -310,7 +310,7 @@ noncomputable def linearEquivMvPolynomialDeg1 :
       simp only [coeff_of_toMvPolynomial_eq_coeff_of_CMlPolynomial]
       if h_binary: (∀ j: Fin n, i j ≤ 1) then
         simp only [h_binary, implies_true, ↓reduceDIte]
-        erw [Vector.getElem_zipWith]
+        rw [Vector.getElem_add]
       else
         simp only [h_binary, ↓reduceDIte, add_zero]
     map_smul' := by
