@@ -26,7 +26,7 @@ Both use the little-endian convention of `CMlPolynomialEval`: coordinate `j` of 
 bit `j` of a table index.
 -/
 
-@[expose] public section
+public section
 
 namespace CompPoly
 
@@ -38,7 +38,7 @@ variable {R : Type*} [CommRing R] {n : ℕ}
 
 /-- `c` steps of one fold layer at `r`, from index `j`. Step `j` reads entries `2j` and
 `2j + 1` and then sets entry `j` to `a[2j] + r * (a[2j+1] - a[2j])`. -/
-@[specialize] def foldLayer (r : R) : ℕ → ℕ → Array R → Array R
+@[specialize] private def foldLayer (r : R) : ℕ → ℕ → Array R → Array R
   | 0, _, a => a
   | c + 1, j, a =>
     let x := a.getD (2 * j) 0
@@ -46,7 +46,7 @@ variable {R : Type*} [CommRing R] {n : ℕ}
     foldLayer r c (j + 1) (a.set! j (x + r * (y - x)))
 
 /-- `k` fold layers at `u[i], u[i + 1], …`, the first on a table of length `len`. -/
-@[specialize] def foldLayers (u : Array R) : ℕ → ℕ → ℕ → Array R → Array R
+@[specialize] private def foldLayers (u : Array R) : ℕ → ℕ → ℕ → Array R → Array R
   | 0, _, _, a => a
   | k + 1, i, len, a =>
     foldLayers u k (i + 1) (len / 2) (foldLayer (u.getD i 0) (len / 2) 0 a)
@@ -61,7 +61,7 @@ pair and a single array, which it copies only if `p` is shared. -/
 
 /-- `c` steps of one doubling round at `ui` on a prefix of length `len`, from index `k`. Step
 `k` reads `v := t[k]`, sets entry `k + len` to `v * ui`, and sets entry `k` to `v - v * ui`. -/
-@[specialize] def doubleLayer (ui : R) (len : ℕ) : ℕ → ℕ → Array R → Array R
+@[specialize] private def doubleLayer (ui : R) (len : ℕ) : ℕ → ℕ → Array R → Array R
   | 0, _, t => t
   | c + 1, k, t =>
     let v := t.getD k 0
@@ -69,13 +69,13 @@ pair and a single array, which it copies only if `p` is shared. -/
     doubleLayer ui len c (k + 1) ((t.set! (k + len) h).set! k (v - h))
 
 /-- `k` doubling rounds at `u[i], u[i + 1], …`, the first on a prefix of length `len`. -/
-@[specialize] def doubleLayers (u : Array R) : ℕ → ℕ → ℕ → Array R → Array R
+@[specialize] private def doubleLayers (u : Array R) : ℕ → ℕ → ℕ → Array R → Array R
   | 0, _, _, t => t
   | k + 1, i, len, t =>
     doubleLayers u k (i + 1) (2 * len) (doubleLayer (u.getD i 0) len len 0 t)
 
 /-- A doubling round keeps the array size. -/
-theorem size_doubleLayer (ui : R) (len : ℕ) :
+private theorem size_doubleLayer (ui : R) (len : ℕ) :
     ∀ (c k : ℕ) (t : Array R), (doubleLayer ui len c k t).size = t.size
   | 0, _, _ => rfl
   | c + 1, k, t => by
@@ -83,14 +83,14 @@ theorem size_doubleLayer (ui : R) (len : ℕ) :
     simp only [Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]
 
 /-- Doubling rounds keep the array size. -/
-theorem size_doubleLayers (u : Array R) :
+private theorem size_doubleLayers (u : Array R) :
     ∀ (k i len : ℕ) (t : Array R), (doubleLayers u k i len t).size = t.size
   | 0, _, _, _ => rfl
   | k + 1, i, len, t => by
     rw [doubleLayers, size_doubleLayers u k, size_doubleLayer]
 
 /-- The table `k ↦ eq̃(w, k)` of length `2 ^ n`, built by doubling with one multiplication
-per entry. It equals `lagrangeBasis w` (`lagrangeBasisFast_eq_lagrangeBasis`). -/
+per new entry. It equals `lagrangeBasis w` (`lagrangeBasisFast_eq_lagrangeBasis`). -/
 @[inline, specialize] def lagrangeBasisFast (w : Vector R n) : Vector R (2 ^ n) :=
   ⟨doubleLayers w.toArray n 0 1 ((Array.replicate (2 ^ n) 0).set! 0 1), by
     rw [size_doubleLayers, Array.set!_eq_setIfInBounds, Array.size_setIfInBounds,

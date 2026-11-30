@@ -37,11 +37,12 @@ private def point3 : Vector ℤ 3 := #v[2, -3, 4]
 -- Zero variables: the table's only entry.
 #guard evalMleFold (#v[42] : CMlPolynomialEval ℤ 0) #v[] == 42
 
--- The fold works on a copy when the caller still holds the table.
+-- The fold works on a copy when the caller still holds the table: the result is right and the
+-- held table still has its original entries.
 #guard
   let p := table3
   let v := evalMleFold p point3
-  v == evalMle table3 point3 && p.toArray == table3.toArray
+  v == 85 && p.toArray.toList == [5, -2, 7, 0, 3, 11, -4, 9]
 
 -- Entry `k` of the doubling table is the product over the bits of `k`, low bit first.
 #guard (lagrangeBasisFast (#v[2, 3] : Vector ℤ 2)).toArray == #[2, -4, -3, 6]

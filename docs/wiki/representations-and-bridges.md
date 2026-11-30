@@ -106,8 +106,15 @@ has two array kernels for the evaluation form. `CMlPolynomialEval.evalMleFold` f
 table in place, one variable at a time, with one multiplication per pair.
 `evalMleFold_eq_evalMle` proves it equal to `evalMle`.
 `CMlPolynomialEval.lagrangeBasisFast` builds the `eq` table by doubling, with one
-multiplication per entry; `lagrangeBasisFast_eq_lagrangeBasis` proves it equal to
+multiplication per new entry; `lagrangeBasisFast_eq_lagrangeBasis` proves it equal to
 `lagrangeBasis`.
+
+The fold is opt-in: `evalMle` stays the default, so existing callers do not change. The
+preliminary figures below come from one plain run of the `multilinear-hypercube-koalabear`
+group at eight variables on one machine. They are not A/B verdicts. That group keeps each table
+across calls, so every call of `evalMleFold` copies the table on its first write. On
+`KoalaBear.Fast.Field`, the fold took 0.34× the time of `evalMle`. On the `ZMod` carrier
+`KoalaBear.Field`, it took 2.07× the time of `evalMle`, so use `evalMle` there.
 
 `CMlPolynomial.evalWithProducts` supports coefficient evaluation through a separate
 product accumulator. It returns a value in the coefficient type after reducing the
