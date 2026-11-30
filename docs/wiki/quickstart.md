@@ -62,48 +62,20 @@ lake exe kernelreplay
 ```
 
 `axiomsweep` is kernel-level axiom/`sorry` accounting for every reportable
-declaration owned by a `CompPoly.*` or `CompPolyTests.*` module, diffed against the
-committed baseline `scripts/axiom_baseline.json`. It sweeps the library and the tests as
-their umbrella modules import them (`bench/` is outside it). It has the blind spots of any
-environment walk (structure-field defaults and `example`s never enter the
+declaration owned by a `CompPoly.*` or `CompPolyTests.*` module. It sweeps the library
+and the tests as their umbrella modules import them (`bench/` is outside it). `--check`
+fails on any declaration that depends on `sorryAx` or on an axiom beyond `propext`,
+`Classical.choice` and `Quot.sound`, native-compiler trust included. There is no baseline:
+`main` has none of that taint, and a PR may not add any. The sweep has the blind spots of
+any environment walk (structure-field defaults and `example`s never enter the
 environment). CI's blocking `lake build --wfail` over the library and the tests covers
 those, because every `sorry` there is a "declaration uses `sorry`" warning. The module
 docstring in `scripts/AxiomSweep.lean` describes the blind spots.
-It fails only on *new* `sorryAx` or non-standard-axiom taint, so pre-existing gaps
-stay allowed. After you intentionally add or close a `sorry`, refresh and commit the
-baseline:
 
-```bash
-lake exe axiomsweep --update-baseline
-```
-
-CI runs the same check as an enforcing gate (see `lean_action_ci.yml`). On a pull request
-the `trusted-gates` job also runs the *base revision's* sweep against the *base revision's*
-baseline, so a PR cannot approve its own new taint by editing the baseline or the sweep.
-That job uses the base revision's checkout, scripts and Mathlib cache, and from the PR only
-its compiled `.olean` files, whose layout it checks. It runs the PR's own kernel replay
-last, after every verdict. Two cases need a sign-off:
-
-- The PR changes `lean-toolchain` or `lake-manifest.json`. Installing the PR's toolchain
-  and packages runs code they choose. This sign-off is therefore checked first, before any
-  of it runs. Only then does the job switch to the PR's lock files, and to the PR's own
-  sweep and replay scripts, since the base revision's may not compile under the new
-  toolchain. The sweep still checks against the base revision's baseline.
-- The sweep finds new `sorry` or axiom taint (exit status 3). Native-compiler trust (exit
-  status 4) fails outright, since it is never baselineable, and so does a sweep that
-  reached no verdict.
-
-A sign-off is an approving review of the PR's current head commit by a user listed in the
-base revision's `.github/CODEOWNERS` who wrote none of the change: not the PR author, and
-not an author, `Co-authored-by` co-author or committer of any of its commits. A merge
-commit that only brings in the base branch, such as one from GitHub's "Update branch"
-button, does not count as writing: it must have one parent in the PR and one on the base
-branch, and the tree of a clean `git merge` of the two. A co-author whose email GitHub
-cannot map to a user disqualifies the code owners whose login, public name or public email
-it matches. The rule is in `.github/scripts/code-owner-signoff.js`, which the job runs from
-the base revision. GitHub does not start a run when someone submits a review. After
-approving, re-run the `trusted-gates` job within 14 days, while the build's olean artifact
-is kept. A later push needs a new review.
+CI's `build` job runs the sweep and the kernel replay on every push and pull request (see
+`lean_action_ci.yml`). Both run the PR's own copies of the scripts. To get taint past them,
+a PR would have to change the sweep, the replay or the workflow, and a reviewer sees that in
+the diff.
 
 `kernelreplay` re-checks every declaration of the library and the tests in Lean's kernel.
 The sweep trusts that the build sent each declaration to the kernel. A declaration added
@@ -113,17 +85,11 @@ that each module's exported constants match the ones it checks, and it checks ev
 of a name that several modules store. It replays the modules in chunks of 16, one chunk
 per child process. `--jobs N` runs N at once, each needing up to about 5 GB.
 
-These checks do not cover everything:
-
-- On `pull_request`, GitHub reads the trusted job's definition from the PR's own copy of
-  the workflow. The job is only as trustworthy as the rule that a change to
-  `.github/workflows/` needs a code owner's review, so branch protection must require it.
-  A `workflow_run` workflow, defined by the default branch, would remove this dependency.
-- The job checks the oleans the PR's build produced. Nothing ties them to the PR's source,
-  so a build that runs malicious code could upload oleans that differ from what its
-  source compiles to. A crafted olean could also attack the loader itself.
-- Until the base revision's sweep stops running initializers (this change does that), a
-  PR's `initialize` blocks still run inside the base sweep.
+These checks do not cover everything. The `build` job runs the PR's code (`#eval`,
+`initialize`, tactics) in the same job as the sweep and the replay. That code could tamper
+with them at build time. Review of the diff is the defense: such code, like a change to the
+scripts or the workflow, is visible there. `.github/CODEOWNERS` lists the
+files that decide what counts as proved.
 
 ### Added, renamed, or deleted files under `CompPoly/`
 

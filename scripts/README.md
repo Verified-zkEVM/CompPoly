@@ -10,8 +10,8 @@ This directory contains the main helper scripts for local validation and CI supp
   checks.
 - `uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py` - verify the `CLAUDE.md` symlink,
   local markdown links, and backticked source paths across the handbook.
-- `lake exe axiomsweep --check` - kernel-level axiom/`sorry` regression gate against
-  `scripts/axiom_baseline.json` (run after `lake build` and `lake test`).
+- `lake exe axiomsweep --check` - kernel-level axiom/`sorry` gate: fails on any `sorry` or
+  non-standard axiom (run after `lake build` and `lake test`).
 - `lake exe kernelreplay` - re-check every library and test declaration in the kernel
   (run after `lake build` and `lake test`).
 - `./scripts/bench-ab.sh run <group>` - A/B the current build against a frozen
@@ -25,17 +25,14 @@ This directory contains the main helper scripts for local validation and CI supp
 
 The axiom sweep gives kernel-level axiom/`sorry` accounting for every reportable
 `CompPoly.*` and `CompPolyTests.*` declaration. It computes the accounting from the built
-`.olean` environment and compares it with a committed regression baseline
-(`axiom_baseline.json`). The sweep rejects bare and generated native-compiler trust
-regardless of the baseline.
+`.olean` environment.
 
-`--check` fails only on new taint. `--update-baseline` refreshes the baseline.
-`--out FILE` writes a full per-declaration report. `--statements FILE` writes
-per-declaration statement and value digests for `statement_diff.py`. The exit status
-gives the verdict. `0` means no new taint and `2` a usage or input error. `3` means new
-`sorry` or non-standard-axiom taint, and `4` means native-compiler trust. CI's
-`trusted-gates` job lets a code owner sign off on `3` only. See the module docstring for
-modes and known blind spots.
+`--check` fails on any declaration that depends on `sorryAx` or on an axiom beyond
+`propext`, `Classical.choice` and `Quot.sound`, native-compiler trust included. There is no
+baseline or allowlist. `--out FILE` writes a full per-declaration report. `--statements FILE`
+writes per-declaration statement and value digests for `statement_diff.py`. The exit status
+gives the verdict: `0` means no taint, `2` a usage or input error, and `3` taint. See the
+module docstring for modes and known blind spots.
 
 ### `KernelReplay.lean` (`lake exe kernelreplay`)
 
