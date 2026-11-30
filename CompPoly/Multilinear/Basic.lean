@@ -70,34 +70,20 @@ def ofArray [Zero R] (coeffs : Array R) (n : ℕ) : CMlPolynomial R n :=
   -- ⟨((coeffs.take (2 ^ n)).rightpad (2 ^ n) 0 : Array R), by simp⟩
   -- Not sure which is better performance wise?
 
--- Create a zero polynomial over n variables
-@[inline]
-def zero [Zero R] : CMlPolynomial R n := Vector.replicate (2 ^ n) 0
-
-lemma zero_def [Zero R] : zero = Vector.replicate (2 ^ n) 0 := rfl
-
-/-- Add two `CMlPolynomial`s -/
-@[inline]
-def add [Add R] (p q : CMlPolynomial R n) : CMlPolynomial R n := Vector.zipWith (· + ·) p q
-
 /-- Negation of a `CMlPolynomial` -/
 @[inline]
 def neg [Neg R] (p : CMlPolynomial R n) : CMlPolynomial R n := p.map (fun a => -a)
-
-/-- Scalar multiplication of a `CMlPolynomial` -/
-@[inline]
-def smul [Mul R] (r : R) (p : CMlPolynomial R n) : CMlPolynomial R n := p.map (fun a => r * a)
-
-/-- Scalar multiplication of a `CMlPolynomial` by a natural number -/
-@[inline]
-def nsmul [SMul ℕ R] (m : ℕ) (p : CMlPolynomial R n) : CMlPolynomial R n :=
-  p.map (fun a => m • a)
 
 /-- Scalar multiplication of a `CMlPolynomial` by an integer -/
 @[inline]
 def zsmul [SMul ℤ R] (m : ℤ) (p : CMlPolynomial R n) : CMlPolynomial R n :=
   p.map (fun a => m • a)
 
+/- `CMlPolynomial R n` is a reducible alias of `Vector R (2 ^ n)`, so `+`, `0` and `•` on it
+elaborate to core's componentwise `Vector` instances. The fields below reuse `Vector.add`,
+`Vector.zero` and `Vector.smul`, so that the `AddCommMonoid` and `Module` instances agree with
+those core instances at instance transparency, and `rw` and `simp` with Mathlib's additive and
+scalar-multiplication lemmas apply. -/
 instance [AddCommMonoid R] : AddCommMonoid (CMlPolynomial R n) where
   add := Vector.add
   add_assoc a b c := Vector.add_assoc add_assoc a b c
@@ -105,43 +91,24 @@ instance [AddCommMonoid R] : AddCommMonoid (CMlPolynomial R n) where
   zero := Vector.zero
   zero_add a := Vector.zero_add zero_add a
   add_zero a := Vector.add_zero add_zero a
-  nsmul := nsmul
-  nsmul_zero a := by
-    change Vector.map (fun x ↦ 0 • x) a = 0
-    ext i
-    simp only [Vector.getElem_map, Vector.getElem_zero, zero_nsmul]
-  nsmul_succ n a := by
-    change a.map (fun x ↦ (n + 1) • x) =
-      a.map (fun x ↦ n • x) + a
-    ext i
-    simp only [Vector.getElem_map, Vector.getElem_add]
-    exact AddMonoid.nsmul_succ n a[i]
+  nsmul := Vector.smul
+  nsmul_zero a := Vector.zero_smul zero_nsmul a
+  nsmul_succ k a := by
+    ext i h
+    simp only [Vector.getElem_add, Vector.getElem_smul]
+    exact succ_nsmul a[i] k
 
 instance [Semiring R] : Module R (CMlPolynomial R n) where
-  smul := smul
+  smul := Vector.smul
   one_smul a := by
-    change Vector.map (fun a ↦ 1 * a) a = a
-    ext; simp
-  mul_smul r s a := by
-    simp [HSMul.hSMul, smul]
-  smul_zero a := by
-    change Vector.map (fun x ↦ a * x) (0 : Vector R (2 ^ n)) = 0
-    ext i
-    simp only [Vector.getElem_map, Vector.getElem_zero, mul_zero]
-  smul_add r a b := by
-    change Vector.map (fun x ↦ r * x) (a + b) =
-      Vector.map (fun x ↦ r * x) a + Vector.map (fun x ↦ r * x) b
-    ext i
-    simp only [Vector.getElem_map, Vector.getElem_add, left_distrib]
-  add_smul r s a := by
-    change Vector.map (fun x ↦ (r + s) * x) a =
-      Vector.map (fun x ↦ r * x) a + Vector.map (fun x ↦ s * x) a
-    ext i
-    simp only [Vector.getElem_map, Vector.getElem_add, right_distrib]
-  zero_smul a := by
-    change Vector.map (fun x ↦ 0 * x) a = 0
-    ext i
-    simp only [Vector.getElem_map, Vector.getElem_zero, zero_mul]
+    ext i h
+    simp only [Vector.getElem_smul]
+    exact one_mul a[i]
+  mul_smul r s a := Vector.mul_smul (fun c d x => mul_assoc c d x) r a
+  smul_zero r := Vector.smul_zero (fun c => mul_zero c) r
+  smul_add r a b := Vector.smul_add (fun c x y => mul_add c x y) r a b
+  add_smul r s a := Vector.add_smul (fun c d x => add_mul c d x) r s a
+  zero_smul a := Vector.zero_smul (fun c => zero_mul c) a
 end CMlPolynomialInstances
 
 section CMlPolynomialMonomialBasisAndEvaluations
@@ -376,37 +343,19 @@ def ofArray [Zero R] (coeffs : Array R) (n : ℕ) : CMlPolynomialEval R n :=
   -- ⟨((coeffs.take (2 ^ n)).rightpad (2 ^ n) 0 : Array R), by simp⟩
   -- Not sure which is better performance wise?
 
--- Create a zero polynomial over n variables
-@[inline]
-def zero [Zero R] : CMlPolynomialEval R n := Vector.replicate (2 ^ n) 0
-
-lemma zero_def [Zero R] : zero = Vector.replicate (2 ^ n) 0 := rfl
-
-/-- Add two `CMlPolynomialEval`s -/
-@[inline]
-def add [Add R] (p q : CMlPolynomialEval R n) : CMlPolynomialEval R n :=
-  Vector.zipWith (· + ·) p q
-
 /-- Negation of a `CMlPolynomialEval` -/
 @[inline]
 def neg [Neg R] (p : CMlPolynomialEval R n) : CMlPolynomialEval R n :=
   p.map (fun a => -a)
-
-/-- Scalar multiplication of a `CMlPolynomialEval` -/
-@[inline]
-def smul [Mul R] (r : R) (p : CMlPolynomialEval R n) : CMlPolynomialEval R n :=
-  p.map (fun a => r * a)
-
-/-- Scalar multiplication of a `CMlPolynomialEval` by a natural number -/
-@[inline]
-def nsmul [SMul ℕ R] (m : ℕ) (p : CMlPolynomialEval R n) : CMlPolynomialEval R n :=
-  p.map (fun a => m • a)
 
 /-- Scalar multiplication of a `CMlPolynomialEval` by an integer -/
 @[inline]
 def zsmul [SMul ℤ R] (m : ℤ) (p : CMlPolynomialEval R n) : CMlPolynomialEval R n :=
   p.map (fun a => m • a)
 
+/- As for `CMlPolynomial`, the fields reuse `Vector.add`, `Vector.zero` and `Vector.smul`, so
+that these instances agree with core's `Vector` instances, and with the `CMlPolynomial`
+instances on the same underlying type, at instance transparency. -/
 instance [AddCommMonoid R] : AddCommMonoid (CMlPolynomialEval R n) where
   add := Vector.add
   add_assoc a b c := Vector.add_assoc add_assoc a b c
@@ -414,43 +363,24 @@ instance [AddCommMonoid R] : AddCommMonoid (CMlPolynomialEval R n) where
   zero := Vector.zero
   zero_add a := Vector.zero_add zero_add a
   add_zero a := Vector.add_zero add_zero a
-  nsmul := nsmul
-  nsmul_zero a := by
-    change Vector.map (fun x ↦ 0 • x) a = 0
-    ext i
-    simp only [Vector.getElem_map, Vector.getElem_zero, zero_nsmul]
-  nsmul_succ n a := by
-    change a.map (fun x ↦ (n + 1) • x) =
-      a.map (fun x ↦ n • x) + a
-    ext i
-    simp only [Vector.getElem_map, Vector.getElem_add]
-    exact AddMonoid.nsmul_succ n a[i]
+  nsmul := Vector.smul
+  nsmul_zero a := Vector.zero_smul zero_nsmul a
+  nsmul_succ k a := by
+    ext i h
+    simp only [Vector.getElem_add, Vector.getElem_smul]
+    exact succ_nsmul a[i] k
 
 instance [Semiring R] : Module R (CMlPolynomialEval R n) where
-  smul := smul
+  smul := Vector.smul
   one_smul a := by
-    change Vector.map (fun a ↦ 1 * a) a = a
-    ext; simp
-  mul_smul r s a := by
-    simp [HSMul.hSMul, smul]
-  smul_zero a := by
-    change Vector.map (fun x ↦ a * x) (0 : Vector R (2 ^ n)) = 0
-    ext i
-    simp only [Vector.getElem_map, Vector.getElem_zero, mul_zero]
-  smul_add r a b := by
-    change Vector.map (fun x ↦ r * x) (a + b) =
-      Vector.map (fun x ↦ r * x) a + Vector.map (fun x ↦ r * x) b
-    ext i
-    simp only [Vector.getElem_map, Vector.getElem_add, left_distrib]
-  add_smul r s a := by
-    change Vector.map (fun x ↦ (r + s) * x) a =
-      Vector.map (fun x ↦ r * x) a + Vector.map (fun x ↦ s * x) a
-    ext i
-    simp only [Vector.getElem_map, Vector.getElem_add, right_distrib]
-  zero_smul a := by
-    change Vector.map (fun x ↦ 0 * x) a = 0
-    ext i
-    simp only [Vector.getElem_map, Vector.getElem_zero, zero_mul]
+    ext i h
+    simp only [Vector.getElem_smul]
+    exact one_mul a[i]
+  mul_smul r s a := Vector.mul_smul (fun c d x => mul_assoc c d x) r a
+  smul_zero r := Vector.smul_zero (fun c => mul_zero c) r
+  smul_add r a b := Vector.smul_add (fun c x y => mul_add c x y) r a b
+  add_smul r s a := Vector.add_smul (fun c d x => add_mul c d x) r s a
+  zero_smul a := Vector.zero_smul (fun c => zero_mul c) a
 
 end CMlPolynomialEvalInstances
 
@@ -1165,9 +1095,9 @@ This section contains tests to verify the functionality of multilinear polynomia
 -/
 section Tests
 
--- #eval CMlPolynomial.zero (n := 2) (R := ℤ)
--- #eval CMlPolynomial.add #v[1, 2, 3, 4] #v[5, 6, 7, 8] (n := 2) (R := ℤ)
--- #eval CMlPolynomial.smul 2 #v[1, 2, 3, 4] (n := 2) (R := ℤ)
+-- #eval (0 : CompPoly.CMlPolynomial ℤ 2)
+-- #eval (#v[1, 2, 3, 4] + #v[5, 6, 7, 8] : CompPoly.CMlPolynomial ℤ 2)
+-- #eval ((2 : ℤ) • #v[1, 2, 3, 4] : CompPoly.CMlPolynomial ℤ 2)
 -- #eval CMlPolynomialEval.lagrangeBasis #v[(1 : ℤ), 2, 3] (n := 3)
 -- #eval CMlPolynomialEval.lagrangeBasis #v[(1 : ℤ), 2] (n := 2)
 -- #eval CMlPolynomialEval.eval #v[1, 2, 3, 4] #v[(1 : ℤ), 2] (n := 2)

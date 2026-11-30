@@ -16,10 +16,18 @@ irreducibility theorem. The cofactors come from `scripts/gen_rabin_certificate_b
 
 The accepted moduli are `192 [0, 1, 2, 7]`, `256 [0, 2, 5, 10]`, `571 [0, 2, 5, 10]` (a prime
 degree), and `768 [0, 4, 17, 19]`. The rejected cases are a tampered cofactor, a missing
-cofactor, a reducible modulus, and a modulus with `2 * e > n`. The reducible modulus
-`X^8 + X^4 + X^2 + X + 1` is the product of two irreducible quartics. It passes the
-Frobenius condition, so only the coprimality check can reject it. The modulus with `2 * e > n`
-is irreducible and has a valid cofactor, so only the parameter condition rejects it.
+cofactor, a reducible modulus, a modulus with `2 * e > n`, and moduli of degree `0` and `1`.
+
+The reducible modulus `X^8 + X^4 + X^2 + X + 1` is the product of two irreducible quartics. It
+passes the Frobenius condition, so only the coprimality check can reject it.
+
+The two moduli of degree `0`, `modulus 0 [] = 1` and `modulus 0 [0] = 0`, are not irreducible,
+and only the condition `2 ≤ n` rejects them. Zero squarings leave the bitmask `2` of `X`
+unchanged, and `0` has no prime divisors, so every other condition of `check` holds. These two
+tests fail if that condition is dropped.
+
+The tests with `2 * e > n` and with degree `1` do not isolate their parameter condition, because
+the Frobenius condition fails for them as well.
 -/
 
 @[expose] public section
@@ -77,6 +85,11 @@ theorem check_768 : check 768 [0, 4, 17, 19] certs768 = true := by decide +kerne
 theorem irreducible_768 : Irreducible (modulus 768 [0, 4, 17, 19]) :=
   irreducible_of_check check_768
 
+/-- A field built on the modulus also needs its degree and monicity. `decide` discharges the
+hypothesis that every exponent is below the degree. -/
+example : (modulus 768 [0, 4, 17, 19]).natDegree = 768 ∧ (modulus 768 [0, 4, 17, 19]).Monic :=
+  ⟨natDegree_modulus (by decide), monic_modulus (by decide)⟩
+
 /-- The AES polynomial `X^8 + X^4 + X^3 + X + 1`, the smallest case with `2 * e = n`. -/
 def certsAes : List (ℕ × ℕ) := [(4, 0x51)]
 
@@ -100,12 +113,21 @@ theorem reducible_modulus_rejected :
     ∀ c < 256, check 8 [0, 1, 2, 4] [(4, c)] = false := by
   decide +kernel
 
-/-- The modulus `X^8 + X^5 + X^3 + X + 1` is irreducible and `234` is the cofactor for `4`, but
-`2 * 5 > 8` is outside the limits of `check`. -/
+/-- The modulus `X^8 + X^5 + X^3 + X + 1` is irreducible and `234` is its cofactor for `4`, but
+`2 * 5 > 8` is outside the limits of `check`. For this modulus two reductions do not bring a
+square below degree `8`, so the Frobenius condition fails as well. -/
 theorem large_exponent_rejected : check 8 [0, 1, 3, 5] [(4, 234)] = false := by
   decide +kernel
 
-/-- The degree must be at least `2`. -/
+/-- `modulus 0 [] = 1` is a unit. Only the condition `2 ≤ n` rejects it. -/
+theorem unit_modulus_rejected : check 0 [] [] = false := by decide +kernel
+
+/-- `modulus 0 [0] = X ^ 0 + X ^ 0 = 0`. Only the condition `2 ≤ n` rejects it. -/
+theorem zero_modulus_rejected : check 0 [0] [] = false := by decide +kernel
+
+/-- `check` rejects the irreducible `X + 1`, because degree `1` is outside its limits. The
+Frobenius condition fails as well: squaring modulo `X + 1` returns values below `2`, so the
+result never equals the bitmask `2` of `X`. -/
 theorem degree_one_rejected : check 1 [0] [] = false := by decide +kernel
 
 end CompPolyTests.RabinCertificateBinarySparse
