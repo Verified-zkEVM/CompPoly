@@ -48,6 +48,10 @@ guruswami-sudan-filtered-core-small-koalabear
 additive-ntt-btf3-l2-r2
 additive-ntt-btf3-l4-r2
 additive-ntt-btf4-l7-r2
+fields-ghash-bf128-mul
+fields-ghash-bf128-inv
+fields-ghash-bf128-square
+fields-ghash-bf128-add
 fields-tower-bt128-mul
 fields-tower-bt128-inv
 fields-tower-bt128-coeff-eval
