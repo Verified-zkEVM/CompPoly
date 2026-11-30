@@ -130,6 +130,7 @@ public import CompPoly.Fields.Binary.BF128Ghash.Fast.Basic
 public import CompPoly.Fields.Binary.BF128Ghash.Fast.Bytes
 public import CompPoly.Fields.Binary.BF128Ghash.Fast.Defs
 public import CompPoly.Fields.Binary.BF128Ghash.Fast.Kernel
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Square
 public import CompPoly.Fields.Binary.BF128Ghash.Fast.WordMul
 public import CompPoly.Fields.Binary.BF128Ghash.Impl
 public import CompPoly.Fields.Binary.BF128Ghash.Prelude

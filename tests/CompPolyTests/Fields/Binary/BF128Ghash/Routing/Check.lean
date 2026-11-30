@@ -21,7 +21,8 @@ following every function it calls. Each definition must reach its kernel
 `BF128Ghash.Fast.FastBF128Ghash.inv` for inverses), and none may reach the specification's
 bit-vector multiplication, squaring or inversion. Squares name `squareFast` because the
 compiler inlines `square` to a product, so a product kernel alone would not show that
-`square_eq_squareFast` applied. Addition must never convert to limbs: it reaches no
+`square_eq_squareFast` applied. A further check shows that squaring runs the dedicated
+kernel, which calls no multiplication. Addition must never convert to limbs: it reaches no
 `BF128Ghash.toFast`, `BF128Ghash.ofFast` or `BF128Ghash.Fast.FastBF128Ghash` declaration.
 The `@[csimp]` lemmas of `CompPoly.Fields.Binary.BF128Ghash.Arithmetic` are what make the
 kernel checks hold.
@@ -92,6 +93,12 @@ run_meta do
     if n == ``BF128Ghash.toFast || n == ``BF128Ghash.ofFast ||
         (`BF128Ghash.Fast.FastBF128Ghash).isPrefixOf n then
       throwError "ghashAdd calls {n}; addition must not convert to the two-limb carrier"
+
+-- Squaring spreads bits and calls no multiplication.
+run_meta do
+  let r := reachable (← getEnv) ``ghashSquare
+  if r.contains `BF128Ghash.Fast.FastBF128Ghash.mul then
+    throwError "ghashSquare calls the multiplication kernel"
 
 -- A negative control: the specification's own compiled multiplication does reach its kernel,
 -- so the walk would see a call to it.
