@@ -69,13 +69,6 @@ for quotient correspondence and ring laws, or `Cardinality` for finite-coordinat
 irreducibility. The binomial criterion remains in `CompPoly.Fields.Extension.Binomial`.
 The `CompPoly.Fields.Extension` facade re-exports all six modules.
 
-`Data/Polynomial/Rabin.lean` generalizes the degree-128/GF(2) specialization
-`irreducible_of_rabin_128_passed_over_GF2` in `Fields/Binary/BF128Ghash/Basic.lean`, but does not
-yet replace it, so there are currently **two** Rabin soundness proofs in the repo. Rebasing the
-GHASH one onto `irreducible_of_rabin` is a named follow-up; until then, a fix to the argument
-needs applying in both places. Note this is about the *GHASH* development specifically —
-`BF64` does use the general pipeline, via the generated `Binary/BF64/BaseCertificate.lean`.
-
 Concrete instances live next to their base field:
 [`KoalaBear/Ext4.lean`](../../CompPoly/Fields/KoalaBear/Ext4.lean) (`X^4 - 3`),
 [`BabyBear/Ext4.lean`](../../CompPoly/Fields/BabyBear/Ext4.lean) (`X^4 - 11`),
@@ -219,6 +212,16 @@ handles this with kernel-checked certificates:
   wrappers. `scripts/gen_rabin_certificate.py --binary` emits the data. For BF64's
   degree-64 modulus, `BF64/Basic.lean` went from about 27 s to 3 s and the certificate data
   module from about 5 s to 2 s.
+- For a sparse `X^n + ∑ X^e` over `GF(2)` with `2 ≤ n ≤ 1024` and `2e ≤ n` for every `e`,
+  [`Data/Polynomial/RabinCertificateBinarySparse.lean`](../../CompPoly/Data/Polynomial/RabinCertificateBinarySparse.lean)
+  needs no chain. It trades generality for cost. Its Boolean `check n es certs` recomputes
+  `X^(2^n)` by `n` squarings in the kernel, and `certs` holds only one inverse of
+  `X^(2^(n/ℓ)) + X` for each prime `ℓ ∣ n`. A proof is `irreducible_of_check (by decide +kernel)`.
+  `scripts/gen_rabin_certificate_binary_sparse.py` computes the inverses.
+- Choose between the two bitmask checkers by the modulus. Use `RabinCertificateBinarySparse` when
+  the modulus meets the limits above, because its certificate is a few cofactors instead of a
+  chain. Use `RabinCertificateBinary` for any other `GF(2)` modulus, such as a dense one, one with
+  an exponent `e > n / 2`, or one of degree above 1024.
 
 **Composite degree needs one coprimality check per prime factor**, and the prime-degree collapse
 is *unsound* there rather than merely weak. `Polynomial.irreducible_of_rabin` already quantifies
@@ -253,9 +256,7 @@ Certificate data is emitted by the untrusted generator
 [`scripts/gen_rabin_certificate.py`](../../scripts/gen_rabin_certificate.py)
 (`--lean`/`--namespace` produce a complete data module); the kernel re-checks every step.
 The KoalaBear quintic instance costs ~290 generated lines and compiles in about two
-seconds — contrast the roughly 2100 lines of per-step `BitVec` certificates the same test
-costs the GHASH polynomial (`Fields/Binary/BF128Ghash/XPowTwoPow{Mod,Gcd}Certificate.lean`),
-which predates this framework.
+seconds.
 
 ### The Field Size Enters As A Numeral
 
@@ -301,8 +302,7 @@ documented here.
 exponent — `rw [CharTwo.sub_eq_add] at h` where `h : q ∣ X ^ 2 ^ 128 + X` — has the same problem
 and the same fix: absorb the rewrite into a statement generic in the exponent, as
 `irreducible_dvd_X_pow_add_X_iff_natDegree_dvd` does for the characteristic-two spelling, so the
-concrete caller only ever applies a term. `BF128Ghash` uses it in both directions for exactly
-that reason.
+concrete caller only ever applies a term.
 
 Passing `rfl` to recover the `Fintype.card F` statement is pinned as a regression test in
 `tests/CompPolyTests/Data/Polynomial/{Rabin,RabinCertificate,Frobenius}.lean` and

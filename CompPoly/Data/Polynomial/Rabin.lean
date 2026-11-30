@@ -24,10 +24,6 @@ Both rest on the fundamental correspondence
 `Polynomial.irreducible_dvd_X_pow_sub_X_iff_natDegree_dvd` from
 `CompPoly/Data/Polynomial/Frobenius.lean`.
 
-This generalizes `irreducible_of_rabin_128_passed_over_GF2`
-(`CompPoly/Fields/Binary/BF128Ghash/Basic.lean`), which is the `d = 128`, `F = GF(2)`
-specialization, to arbitrary degree over any finite field.
-
 ## Main statements
 
 * `Polynomial.irreducible_of_rabin`: the two conditions imply irreducibility.

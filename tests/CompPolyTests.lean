@@ -32,6 +32,7 @@ public import CompPolyTests.Data.MvPolynomial.Notation
 public import CompPolyTests.Data.Polynomial.Frobenius
 public import CompPolyTests.Data.Polynomial.Rabin
 public import CompPolyTests.Data.Polynomial.RabinCertificate
+public import CompPolyTests.Data.Polynomial.RabinCertificateBinarySparse
 public import CompPolyTests.Data.RingTheory.AlgebraTower
 public import CompPolyTests.Data.RingTheory.AlgebraTower.Coordinates
 public import CompPolyTests.Fields.BLS12_377.Fast
