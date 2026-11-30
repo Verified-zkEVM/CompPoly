@@ -13,7 +13,7 @@ public import CompPoly.Fields.Binary.BF128Ghash.Fast.Bytes
 
 The `Field` instance on `FastBF128Ghash` is cross-checked against `ConcreteBF128Ghash`
 through `toConcrete`. The fixed vectors come from an independent bitwise carry-less
-multiplication and reduction.
+multiplication and reduction. A GCM known-answer check pins the bit order end to end.
 -/
 
 public meta section
@@ -59,6 +59,39 @@ private def top : FastBF128Ghash := ⟨0, 0x8000000000000000⟩
 #guard (toConcrete a).toBitVec.toNat = a.toNat
 #guard ofConcrete (toConcrete b) = b
 #guard ringEquiv.symm (ringEquiv a) = a
+
+/-! ### GCM known answer
+
+NIST GCM test case 2 (zero key, zero 96-bit IV, one zero plaintext block, no additional data)
+has `GHASH_H(A, C) = f38cbb1ad69223dcc3457ae5b6b0f885`. GCM reads the high bit of the first
+byte of a block as the coefficient of `X^0`. This carrier reads bit 0 of its word as that
+coefficient, and `reflect128` converts between the two orders. -/
+
+/-- Reverse the 128 bits of a word below `2 ^ 128`. -/
+private def reflect128 (n : Nat) : Nat :=
+  (List.range 128).foldl (fun acc i ↦ if n.testBit i then acc ||| 1 <<< (127 - i) else acc) 0
+
+/-- A GCM block, read as a big-endian 128-bit number, as a field element. -/
+private def ofGcmBlock (n : Nat) : FastBF128Ghash := ofNat (reflect128 n)
+
+/-- The hash key `H = AES_K(0^128)` for the zero key `K`. -/
+private def gcmH : FastBF128Ghash := ofGcmBlock 0x66e94bd4ef8a2c3b884cfa59ca342b2e
+
+/-- The ciphertext block `C = AES_K(inc32(J0))`. -/
+private def gcmC : FastBF128Ghash := ofGcmBlock 0x0388dace60b6a392f328c2b971b2fe78
+
+/-- The length block: `len(A) = 0` and `len(C) = 128` bits. -/
+private def gcmLen : FastBF128Ghash := ofGcmBlock 0x80
+
+/-- `GHASH_H(A, C)` with empty `A`: `((C * H) + len) * H`. -/
+private def gcmGhash : FastBF128Ghash := (gcmC * gcmH + gcmLen) * gcmH
+
+#guard reflect128 (reflect128 0x0388dace60b6a392f328c2b971b2fe78) =
+  0x0388dace60b6a392f328c2b971b2fe78
+#guard reflect128 gcmGhash.toNat = 0xf38cbb1ad69223dcc3457ae5b6b0f885
+-- The specification field gives the same hash
+#guard reflect128 ((toConcrete gcmC * toConcrete gcmH + toConcrete gcmLen) *
+    toConcrete gcmH).toBitVec.toNat = 0xf38cbb1ad69223dcc3457ae5b6b0f885
 
 -- Statements the carrier provides
 example (x y : FastBF128Ghash) : toConcrete (x * y) = toConcrete x * toConcrete y :=

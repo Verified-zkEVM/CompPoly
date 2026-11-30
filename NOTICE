@@ -8,9 +8,12 @@ Content inherited from ArkLib remains attributed to its original copyright
 holders, including ArkLib Contributors, as recorded in source file headers.
 Existing copyright and author notices apply to the respective contributions.
 
-`CompPoly/Fields/Binary/BF128Ghash/Fast/Defs.lean` adapts the 64-bit carry-less
-multiplication (`bmul64`) and bit reversal (`rev64`) of BearSSL,
-`src/hash/ghash_ctmul64.c`, which is released under the following notice:
+`CompPoly/Fields/Binary/BF128Ghash/Fast/Defs.lean` adapts BearSSL's
+`br_ghash_ctmul64` (`src/hash/ghash_ctmul64.c`): the 64-bit carry-less
+multiplication (`bmul64`), the bit reversal (`rev64`), and the Karatsuba
+multiplication over bit-reversed operands (`FastBF128Ghash.mul`). Only the
+reduction is rewritten, for the non-reflected polynomial basis. BearSSL is
+released under the following notice:
 
 Copyright (c) 2016 Thomas Pornin <pornin@bolet.org>
 

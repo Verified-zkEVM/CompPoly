@@ -14,8 +14,10 @@ public import CompPoly.Fields.Binary.BF128Ghash.Fast.WordMul
 This module states the GHASH reduction on natural numbers (`ghashReduceNat`) and proves
 that the two-limb kernel of `CompPoly.Fields.Binary.BF128Ghash.Fast.Defs` computes it:
 
-* `toNat_reduce`: `FastBF128Ghash.reduce` reduces the 256-bit word given by its four limbs.
-* `toNat_mul`: `FastBF128Ghash.mul` reduces the carry-less product of its operands.
+* `FastBF128Ghash.toNat_reduce`: `FastBF128Ghash.reduce` reduces the 256-bit word given by its
+  four limbs.
+* `FastBF128Ghash.toNat_mul`: `FastBF128Ghash.mul` reduces the carry-less product of its
+  operands.
 * `FastBF128Ghash.toNat_ofNat`, `FastBF128Ghash.ofNat_toNat` and `FastBF128Ghash.toNat_add`
   describe the word maps and addition.
 
@@ -50,7 +52,7 @@ theorem ghashFoldNat_xor (a b : ℕ) :
 theorem ghashFoldNat_shiftLeft (a k : ℕ) : ghashFoldNat (a <<< k) = ghashFoldNat a <<< k := by
   simp only [ghashFoldNat, Nat.shiftLeft_xor_distrib, ← Nat.shiftLeft_add, Nat.add_comm k]
 
-theorem shiftLeft_lt_two_pow {a m k : ℕ} (ha : a < 2 ^ m) : a <<< k < 2 ^ (m + k) := by
+private theorem shiftLeft_lt_two_pow {a m k : ℕ} (ha : a < 2 ^ m) : a <<< k < 2 ^ (m + k) := by
   rw [Nat.shiftLeft_eq, Nat.pow_add]
   exact Nat.mul_lt_mul_of_pos_right ha (Nat.two_pow_pos k)
 
@@ -71,7 +73,7 @@ theorem ghashFoldNat_mod_two_pow_64 (a : ℕ) (ha : a < 2 ^ 64) :
 /-- The bits of the fold of a word above bit 64. -/
 theorem ghashFoldNat_shiftRight_64 (a : ℕ) (ha : a < 2 ^ 64) :
     ghashFoldNat a >>> 64 = a >>> 63 ^^^ a >>> 62 ^^^ a >>> 57 := by
-  simp only [ghashFoldNat, Nat.shiftRight_xor_distrib, shiftRight_eq_zero_of_lt ha, Nat.zero_xor,
+  simp only [ghashFoldNat, Nat.shiftRight_xor_distrib, Nat.shiftRight_eq_zero _ _ ha, Nat.zero_xor,
     shiftLeft_shiftRight_of_le _ _ _ (by omega : 1 ≤ 64),
     shiftLeft_shiftRight_of_le _ _ _ (by omega : 2 ≤ 64),
     shiftLeft_shiftRight_of_le _ _ _ (by omega : 7 ≤ 64)]
@@ -107,14 +109,14 @@ private theorem ghashReduceNat_limbs {a0 a1 a2 a3 : ℕ} (h0 : a0 < 2 ^ 64) (h1 
     Nat.lt_of_lt_of_le hGG (Nat.pow_le_pow_right (by omega) (by omega))
   have hfs : ghashFoldNat a3 % 2 ^ 64 % 2 ^ 64 = ghashFoldNat a3 % 2 ^ 64 := Nat.mod_mod _ _
   simp only [ghashReduceNat, reduceClosedForm, Nat.shiftRight_xor_distrib, Nat.xor_mod_two_pow,
-    shiftRight_eq_zero_of_lt l0, shiftLeft_shiftRight_of_le _ _ _ (by omega : 64 ≤ 128),
-    shiftRight_eq_zero_of_lt h1, Nat.shiftLeft_shiftRight,
+    Nat.shiftRight_eq_zero _ _ l0, shiftLeft_shiftRight_of_le _ _ _ (by omega : 64 ≤ 128),
+    Nat.shiftRight_eq_zero _ _ h1, Nat.shiftLeft_shiftRight,
     shiftLeft_shiftRight_of_ge _ _ _ (by omega : 128 ≤ 192),
     shiftLeft_mod_two_pow _ _ _ (by omega : 64 ≤ 128),
     shiftLeft_mod_two_pow_of_le _ _ _ (by omega : 128 ≤ 128),
     shiftLeft_mod_two_pow_of_le _ _ _ (by omega : 128 ≤ 192), Nat.mod_eq_of_lt h1,
     Nat.mod_eq_of_lt l0, Nat.zero_xor, Nat.xor_zero, ghashFoldNat_xor, ghashFoldNat_shiftLeft,
-    shiftRight_eq_zero_of_lt lG2, Nat.mod_eq_of_lt lG2, Nat.mod_eq_of_lt lGG, hfs]
+    Nat.shiftRight_eq_zero _ _ lG2, Nat.mod_eq_of_lt lG2, Nat.mod_eq_of_lt lGG, hfs]
   generalize ghashFoldNat (ghashFoldNat a3 >>> 64) = A
   generalize (ghashFoldNat a3 % 2 ^ 64) <<< 64 = B
   generalize a1 <<< 64 = C
@@ -140,6 +142,8 @@ theorem toNat_foldHi (c w : UInt64) :
   simp only [UInt64.toNat_xor, UInt64.toNat_shiftRight, hs57, hs62, hs63,
     ghashFoldNat_shiftRight_64 _ w.toNat_lt, Nat.xor_assoc]
 
+namespace FastBF128Ghash
+
 theorem toNat_mk (lo hi : UInt64) : FastBF128Ghash.toNat ⟨lo, hi⟩ = lo.toNat ^^^ hi.toNat <<< 64 :=
   add_mul_two_pow_eq_xor _ lo.toNat_lt
 
@@ -155,7 +159,7 @@ theorem toNat_reduce (w0 w1 w2 w3 : UInt64) :
     reduceClosedForm]
   generalize hg : ghashFoldNat (w2.toNat ^^^ ghashFoldNat w3.toNat >>> 64) = g
   rw [ghashFoldNat_xor] at hg
-  rw [← mod_two_pow_xor_shiftRight_shiftLeft g 64] at hg
+  rw [← Nat.mod_two_pow_xor_shiftRight_shiftLeft g 64] at hg
   generalize ghashFoldNat (ghashFoldNat w3.toNat >>> 64) = A at hg ⊢
   generalize (ghashFoldNat w3.toNat % 2 ^ 64) <<< 64 = B
   generalize ghashFoldNat w2.toNat = C at hg ⊢
@@ -164,6 +168,8 @@ theorem toNat_reduce (w0 w1 w2 w3 : UInt64) :
   generalize (g >>> 64) <<< 64 = F at hg ⊢
   rw [Nat.xor_assoc _ C A, hg]
   ac_rfl
+
+end FastBF128Ghash
 
 /-! ### Karatsuba -/
 
@@ -198,21 +204,22 @@ theorem carryLessMulNat_middle (x0 x1 y0 y1 : ℕ) :
   simp only [Nat.testBit_xor]
   cases A.testBit i <;> cases B.testBit i <;> cases C.testBit i <;> cases D.testBit i <;> rfl
 
-theorem mod_xor_mod_xor_mod (p q r : ℕ) :
+private theorem mod_xor_mod_xor_mod (p q r : ℕ) :
     p % 2 ^ 64 ^^^ q % 2 ^ 64 ^^^ r % 2 ^ 64 = (p ^^^ q ^^^ r) % 2 ^ 64 := by
   simp only [Nat.xor_mod_two_pow]
 
-theorem shiftRight_xor_shiftRight_xor_shiftRight (p q r : ℕ) :
+private theorem shiftRight_xor_shiftRight_xor_shiftRight (p q r : ℕ) :
     p >>> 64 ^^^ q >>> 64 ^^^ r >>> 64 = (p ^^^ q ^^^ r) >>> 64 := by
   simp only [Nat.shiftRight_xor_distrib]
 
 /-- Reassembling the limbs of the Karatsuba products. -/
-theorem karatsuba_limbs (p0 m p1 : ℕ) :
+private theorem karatsuba_limbs (p0 m p1 : ℕ) :
     p0 % 2 ^ 64 ^^^ (p0 >>> 64 ^^^ m % 2 ^ 64) <<< 64 ^^^ (p1 % 2 ^ 64 ^^^ m >>> 64) <<< 128 ^^^
         (p1 >>> 64) <<< 192 =
       p0 ^^^ m <<< 64 ^^^ p1 <<< 128 := by
-  conv_rhs => rw [← mod_two_pow_xor_shiftRight_shiftLeft p0 64,
-    ← mod_two_pow_xor_shiftRight_shiftLeft m 64, ← mod_two_pow_xor_shiftRight_shiftLeft p1 64]
+  conv_rhs => rw [← Nat.mod_two_pow_xor_shiftRight_shiftLeft p0 64,
+    ← Nat.mod_two_pow_xor_shiftRight_shiftLeft m 64,
+    ← Nat.mod_two_pow_xor_shiftRight_shiftLeft p1 64]
   simp only [Nat.shiftLeft_xor_distrib, ← Nat.shiftLeft_add, Nat.reduceAdd]
   generalize p0 % 2 ^ 64 = A
   generalize (p0 >>> 64) <<< 64 = B
@@ -222,6 +229,10 @@ theorem karatsuba_limbs (p0 m p1 : ℕ) :
   generalize (p1 >>> 64) <<< 192 = F
   ac_rfl
 
+/-! ### The product and the words -/
+
+namespace FastBF128Ghash
+
 /-- `FastBF128Ghash.mul` computes the GHASH reduction of the carry-less product. -/
 theorem toNat_mul (a b : FastBF128Ghash) :
     (FastBF128Ghash.mul a b).toNat = ghashReduceNat (carryLessMulNat a.toNat b.toNat 128) := by
@@ -229,10 +240,6 @@ theorem toNat_mul (a b : FastBF128Ghash) :
   simp only [FastBF128Ghash.mul, toNat_reduce, ← rev64_xor, UInt64.toNat_xor, toNat_bmul64,
     toNat_bmul64Hi, mod_xor_mod_xor_mod, shiftRight_xor_shiftRight_xor_shiftRight,
     carryLessMulNat_middle, karatsuba_limbs]
-
-/-! ## Words -/
-
-namespace FastBF128Ghash
 
 theorem toNat_lt (v : FastBF128Ghash) : v.toNat < 2 ^ 128 := by
   unfold FastBF128Ghash.toNat

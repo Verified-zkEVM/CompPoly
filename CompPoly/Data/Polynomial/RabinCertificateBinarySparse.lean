@@ -156,18 +156,9 @@ private lemma toPoly_shiftLeft (a m : ℕ) : Binary.toPoly (a <<< m) = X ^ m * B
   · simp [h, Binary.coeff_toPoly]
   · simp [h]
 
-/-- `x = (x mod 2 ^ m) ⊕ ((x >>> m) <<< m)`. -/
-private lemma split_bits (x m : ℕ) : x = (x % 2 ^ m) ^^^ ((x >>> m) <<< m) := by
-  apply Nat.eq_of_testBit_eq
-  intro i
-  rw [Nat.testBit_xor, Nat.testBit_mod_two_pow, Nat.testBit_shiftLeft, Nat.testBit_shiftRight]
-  by_cases h : i < m
-  · simp [h, show ¬ m ≤ i by omega]
-  · simp [h, show m ≤ i by omega, show m + (i - m) = i by omega]
-
 private lemma toPoly_split (x m : ℕ) :
     Binary.toPoly x = Binary.toPoly (x % 2 ^ m) + X ^ m * Binary.toPoly (x >>> m) := by
-  conv_lhs => rw [split_bits x m]
+  conv_lhs => rw [← Nat.mod_two_pow_xor_shiftRight_shiftLeft x m]
   rw [Binary.toPoly_xor, toPoly_shiftLeft]
 
 private lemma toPoly_bitMask (es : List ℕ) : Binary.toPoly (bitMask es) = (es.map (X ^ ·)).sum := by

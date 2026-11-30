@@ -146,9 +146,12 @@ bit `i` of `hi` is the coefficient of `X^(64 + i)`. Multiplication is Karatsuba 
 Each 64-by-64 carry-less product comes from sixteen integer multiplications of operands masked
 to every fourth bit (`bmul64`, after BearSSL's `ghash_ctmul64`). The high half of a product is
 the low half of the product of the bit-reversed operands, reversed again and shifted right
-by one bit. Two folds with `X^128 = X^7 + X^2 + X + 1` reduce the 256-bit product. The adapted
-BearSSL code keeps its MIT notice in the header of `Fast/Defs` and in `NOTICE`. Inversion runs the Itoh–Tsujii chain of
-`invItohTsujii` over this multiplication, and natural powers use binary exponentiation.
+by one bit. This Karatsuba layout over bit-reversed operands also follows BearSSL's
+`br_ghash_ctmul64`. Two folds with `X^128 = X^7 + X^2 + X + 1` reduce the 256-bit product. Only
+this reduction differs from BearSSL, which works in the bit-reflected basis. The adapted
+BearSSL code keeps its MIT notice in the header of `Fast/Defs` and in `NOTICE`. Inversion runs
+the Itoh–Tsujii chain of `invItohTsujii` over this multiplication, and natural powers use
+binary exponentiation.
 
 The modules split runtime code from proofs:
 
@@ -162,8 +165,9 @@ The modules split runtime code from proofs:
 - [`Fast/WordMul`](../../CompPoly/Fields/Binary/BF128Ghash/Fast/WordMul.lean) proves
   `toNat_bmul64`, `testBit_rev64` and `toNat_bmul64Hi`.
 - [`Fast/Kernel`](../../CompPoly/Fields/Binary/BF128Ghash/Fast/Kernel.lean) proves
-  `toNat_mul`: the kernel computes `ghashReduceNat (carryLessMulNat a b 128)`. It imports no
-  polynomial ring or quotient, so `Arithmetic` can import it.
+  `FastBF128Ghash.toNat_mul`: the kernel computes
+  `ghashReduceNat (carryLessMulNat a b 128)`. It imports no polynomial ring or quotient, so
+  `Arithmetic` can import it.
 - `Arithmetic` connects the kernel to the specification (`toNat_reduce_clMul`) and proves
   `ofFast_mul`, `ofFast_square` and `ofFast_inv`.
 - [`Fast/Basic`](../../CompPoly/Fields/Binary/BF128Ghash/Fast/Basic.lean) proves the
