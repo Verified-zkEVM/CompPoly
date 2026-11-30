@@ -24,7 +24,10 @@ sink.
 Each group has two rows on the same pool: the specification `ConcreteBF128Ghash`, and the
 two-limb carrier `BF128Ghash.Fast.FastBF128Ghash`. Both checksums are the full
 polynomial-basis value of every result, so the group checksum cross-checks the two
-implementations.
+implementations. The timed sinks differ: the specification row reads the low 64 bits of a
+128-bit bignum, and the fast row reads `x.lo`. The difference is about 2 ns per operation:
+under 1% of a specification multiplication, squaring or inversion, and about 4% of a
+specification addition.
 -/
 
 public section

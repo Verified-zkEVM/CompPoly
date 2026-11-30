@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+public import CompPoly.Data.Nat.Bitwise
 public import CompPoly.Fields.Binary.Common.Arithmetic
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Algebra.BigOperators.Intervals
@@ -35,24 +36,8 @@ namespace BinaryField
 
 /-! ### Exclusive-or normal forms -/
 
-theorem nat_xor_left_comm (a b c : ℕ) : a ^^^ (b ^^^ c) = b ^^^ (a ^^^ c) := by
-  rw [← Nat.xor_assoc, Nat.xor_comm a b, Nat.xor_assoc]
-
-theorem nat_xor_cancel_left (a b : ℕ) : a ^^^ (a ^^^ b) = b := by
-  rw [← Nat.xor_assoc, Nat.xor_self, Nat.zero_xor]
-
 theorem nat_xor_xor_xor_cancel (a b c : ℕ) : (a ^^^ c) ^^^ (b ^^^ c) = a ^^^ b := by
-  rw [Nat.xor_assoc, nat_xor_left_comm c, Nat.xor_self, Nat.xor_zero]
-
-/-- Splitting a natural number at bit `k` into a low part and a shifted high part. -/
-theorem mod_two_pow_xor_shiftRight_shiftLeft (n k : ℕ) : n % 2 ^ k ^^^ (n >>> k) <<< k = n := by
-  refine Nat.eq_of_testBit_eq fun i ↦ ?_
-  simp only [Nat.testBit_xor, Nat.testBit_mod_two_pow, Nat.testBit_shiftLeft,
-    Nat.testBit_shiftRight]
-  by_cases h : i < k
-  · simp [h, Nat.not_le.mpr h]
-  · have : k + (i - k) = i := by omega
-    simp [h, Nat.le_of_not_lt h, this]
+  rw [Nat.xor_assoc, Nat.xor_left_comm c, Nat.xor_self, Nat.xor_zero]
 
 /-- Shifting left then right by at least as much is a single right shift. -/
 theorem shiftLeft_shiftRight_of_le (n k m : ℕ) (h : k ≤ m) :
@@ -104,10 +89,10 @@ theorem add_mul_two_pow_eq_xor {lo : ℕ} (hi : ℕ) {w : ℕ} (hlo : lo < 2 ^ w
       (Nat.le_of_not_lt h)))]
     simp [h, Nat.le_of_not_lt h]
 
-/-- Truncating a natural number below its width does nothing. -/
-theorem shiftRight_eq_zero_of_lt {n k : ℕ} (h : n < 2 ^ k) : n >>> k = 0 := by
-  rw [Nat.shiftRight_eq_div_pow]
-  exact Nat.div_eq_of_lt h
+/-- A number below `2 ^ W` has no set bit at or above `W`. -/
+theorem testBit_lt_two_pow_of_le {X W n : ℕ} (hX : X < 2 ^ W) (hn : W ≤ n) :
+    X.testBit n = false :=
+  Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hX (Nat.pow_le_pow_right (by omega) hn))
 
 /-! ### The product -/
 
@@ -219,7 +204,7 @@ theorem carryLessMulNat_one_right (a n : ℕ) : carryLessMulNat a 1 n = a % 2 ^ 
 theorem carryLessMulNat_lt {b m : ℕ} (a n : ℕ) (hb : b < 2 ^ m) :
     carryLessMulNat a b n < 2 ^ (n + m) := by
   induction n with
-  | zero => simpa using Nat.two_pow_pos m
+  | zero => simp
   | succ n ih =>
     rw [carryLessMulNat_succ]
     have hle : 2 ^ (n + m) ≤ 2 ^ (n + 1 + m) := Nat.pow_le_pow_right (by omega) (by omega)
@@ -265,12 +250,6 @@ theorem testBit_carryLessMulNat (a b n k : ℕ) :
 
 /-! ### Squares -/
 
-/-- A sum over `range n` of a function that vanishes from `N` on is its sum over `range N`. -/
-theorem sum_range_eq_of_vanish {f : ℕ → ℕ} {n N : ℕ} (hf : ∀ i, N ≤ i → f i = 0) (h : N ≤ n) :
-    ∑ i ∈ Finset.range n, f i = ∑ i ∈ Finset.range N, f i := by
-  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le h
-  rw [Finset.sum_range_add, Finset.sum_eq_zero (fun i _ ↦ hf (N + i) (by omega)), Nat.add_zero]
-
 /-- A sum over `0, …, k` of a function symmetric under `i ↦ k - i` has the parity of its
 middle term. -/
 theorem sum_range_symm_mod_two {g : ℕ → ℕ} {k : ℕ} (hg : ∀ i ≤ k, g (k - i) = g i) :
@@ -308,8 +287,8 @@ theorem testBit_carryLessMulNat_self {a n : ℕ} (ha : a < 2 ^ n) (k : ℕ) :
       (by omega) hi)), Bool.false_eq_true, false_and, ↓reduceIte]
   have hcount : clCount a a n k = ∑ i ∈ Finset.range (k + 1), f i := by
     change ∑ i ∈ Finset.range n, f i = _
-    rw [← sum_range_eq_of_vanish (n := n + (k + 1)) hvan' (by omega),
-      sum_range_eq_of_vanish hvan (by omega)]
+    rw [← Finset.eventually_constant_sum (n := n + (k + 1)) hvan' (by omega),
+      Finset.eventually_constant_sum hvan (by omega)]
   have hsym : ∀ i ≤ k, f (k - i) = f i := by
     intro i hi
     simp only [f, Nat.sub_sub_self hi]

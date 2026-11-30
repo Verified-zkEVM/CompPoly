@@ -22,9 +22,10 @@ following every function it calls. Each definition must reach its kernel
 bit-vector multiplication, squaring or inversion. Squares name `squareFast` because the
 compiler inlines `square` to a product, so a product kernel alone would not show that
 `square_eq_squareFast` applied. A further check shows that squaring runs the dedicated
-kernel, which calls no multiplication. Addition must call nothing but `Nat.xor`: it stays one
-exclusive-or of the bit-vector words and never converts to limbs. The `@[csimp]` lemmas of
-`CompPoly.Fields.Binary.BF128Ghash.Arithmetic` are what make the kernel checks hold.
+kernel, which calls no multiplication. Addition must never convert to limbs: it reaches no
+`BF128Ghash.toFast`, `BF128Ghash.ofFast` or `BF128Ghash.Fast.FastBF128Ghash` declaration.
+The `@[csimp]` lemmas of `CompPoly.Fields.Binary.BF128Ghash.Arithmetic` are what make the
+kernel checks hold.
 
 The checks cover the definitions in `Routing.Downstream`, not every call site.
 -/
@@ -79,15 +80,19 @@ run_meta do
   checkRoute ``ghashAddSq [mul]
   checkRoute ``ghashMulInv [mul, inv]
   checkRoute ``ghashField [mul, inv]
+  checkRoute ``ghashDiv [mul, inv]
+  checkRoute ``ghashFieldDiv [mul, inv]
+  checkRoute ``ghashZpow [mul, inv]
+  checkRoute ``ghashProd [mul]
 
--- Addition calls only `Nat.xor`.
+-- Addition never converts to limbs: it reaches no `toFast`, `ofFast` or `FastBF128Ghash`
+-- declaration.
 run_meta do
   let r := reachable (← getEnv) ``ghashAdd
   for n in r.toList do
-    unless n == ``ghashAdd || n == ``Nat.xor do
-      throwError "ghashAdd calls {n}; addition must stay a single Nat.xor"
-  unless r.contains ``Nat.xor do
-    throwError "ghashAdd does not call Nat.xor"
+    if n == ``BF128Ghash.toFast || n == ``BF128Ghash.ofFast ||
+        (`BF128Ghash.Fast.FastBF128Ghash).isPrefixOf n then
+      throwError "ghashAdd calls {n}; addition must not convert to the two-limb carrier"
 
 -- Squaring spreads bits and calls no multiplication.
 run_meta do

@@ -43,12 +43,13 @@ open BinaryField
 
 /-! ### Binary expansions -/
 
-theorem ite_testBit_eq_div_mod (m W : ℕ) : (if m.testBit W then 1 else 0) = m / 2 ^ W % 2 := by
+private theorem ite_testBit_eq_div_mod (m W : ℕ) :
+    (if m.testBit W then 1 else 0) = m / 2 ^ W % 2 := by
   rcases Nat.mod_two_eq_zero_or_one (m / 2 ^ W) with h | h <;>
     simp [Nat.testBit_eq_decide_div_mod_eq, h]
 
 /-- The binary expansion of the low `W` bits of a natural number. -/
-theorem sum_testBit_mul_two_pow (m W : ℕ) :
+private theorem sum_testBit_mul_two_pow (m W : ℕ) :
     ∑ l ∈ Finset.range W, (if m.testBit l then 1 else 0) * 2 ^ l = m % 2 ^ W := by
   induction W with
   | zero => simp [Nat.mod_one]
@@ -87,7 +88,7 @@ theorem mul_mod_two_pow_eq_sum_clCount {a b m L : ℕ} (hb : b < 2 ^ m) :
 
 /-- A sum of terms `f l * 2 ^ l` below `2 ^ m` whose coefficients are at most 15 and vanish
 off one residue class modulo 4. -/
-theorem sum_lt_of_sparse (f : ℕ → ℕ) (r : ℕ) (hres : ∀ l, f l ≠ 0 → l % 4 = r % 4) :
+private theorem sum_lt_of_sparse (f : ℕ → ℕ) (r : ℕ) (hres : ∀ l, f l ≠ 0 → l % 4 = r % 4) :
     ∀ m, m % 4 = r % 4 → (∀ l < m, f l ≤ 15) → ∑ l ∈ Finset.range m, f l * 2 ^ l < 2 ^ m := by
   intro m
   induction m using Nat.strong_induction_on with
@@ -118,7 +119,7 @@ theorem sum_lt_of_sparse (f : ℕ → ℕ) (r : ℕ) (hres : ∀ l, f l ≠ 0 �
 
 /-- Bit `k` of a sum of terms `f l * 2 ^ l` is the parity of `f k`, when the coefficients
 below `k` are at most 15 and vanish off the residue class of `k` modulo 4. -/
-theorem testBit_sum_of_sparse (f : ℕ → ℕ) {k L : ℕ} (hkL : k < L)
+private theorem testBit_sum_of_sparse (f : ℕ → ℕ) {k L : ℕ} (hkL : k < L)
     (hres : ∀ l, f l ≠ 0 → l % 4 = k % 4) (hle : ∀ l < k, f l ≤ 15) :
     (∑ l ∈ Finset.range L, f l * 2 ^ l).testBit k = decide (f k % 2 = 1) := by
   obtain ⟨d, rfl⟩ : ∃ d, L = k + (d + 1) := ⟨L - k - 1, by omega⟩
@@ -290,10 +291,6 @@ instance (k m : ℕ) : Decidable (SwapMask k m) := by
   unfold SwapMask
   infer_instance
 
-theorem testBit_lt_two_pow_of_le {X W n : ℕ} (hX : X < 2 ^ W) (hn : W ≤ n) :
-    X.testBit n = false :=
-  Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hX (Nat.pow_le_pow_right (by omega) hn))
-
 /-- One stage of a bit-reversal network: bit `n` of `swapBits x k m` is bit `n ^^^ k` of `x`. -/
 theorem testBit_swapBits (x k m : UInt64) (hk : k.toNat < 64) (hm : SwapMask k.toNat m.toNat)
     {n : ℕ} (hn : n < 64) :
@@ -330,7 +327,7 @@ theorem testBit_swapHalves (x : UInt64) {n : ℕ} (hn : n < 64) :
   · rw [testBit_lt_two_pow_of_le x.toNat_lt (by omega : 64 ≤ 32 + n)]
     simp [Nat.le_of_not_lt h, h2 (Nat.le_of_not_lt h)]
 
-theorem xor_lt_64 {a b : ℕ} (ha : a < 64) (hb : b < 64) : a ^^^ b < 64 :=
+private theorem xor_lt_64 {a b : ℕ} (ha : a < 64) (hb : b < 64) : a ^^^ b < 64 :=
   Nat.xor_lt_two_pow (n := 6) ha hb
 
 private theorem xor_63_eq : ∀ n < 64, n ^^^ 32 ^^^ 16 ^^^ 8 ^^^ 4 ^^^ 2 ^^^ 1 = 63 - n := by

@@ -39,8 +39,7 @@ This file provides the reusable, degree-agnostic *certificate* infrastructure:
   `Fintype.card F = q`, the shape concrete extensions use.
 
 Certificate data is produced by the untrusted generator `scripts/gen_rabin_certificate.py`;
-the kernel re-checks every step. Contrast `CompPoly/Fields/Binary/BF128Ghash/`, the bespoke
-GF(2¹²⁸) predecessor of this framework, which spells out each step as a separate lemma.
+the kernel re-checks every step.
 -/
 
 @[expose] public section
