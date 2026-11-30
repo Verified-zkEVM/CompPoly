@@ -52,7 +52,7 @@ jobs:
           echo "EVALUATION_BENCH_ARTIFACT_DIR=$RUNNER_TEMP/evaluation-bench-artifact" >> "$GITHUB_ENV"
           echo "EVALUATION_BENCH_ARTIFACT_NAME=evaluation-bench-results" >> "$GITHUB_ENV"
           echo "BUILD_TIMING_SOURCE_SHA=$GITHUB_SHA" >> "$GITHUB_ENV"
-          echo "BUILD_TIMING_SOURCE_BRANCH=${{ github.head_ref || github.ref_name }}" >> "$GITHUB_ENV"
+          echo "BUILD_TIMING_SOURCE_BRANCH=${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" >> "$GITHUB_ENV"
           echo "BUILD_TIMING_BASE_REF=" >> "$GITHUB_ENV"
           echo "BUILD_TIMING_MERGE_BASE_SHA=" >> "$GITHUB_ENV"
           {
@@ -580,7 +580,7 @@ jobs:
       pull-requests: read
     steps:
       - name: Check out the base revision
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: base
@@ -588,7 +588,7 @@ jobs:
       # Read as data: the module list and the PR's kernel replay source, and after a lock
       # sign-off the scripts that run the checks.
       - name: Check out the pull request
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: head
           persist-credentials: false
@@ -614,7 +614,7 @@ jobs:
       # which contains all of it.
       - name: Require code-owner sign-off for the lock change
         if: steps.lock.outputs.changed == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         env:
           REASON: it changes lean-toolchain or lake-manifest.json
         with:
@@ -629,7 +629,7 @@ jobs:
         if: steps.lock.outputs.changed == 'true'
         run: cp head/lean-toolchain head/lake-manifest.json base/
       - name: Set up Lean and Mathlib from the lock files chosen above
-        uses: leanprover/lean-action@v1
+        uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
         with:
           lake-package-directory: base
           auto-config: false
@@ -639,7 +639,7 @@ jobs:
           use-github-cache: false
           use-mathlib-cache: true
       - name: Download the pull request's compiled library and tests
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: compoly-oleans
           path: ${{ runner.temp }}/compoly-oleans
@@ -703,7 +703,7 @@ jobs:
       # repeats. A later push needs a new review.
       - name: Require code-owner sign-off for new taint
         if: steps.base-sweep.outputs.widened == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         env:
           REASON: the axiom sweep finds taint the base revision's baseline does not cover
         with:
