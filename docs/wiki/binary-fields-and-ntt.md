@@ -17,8 +17,6 @@ CompPoly/Fields/Binary/
     Prelude.lean
     Basic.lean
     Impl.lean
-    XPowTwoPowGcdCertificate.lean
-    XPowTwoPowModCertificate.lean
   BF64.lean
   BF64/
     BaseCertificate.lean
@@ -100,14 +98,15 @@ The GHASH model lives under `Binary/BF128Ghash/`.
   carrier, word maps, XOR addition, folded multiplication, and named inversion without
   polynomial quotients or irreducibility certificates.
 - [`../../CompPoly/Fields/Binary/BF128Ghash/Prelude.lean`](../../CompPoly/Fields/Binary/BF128Ghash/Prelude.lean)
-  defines the GHASH polynomial and the low-level verification helpers used by the
-  later certificate files.
+  defines the GHASH polynomial and the `Nat`-based checker `checkDivStep` with its soundness
+  theorem.
 - [`../../CompPoly/Fields/Binary/BF128Ghash/Basic.lean`](../../CompPoly/Fields/Binary/BF128Ghash/Basic.lean)
-  packages the field surface.
+  packages the field surface. It proves `ghashPoly_irreducible` by one kernel evaluation of
+  `CompPoly.RabinCert.BinarySparse.check`
+  ([`../../CompPoly/Data/Polynomial/RabinCertificateBinarySparse.lean`](../../CompPoly/Data/Polynomial/RabinCertificateBinarySparse.lean)).
 - [`../../CompPoly/Fields/Binary/BF128Ghash/Impl.lean`](../../CompPoly/Fields/Binary/BF128Ghash/Impl.lean)
   reexports the arithmetic, proves its quotient correspondence, and assembles the canonical
   ring and field instances.
-- The `XPowTwoPow*Certificate.lean` files encode concrete certificate proofs.
 
 Use this area when the task is specifically about `GF(2^128)`, GHASH, or the
 certificate-based proof strategy for binary-field arithmetic.
@@ -316,7 +315,7 @@ Algorithm changes often cascade into `Intermediate`, `Impl`, and `Correctness`.
 
 ## Reading Order Suggestions
 
-- For GHASH: `Prelude` -> `Basic` -> `Impl` -> certificate files
+- For GHASH: `Prelude` -> `Basic` -> `Impl`
 - For polynomial-basis `GF(2^64)`: `Basic` -> `Reduce` -> `Impl` -> `Ext3`
 - For tower fields: `Prelude` / `Basic` -> `Abstract` or `Concrete` branch ->
   `Equiv` / `Impl`
