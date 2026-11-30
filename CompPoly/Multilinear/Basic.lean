@@ -99,28 +99,23 @@ def zsmul [SMul ℤ R] (m : ℤ) (p : CMlPolynomial R n) : CMlPolynomial R n :=
   p.map (fun a => m • a)
 
 instance [AddCommMonoid R] : AddCommMonoid (CMlPolynomial R n) where
-  add := add
-  add_assoc a b c := by
-    change Vector.zipWith (· + ·) (Vector.zipWith (· + ·) a b) c =
-      Vector.zipWith (· + ·) a (Vector.zipWith (· + ·) b c)
-    ext; simp [add_assoc]
-  add_comm a b := by
-    change Vector.zipWith (· + ·) a b = Vector.zipWith (· + ·) b a
-    ext; simp [add_comm]
-  zero := zero
-  zero_add a := by
-    change Vector.zipWith (· + ·) (Vector.replicate (2 ^ n) 0) a = a
-    ext; simp
-  add_zero a := by
-    change Vector.zipWith (· + ·) a (Vector.replicate (2 ^ n) 0) = a
-    ext; simp
+  add := Vector.add
+  add_assoc a b c := Vector.add_assoc add_assoc a b c
+  add_comm a b := Vector.add_comm add_comm a b
+  zero := Vector.zero
+  zero_add a := Vector.zero_add zero_add a
+  add_zero a := Vector.add_zero add_zero a
   nsmul := nsmul
   nsmul_zero a := by
-    change Vector.map (fun a ↦ 0 • a) a = Vector.replicate (2 ^ n) 0
-    ext; simp
+    change Vector.map (fun x ↦ 0 • x) a = 0
+    ext i
+    simp only [Vector.getElem_map, Vector.getElem_zero, zero_nsmul]
   nsmul_succ n a := by
-    change a.map (fun a ↦ (n + 1) • a) = Vector.zipWith (· + ·) (Vector.map (fun a ↦ n • a) a) a
-    ext i; simp; exact AddMonoid.nsmul_succ n a[i]
+    change a.map (fun x ↦ (n + 1) • x) =
+      a.map (fun x ↦ n • x) + a
+    ext i
+    simp only [Vector.getElem_map, Vector.getElem_add]
+    exact AddMonoid.nsmul_succ n a[i]
 
 instance [Semiring R] : Module R (CMlPolynomial R n) where
   smul := smul
@@ -130,19 +125,23 @@ instance [Semiring R] : Module R (CMlPolynomial R n) where
   mul_smul r s a := by
     simp [HSMul.hSMul, smul]
   smul_zero a := by
-    change Vector.map (fun a_1 ↦ a * a_1) (Vector.replicate (2 ^ n) 0) = Vector.replicate (2 ^ n) 0
-    ext; simp
+    change Vector.map (fun x ↦ a * x) (0 : Vector R (2 ^ n)) = 0
+    ext i
+    simp only [Vector.getElem_map, Vector.getElem_zero, mul_zero]
   smul_add r a b := by
-    change Vector.map (fun a ↦ r * a) (Vector.zipWith (· + ·) a b) =
-      Vector.zipWith (· + ·) (Vector.map (fun a ↦ r * a) a) (Vector.map (fun a ↦ r * a) b)
-    ext; simp [left_distrib]
+    change Vector.map (fun x ↦ r * x) (a + b) =
+      Vector.map (fun x ↦ r * x) a + Vector.map (fun x ↦ r * x) b
+    ext i
+    simp only [Vector.getElem_map, Vector.getElem_add, left_distrib]
   add_smul r s a := by
-    change Vector.map (fun a ↦ (r + s) * a) a =
-      Vector.zipWith (· + ·) (Vector.map (fun a ↦ r * a) a) (Vector.map (fun a ↦ s * a) a)
-    ext; simp [right_distrib]
+    change Vector.map (fun x ↦ (r + s) * x) a =
+      Vector.map (fun x ↦ r * x) a + Vector.map (fun x ↦ s * x) a
+    ext i
+    simp only [Vector.getElem_map, Vector.getElem_add, right_distrib]
   zero_smul a := by
-    change Vector.map (fun a ↦ 0 * a) a = Vector.replicate (2 ^ n) 0
-    ext; simp
+    change Vector.map (fun x ↦ 0 * x) a = 0
+    ext i
+    simp only [Vector.getElem_map, Vector.getElem_zero, zero_mul]
 end CMlPolynomialInstances
 
 section CMlPolynomialMonomialBasisAndEvaluations
@@ -409,28 +408,23 @@ def zsmul [SMul ℤ R] (m : ℤ) (p : CMlPolynomialEval R n) : CMlPolynomialEval
   p.map (fun a => m • a)
 
 instance [AddCommMonoid R] : AddCommMonoid (CMlPolynomialEval R n) where
-  add := add
-  add_assoc a b c := by
-    change Vector.zipWith (· + ·) (Vector.zipWith (· + ·) a b) c =
-      Vector.zipWith (· + ·) a (Vector.zipWith (· + ·) b c)
-    ext; simp [add_assoc]
-  add_comm a b := by
-    change Vector.zipWith (· + ·) a b = Vector.zipWith (· + ·) b a
-    ext; simp [add_comm]
-  zero := zero
-  zero_add a := by
-    change Vector.zipWith (· + ·) (Vector.replicate (2 ^ n) 0) a = a
-    ext; simp
-  add_zero a := by
-    change Vector.zipWith (· + ·) a (Vector.replicate (2 ^ n) 0) = a
-    ext; simp
+  add := Vector.add
+  add_assoc a b c := Vector.add_assoc add_assoc a b c
+  add_comm a b := Vector.add_comm add_comm a b
+  zero := Vector.zero
+  zero_add a := Vector.zero_add zero_add a
+  add_zero a := Vector.add_zero add_zero a
   nsmul := nsmul
   nsmul_zero a := by
-    change Vector.map (fun a ↦ 0 • a) a = Vector.replicate (2 ^ n) 0
-    ext; simp
+    change Vector.map (fun x ↦ 0 • x) a = 0
+    ext i
+    simp only [Vector.getElem_map, Vector.getElem_zero, zero_nsmul]
   nsmul_succ n a := by
-    change a.map (fun a ↦ (n + 1) • a) = Vector.zipWith (· + ·) (Vector.map (fun a ↦ n • a) a) a
-    ext i; simp; exact AddMonoid.nsmul_succ n a[i]
+    change a.map (fun x ↦ (n + 1) • x) =
+      a.map (fun x ↦ n • x) + a
+    ext i
+    simp only [Vector.getElem_map, Vector.getElem_add]
+    exact AddMonoid.nsmul_succ n a[i]
 
 instance [Semiring R] : Module R (CMlPolynomialEval R n) where
   smul := smul
@@ -440,19 +434,23 @@ instance [Semiring R] : Module R (CMlPolynomialEval R n) where
   mul_smul r s a := by
     simp [HSMul.hSMul, smul]
   smul_zero a := by
-    change Vector.map (fun a_1 ↦ a * a_1) (Vector.replicate (2 ^ n) 0) = Vector.replicate (2 ^ n) 0
-    ext; simp
+    change Vector.map (fun x ↦ a * x) (0 : Vector R (2 ^ n)) = 0
+    ext i
+    simp only [Vector.getElem_map, Vector.getElem_zero, mul_zero]
   smul_add r a b := by
-    change Vector.map (fun a ↦ r * a) (Vector.zipWith (· + ·) a b) =
-      Vector.zipWith (· + ·) (Vector.map (fun a ↦ r * a) a) (Vector.map (fun a ↦ r * a) b)
-    ext; simp [left_distrib]
+    change Vector.map (fun x ↦ r * x) (a + b) =
+      Vector.map (fun x ↦ r * x) a + Vector.map (fun x ↦ r * x) b
+    ext i
+    simp only [Vector.getElem_map, Vector.getElem_add, left_distrib]
   add_smul r s a := by
-    change Vector.map (fun a ↦ (r + s) * a) a =
-      Vector.zipWith (· + ·) (Vector.map (fun a ↦ r * a) a) (Vector.map (fun a ↦ s * a) a)
-    ext; simp [right_distrib]
+    change Vector.map (fun x ↦ (r + s) * x) a =
+      Vector.map (fun x ↦ r * x) a + Vector.map (fun x ↦ s * x) a
+    ext i
+    simp only [Vector.getElem_map, Vector.getElem_add, right_distrib]
   zero_smul a := by
-    change Vector.map (fun a ↦ 0 * a) a = Vector.replicate (2 ^ n) 0
-    ext; simp
+    change Vector.map (fun x ↦ 0 * x) a = 0
+    ext i
+    simp only [Vector.getElem_map, Vector.getElem_zero, zero_mul]
 
 end CMlPolynomialEvalInstances
 

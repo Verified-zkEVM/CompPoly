@@ -69,13 +69,6 @@ for quotient correspondence and ring laws, or `Cardinality` for finite-coordinat
 irreducibility. The binomial criterion remains in `CompPoly.Fields.Extension.Binomial`.
 The `CompPoly.Fields.Extension` facade re-exports all six modules.
 
-`Data/Polynomial/Rabin.lean` generalizes the degree-128/GF(2) specialization
-`irreducible_of_rabin_128_passed_over_GF2` in `Fields/Binary/BF128Ghash/Basic.lean`, but does not
-yet replace it, so there are currently **two** Rabin soundness proofs in the repo. Rebasing the
-GHASH one onto `irreducible_of_rabin` is a named follow-up; until then, a fix to the argument
-needs applying in both places. Note this is about the *GHASH* development specifically —
-`BF64` does use the general pipeline, via the generated `Binary/BF64/BaseCertificate.lean`.
-
 Concrete instances live next to their base field:
 [`KoalaBear/Ext4.lean`](../../CompPoly/Fields/KoalaBear/Ext4.lean) (`X^4 - 3`),
 [`BabyBear/Ext4.lean`](../../CompPoly/Fields/BabyBear/Ext4.lean) (`X^4 - 11`),
@@ -227,6 +220,16 @@ handles this with kernel-checked certificates:
   wrappers. `scripts/gen_rabin_certificate.py --binary` emits the data. For BF64's
   degree-64 modulus, `BF64/Basic.lean` went from about 27 s to 3 s and the certificate data
   module from about 5 s to 2 s.
+- For a sparse `X^n + ∑ X^e` over `GF(2)` with `2 ≤ n ≤ 1024` and `2e ≤ n` for every `e`,
+  [`Data/Polynomial/RabinCertificateBinarySparse.lean`](../../CompPoly/Data/Polynomial/RabinCertificateBinarySparse.lean)
+  needs no chain. It trades generality for cost. Its Boolean `check n es certs` recomputes
+  `X^(2^n)` by `n` squarings in the kernel, and `certs` holds only one inverse of
+  `X^(2^(n/ℓ)) + X` for each prime `ℓ ∣ n`. A proof is `irreducible_of_check (by decide +kernel)`.
+  `scripts/gen_rabin_certificate_binary_sparse.py` computes the inverses.
+- Choose between the two bitmask checkers by the modulus. Use `RabinCertificateBinarySparse` when
+  the modulus meets the limits above, because its certificate is a few cofactors instead of a
+  chain. Use `RabinCertificateBinary` for any other `GF(2)` modulus, such as a dense one, one with
+  an exponent `e > n / 2`, or one of degree above 1024.
 
 **Composite degree needs one coprimality check per prime factor**, and the prime-degree collapse
 is *unsound* there rather than merely weak. `Polynomial.irreducible_of_rabin` already quantifies
@@ -261,9 +264,7 @@ Certificate data is emitted by the untrusted generator
 [`scripts/gen_rabin_certificate.py`](../../scripts/gen_rabin_certificate.py)
 (`--lean`/`--namespace` produce a complete data module); the kernel re-checks every step.
 The KoalaBear quintic instance costs ~290 generated lines and compiles in about two
-seconds — contrast the roughly 2100 lines of per-step `BitVec` certificates the same test
-costs the GHASH polynomial (`Fields/Binary/BF128Ghash/XPowTwoPow{Mod,Gcd}Certificate.lean`),
-which predates this framework.
+seconds.
 
 ### The Field Size Enters As A Numeral
 
@@ -289,15 +290,11 @@ Both kinds of caller are served by the one form:
   `q`-parameterized statement is the same theorem, universally quantified over the spelling of the
   size, so nothing is lost; `Extension/Binomial.lean` calls the Rabin layer exactly this way.
 
-**Why there is no `Fintype.card F`-only variant.** Such a variant forces a concrete caller to cast
-each condition with `rw [hcard]`, which leaves an `Eq.mpr` transport wrapped around a certificate
-whose type carries a huge exponent (`X ^ (fieldSize ^ 6)`). A kernel replay from an empty
-environment checks a serialized and reconstructed expression graph and need not follow the
-normalization path that checking the elaborator's in-memory term took; one such transport has been
-observed to send the kernel into `Polynomial.pow → npowRec → Nat.rec`, unfolding the power one
-exponent step at a time until the deep-recursion guard fired. With a single
-numeral-parameterized form, that cast has no occasion to appear — for us, or for a downstream
-author writing their own extension, who is covered by no linter of ours.
+A criterion stated at `Fintype.card F` would make a concrete caller cast each condition with
+`rw [hcard]`. The cast leaves an `Eq.mpr` transport around a certificate whose type carries a large
+exponent, such as `X ^ (fieldSize ^ 6)`. In an earlier kernel replay, such a transport caused
+`npowRec` to unfold one exponent step at a time until the kernel hit its recursion limit.
+The numeral parameter lets concrete callers pass their certificates directly.
 
 The `_of_card` spellings that v4.33.1 and v4.34.0 shipped
 (`irreducible_of_rabin_prime_degree_of_card`, `irreducible_of_rabin_degree_six_of_card`,
@@ -313,13 +310,26 @@ documented here.
 exponent — `rw [CharTwo.sub_eq_add] at h` where `h : q ∣ X ^ 2 ^ 128 + X` — has the same problem
 and the same fix: absorb the rewrite into a statement generic in the exponent, as
 `irreducible_dvd_X_pow_add_X_iff_natDegree_dvd` does for the characteristic-two spelling, so the
-concrete caller only ever applies a term. `BF128Ghash` uses it in both directions for exactly
-that reason.
+concrete caller only ever applies a term.
 
 Passing `rfl` to recover the `Fintype.card F` statement is pinned as a regression test in
 `tests/CompPolyTests/Data/Polynomial/{Rabin,RabinCertificate,Frobenius}.lean` and
 `tests/CompPolyTests/Fields/Extension/Binomial.lean`, so a later edit cannot quietly add a
 hypothesis or shift an exponent.
+
+### KoalaBear replay history
+
+On Lean and Mathlib 4.34, the original quintic and sextic proofs hit the kernel's recursion
+limit during full dependency replay. They used `KoalaBear.Field` and its inferred field
+instance. Their defining modules compiled with the body of Mathlib's `Polynomial.instAdd`
+hidden. Replay exposed that body, letting the kernel unfold large polynomial powers through
+`npowRec`. PR #396 supplied the carrier and instances used by the certificate lemmas.
+[Review and replay procedure](https://github.com/Verified-zkEVM/CompPoly/pull/396#pullrequestreview-5393333415)
+
+Mathlib 4.36 made `Polynomial R` an abbreviation for `AddMonoidAlgebra R ℕ` and removed
+`Polynomial.instAdd`. On Lean and Mathlib 4.36, the original and explicit proofs of both
+theorems passed replay with their dependencies in an empty kernel environment.
+[Mathlib refactor](https://github.com/leanprover-community/mathlib4/pull/41981)
 
 ### Choosing a general modulus
 
@@ -383,8 +393,10 @@ That is about 60 lines.
    chain checks (`decide +kernel`), the Bézout checks (`rfl`), and the assembly through
    `irreducible_of_rabin_prime_degree` (prime `d`, see
    `KoalaBear/Ext5/QuinticIrreducible.lean`) or `irreducible_of_rabin_degree_six`
-   (composite `d`, see `KoalaBear/Ext6/SexticIrreducible.lean`), passing
-   `hcard : Fintype.card Field = fieldSize := ZMod.card _`. At another composite `d`, use
+   (`d = 6`, see `KoalaBear/Ext6/SexticIrreducible.lean`). The KoalaBear examples supply the carrier
+   and instances used by the certificate lemmas, as in
+   `@irreducible_of_rabin_degree_six (ZMod fieldSize) (ZMod.instField fieldSize) (ZMod.fintype fieldSize) f fieldSize (ZMod.card _) …`.
+   For other composite degrees, use
    `irreducible_of_rabin_prime_power` when `d = ℓ ^ k` — as `BF64.basePoly_irreducible`
    does at `d = 64` — `irreducible_of_rabin_two_prime_factors` at two distinct prime
    factors, or `Polynomial.irreducible_of_rabin` beyond that. Each condition then applies
@@ -413,14 +425,12 @@ invariant to maintain — the bound is *structural*, a consequence of the length
 carried alongside the data. As a result this subtree is **independent of the `CPolynomial`
 stack**: nothing under `CompPoly/Fields/Extension/` imports `CompPoly/Univariate/`.
 
-The one place a degree bound is needed on the *polynomial* side — showing that the representative
-`Ext.toQuot` picks is the canonical degree-`< d` one — is proved directly in
-[`Extension/Bridge.lean`](../../CompPoly/Fields/Extension/Bridge.lean) as `degree_repr_lt`, from
-`Polynomial.degree_sum_le` and `Polynomial.degree_C_mul_X_pow_le`. If you want the
-`CPolynomial`-side theory instead (`degreeLT`, `degreeLTEquiv` in
-[`Univariate/Linear.lean`](../../CompPoly/Univariate/Linear.lean) and
-[`Univariate/ToPoly/Degree.lean`](../../CompPoly/Univariate/ToPoly/Degree.lean)), it exists but is
-**not** wired to this framework; connecting them would be new work.
+`Ext.toQuot` picks a canonical representative of degree below `d`. The theorem `degree_repr_lt`
+in [`Extension/Bridge.lean`](../../CompPoly/Fields/Extension/Bridge.lean) proves the degree bound
+from `Polynomial.degree_sum_le` and `Polynomial.degree_C_mul_X_pow_le`.
+The separate `CPolynomial` API defines `degreeLT` in
+[`Univariate/Linear.lean`](../../CompPoly/Univariate/Linear.lean) and `degreeLTEquiv` in
+[`Univariate/ToPoly/Degree.lean`](../../CompPoly/Univariate/ToPoly/Degree.lean).
 
 `ExtensionParams` carries `d`, the modulus's lower coefficients, and a proposed base cardinality
 `q` as a *type index*. With fixed operations on the coefficient type, different parameter

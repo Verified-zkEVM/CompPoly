@@ -32,6 +32,7 @@ public import CompPolyTests.Data.MvPolynomial.Notation
 public import CompPolyTests.Data.Polynomial.Frobenius
 public import CompPolyTests.Data.Polynomial.Rabin
 public import CompPolyTests.Data.Polynomial.RabinCertificate
+public import CompPolyTests.Data.Polynomial.RabinCertificateBinarySparse
 public import CompPolyTests.Data.RingTheory.AlgebraTower
 public import CompPolyTests.Data.RingTheory.AlgebraTower.Coordinates
 public import CompPolyTests.Fields.BLS12_377.Fast
@@ -89,6 +90,7 @@ public import CompPolyTests.Fields.Secp256k1.Fast
 public import CompPolyTests.LinearAlgebra.Dense
 public import CompPolyTests.LinearAlgebra.PolynomialMatrix.Approximant
 public import CompPolyTests.LinearAlgebra.TensorProduct.Basis
+public import CompPolyTests.Multilinear.Basic
 public import CompPolyTests.Multilinear.Bytes
 public import CompPolyTests.Multilinear.Equiv
 public import CompPolyTests.Multilinear.ProductAccumulation
@@ -110,9 +112,11 @@ public import CompPolyTests.Univariate.NTT.Forward
 public import CompPolyTests.Univariate.NTT.Interpolation
 public import CompPolyTests.Univariate.NTT.Inverse
 public import CompPolyTests.Univariate.Raw
+public import CompPolyTests.Univariate.RawMul
 public import CompPolyTests.Univariate.RawSize
 public import CompPolyTests.Univariate.Roots.Enumeration
 public import CompPolyTests.Univariate.Roots.FiniteField
 public import CompPolyTests.Univariate.Roots.LasVegas
 public import CompPolyTests.Univariate.Roots.Shoup
 public import CompPolyTests.Univariate.ToPoly
+public import CompPolyTests.Univariate.ToPoly.Degree

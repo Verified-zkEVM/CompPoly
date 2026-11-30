@@ -126,14 +126,16 @@ Roughly by area, with representative group prefixes:
 | Extension fields | `fields-extension-*-mul`, `fields-extension-*-inv` |
 | Binary tower fields | `fields-tower-bt128-*`: `BitVec` spec vs packed-word implementation |
 | Base-field arithmetic | `fields-{koalabear,babybear,mersenne31,goldilocks}-{mul,add,inv,pow}`: canonical `ZMod` vs native-word, latency and throughput |
-| Eight-limb field arithmetic | `fields-{bn254,bls12-381,bls12-377}-{mul,add}`, `fields-secp256k1-{scalar,base}-{mul,add}`: canonical `ZMod` vs eight-limb Montgomery |
-| Scalar-field inversion | `fields-mont64x8-*-inv`: `ZMod` extended Euclid vs checked binary GCD vs Fermat |
+| Four-limb field arithmetic | `fields-{bn254,bls12-381,bls12-377}-{mul,add}`, `fields-secp256k1-{scalar,base}-{mul,add}`: canonical `ZMod` vs four-limb Montgomery |
+| Scalar-field inversion | `fields-mont64x4-*-inv`: `ZMod` extended Euclid vs checked binary GCD vs Fermat |
 | Binary tower scalar kernels | `fields-tower-bt{8,64}-*`: table-driven vs recursive |
 | Multiplicative NTT | `ntt-{koalabear,babybear}-l*` over `n = 2^8 … 2^16`, plus `ntt-plan-koalabear` |
 | Reed-Solomon encoding | `rs-encode-koalabear-l*`: definitional encoder vs the certified NTT one |
 | Interpolation | `univariate-interp-koalabear-l*` (Lagrange vs subproduct tree vs NTT vs planned NTT), `univariate-interp-coset-*`, `univariate-barycentric-*` (generic vs closed-form weights) |
 | Reed-Solomon decoding | `rs-gao-decode-koalabear-l*`: definitional Gao decoder vs `decodeNTT` / `decodePlan` |
 | Schoolbook / NTT crossover | `univariate-mul-crossover-*`, degree<4 to degree<1024 |
+| Raw multiplication by a short factor | `univariate-raw-mul-short-koalabear-{8,64,1024}`, `univariate-raw-mul-short-{bn254,int}-1024`: `C c` and `X - C a` on each side of a dense factor, as raw arrays and through `CPolynomial`, over KoalaBear's native-word representation, BN254 as `ZMod`, and `Int`; see the module docstring for the inputs and the sink |
+| Balanced raw multiplication | `univariate-raw-mul-balanced-{bn254,int}-64`: two dense factors with 64 coefficients, in both orders |
 | Harness self-check | `harness-floor`, `harness-canary`, `harness-chain-floor`, `harness-chain-linearity`: the harness measuring itself, see below |
 
 Use `--list` for the authoritative set; the prefixes above drift as groups are
