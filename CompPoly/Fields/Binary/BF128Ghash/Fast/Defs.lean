@@ -128,6 +128,15 @@ size. -/
 
 /-! ## The two-limb carrier -/
 
+/-- The low 64 bits of `n`. When `n < 2 ^ 64` on a 64-bit platform it reads them through
+`Nat.toUSize`, and otherwise through `Nat.toUInt64`. The guard matters: without GMP, the
+runtime asserts that a large natural number passed to `Nat.toUSize` fits in a machine word.
+With GMP, `Nat.toUInt64` on a natural number in `[2 ^ 63, 2 ^ 64)` builds temporary big
+integers, while `Nat.toUSize` reads the word directly. `BF128Ghash.Fast.lowWord_eq` proves that
+`lowWord` equals `Nat.toUInt64`. -/
+@[inline] def lowWord (n : Nat) : UInt64 :=
+  if System.Platform.numBits = 64 ∧ n < 2 ^ 64 then n.toUSize.toUInt64 else n.toUInt64
+
 /-- An element of `GF(2)[X] / (X^128 + X^7 + X^2 + X + 1)` in the polynomial basis, as two
 limbs: `lo` holds the coefficients of `X^0` to `X^63`, and `hi` those of `X^64` to
 `X^127`. -/

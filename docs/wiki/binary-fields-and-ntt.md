@@ -200,6 +200,17 @@ module would miss the definitions that `Arithmetic` has already compiled. In `Ar
 and `invItohTsujii_eq_invFast` precedes the `Inv` instance. Modules that import
 `Arithmetic`, including `Impl`, `Bytes` and `Aes.Ghash`, see the lemmas too.
 
+The conversions are bignum operations and cost more than the kernel. In a scratch benchmark on
+an Apple silicon Mac, over the 64-element pool of the GHASH benchmark groups, `toFast` took
+about 3.5 times and `ofFast` about 8 times as long as the kernel product. `toFast` reads
+the high limb `n >>> 64` with `Fast.lowWord`, which goes through `Nat.toUSize` when the value
+is below `2 ^ 64` on a 64-bit platform. With GMP, `Nat.toUInt64` on a natural number in
+`[2 ^ 63, 2 ^ 64)` builds temporary big integers, and `Nat.toUSize` reads the word directly.
+`lowWord` checks the bound because the runtime without GMP asserts it, so the low limb of a
+128-bit word still goes through `Nat.toUInt64`. `lowWord_eq` proves that `lowWord` is
+`Nat.toUInt64`. `ofFast` builds the word as `lo ^^^ hi <<< 64`. No other formulation improved
+its scratch timing by more than 2%.
+
 Addition stays a single exclusive-or of the bit-vector words. Converting to limbs and back
 costs more than that exclusive-or.
 
