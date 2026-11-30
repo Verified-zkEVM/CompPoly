@@ -7,6 +7,12 @@ module
 
 import CompPoly.Multilinear.Basic
 
+/-!
+# Multilinear polynomial tests
+
+Regression tests for rewriting with additive laws.
+-/
+
 open CompPoly
 
 example {R : Type} [CommRing R] {n : ℕ}
