@@ -545,10 +545,10 @@ quotient, so headroom here is in the structure rather than the field.
 | `multilinear-coeff-koalabear` | `multilinear-coeff-horner` · evalHorner · CMlPolynomial | 8 vars, 256 coefficients, 32 points | 6.68 µs | - | ±1.8% | `1247810` |
 | `multilinear-coeff-koalabear` | `multilinear-coeff-eval-fast` · eval · CMlPolynomial | 8 vars, 256 coefficients, 32 points | 129 µs | - | ±1.4% !1 | `1247810` |
 | `multilinear-coeff-koalabear` | `multilinear-coeff-horner-fast` · evalHorner · CMlPolynomial | 8 vars, 256 coefficients, 32 points | 3.11 µs | - | ±1.9% | `1247810` |
-| `multilinear-hypercube-koalabear` | `multilinear-hypercube-eval` · eval · CMlPolynomialEval | 8 vars, 256 hypercube values, 32 points | 200 µs | - | ±1.4% | `1247810` |
-| `multilinear-hypercube-koalabear` | `multilinear-hypercube-mle` · evalMle · CMlPolynomialEval | 8 vars, 256 hypercube values, 32 points | 10.1 µs | - | ±1.6% | `1247810` |
-| `multilinear-hypercube-koalabear` | `multilinear-hypercube-eval-fast` · eval · CMlPolynomialEval | 8 vars, 256 hypercube values, 32 points | 114 µs | - | ±2.2% | `1247810` |
-| `multilinear-hypercube-koalabear` | `multilinear-hypercube-mle-fast` · evalMle · CMlPolynomialEval | 8 vars, 256 hypercube values, 32 points | 3.36 µs | - | ±1.8% | `1247810` |
+| `multilinear-hypercube-koalabear` | `multilinear-hypercube-eval` · eval · CMlPolynomialEval | 8 vars, 256 hypercube values, 32 points, shared table | 200 µs | - | ±1.4% | `1247810` |
+| `multilinear-hypercube-koalabear` | `multilinear-hypercube-mle` · evalMle · CMlPolynomialEval | 8 vars, 256 hypercube values, 32 points, shared table | 10.1 µs | - | ±1.6% | `1247810` |
+| `multilinear-hypercube-koalabear` | `multilinear-hypercube-eval-fast` · eval · CMlPolynomialEval | 8 vars, 256 hypercube values, 32 points, shared table | 114 µs | - | ±2.2% | `1247810` |
+| `multilinear-hypercube-koalabear` | `multilinear-hypercube-mle-fast` · evalMle · CMlPolynomialEval | 8 vars, 256 hypercube values, 32 points, shared table | 3.36 µs | - | ±1.8% | `1247810` |
 | `multilinear-many-mle-koalabear` | `multilinear-many-mle-scalar-loop` · evalManyMle · Array CMlPolynomialEval | 256 hypercube tables, 12 vars, 4096 values each, one shared point | 36.3 ms | - | ±0.3% | `1247810` |
 | `multilinear-many-mle-koalabear` | `multilinear-many-mle-by-layers` · evalManyMleByLayers · Array CMlPolynomialEval | 256 hypercube tables, 12 vars, 4096 values each, one shared point | 74.6 ms | - | ±0.4% | `1247810` |
 | `multilinear-many-mle-koalabear` | `multilinear-many-mle-scalar-loop-fast` · evalManyMle · Array CMlPolynomialEval | 256 hypercube tables, 12 vars, 4096 values each, one shared point | 9.56 ms | - | ±3.4% | `1247810` |

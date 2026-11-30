@@ -12,8 +12,16 @@ CompPoly/Fields/Binary/
   Common.lean
   Common/
     Arithmetic.lean
+    CarryLessNat.lean
   BF128Ghash/
     Arithmetic.lean
+    Fast/
+      Defs.lean
+      WordMul.lean
+      Kernel.lean
+      Square.lean
+      Basic.lean
+      Bytes.lean
     Prelude.lean
     Basic.lean
     Impl.lean
@@ -96,7 +104,9 @@ The GHASH model lives under `Binary/BF128Ghash/`.
 
 - [`Arithmetic`](../../CompPoly/Fields/Binary/BF128Ghash/Arithmetic.lean) provides the nominal
   carrier, word maps, XOR addition, folded multiplication, and named inversion without
-  polynomial quotients or irreducibility certificates.
+  polynomial quotients or irreducibility certificates. Its `@[csimp]` lemmas make compiled
+  code run multiplication, squaring and inversion on the two-limb kernel; see
+  [Compiled code](#compiled-code).
 - [`../../CompPoly/Fields/Binary/BF128Ghash/Prelude.lean`](../../CompPoly/Fields/Binary/BF128Ghash/Prelude.lean)
   defines the GHASH polynomial and the `Nat`-based checker `checkDivStep` with its soundness
   theorem.
@@ -107,6 +117,9 @@ The GHASH model lives under `Binary/BF128Ghash/`.
 - [`../../CompPoly/Fields/Binary/BF128Ghash/Impl.lean`](../../CompPoly/Fields/Binary/BF128Ghash/Impl.lean)
   reexports the arithmetic, proves its quotient correspondence, and assembles the canonical
   ring and field instances.
+- `Fast/` holds `BF128Ghash.Fast.FastBF128Ghash`, a second carrier for the same field that
+  stores the polynomial-basis word as two `UInt64` limbs. See
+  [Two-limb GHASH carrier](#two-limb-ghash-carrier).
 
 Use this area when the task is specifically about `GF(2^128)`, GHASH, or the
 certificate-based proof strategy for binary-field arithmetic.
@@ -128,6 +141,85 @@ rational scalar actions use total field inversion, so an even rational denominat
 zero in characteristic two. The legacy `instHDivConcreteBF128Ghash` and
 `instDivisionRingConcreteBF128Ghash` names remain deprecated abbreviations; they no longer
 register competing instances.
+
+### Two-limb GHASH carrier
+
+`FastBF128Ghash` has fields `lo` and `hi`: bit `i` of `lo` is the coefficient of `X^i`, and
+bit `i` of `hi` is the coefficient of `X^(64 + i)`. Multiplication is Karatsuba over the limbs.
+Each 64-by-64 carry-less product comes from sixteen integer multiplications of operands masked
+to every fourth bit (`bmul64`, after BearSSL's `ghash_ctmul64`). The high half of a product is
+the low half of the product of the bit-reversed operands, reversed again and shifted right
+by one bit. This Karatsuba layout over bit-reversed operands also follows BearSSL's
+`br_ghash_ctmul64`. Two folds with `X^128 = X^7 + X^2 + X + 1` reduce the 256-bit product. Only
+this reduction differs from BearSSL, which works in the bit-reflected basis. The adapted
+BearSSL code keeps its MIT notice in the header of `Fast/Defs` and in `NOTICE`. Squaring
+multiplies nothing: the carry-less square of a word moves bit `i` to bit `2 i`, so `spread32`
+spreads each 32-bit quarter of the limbs into one limb of the square before the reduction.
+Inversion runs the Itoh–Tsujii chain of `invItohTsujii`, which squares with `square` and
+multiplies with this multiplication. Natural powers use binary exponentiation, which also
+squares with `square`.
+
+The modules split runtime code from proofs:
+
+- [`Fast/Defs`](../../CompPoly/Fields/Binary/BF128Ghash/Fast/Defs.lean) has no imports. It
+  defines the carrier and every runtime operation, so a native executable links the kernel
+  without compiling Mathlib to C. Only the small maps `zero`, `one`, `add`, `ofNat` and `toNat`
+  expose their bodies. The proof modules read the other bodies through `import all`.
+- [`Common/CarryLessNat`](../../CompPoly/Fields/Binary/Common/CarryLessNat.lean) defines the
+  carry-less product of natural numbers, `carryLessMulNat`, and relates it to
+  `carryLessMul` on bit vectors. `testBit_carryLessMulNat_self` states that a square spreads
+  the bits to the even positions.
+- [`Fast/WordMul`](../../CompPoly/Fields/Binary/BF128Ghash/Fast/WordMul.lean) proves
+  `toNat_bmul64`, `testBit_rev64` and `toNat_bmul64Hi`.
+- [`Fast/Kernel`](../../CompPoly/Fields/Binary/BF128Ghash/Fast/Kernel.lean) proves
+  `FastBF128Ghash.toNat_mul`: the kernel computes
+  `ghashReduceNat (carryLessMulNat a b 128)`. It imports no polynomial ring or quotient, so
+  `Arithmetic` can import it.
+- [`Fast/Square`](../../CompPoly/Fields/Binary/BF128Ghash/Fast/Square.lean) proves
+  `testBit_spread32` and `FastBF128Ghash.toNat_square`, and therefore
+  `FastBF128Ghash.square_eq_mul`. It checks the bit positions of every `spread32` stage with
+  `decide`.
+- `Arithmetic` connects the kernel to the specification (`toNat_reduce_clMul`) and proves
+  `ofFast_mul`, `ofFast_square` and `ofFast_inv`.
+- [`Fast/Basic`](../../CompPoly/Fields/Binary/BF128Ghash/Fast/Basic.lean) proves the
+  homomorphism lemmas `toConcrete_add`, `toConcrete_mul`, `toConcrete_inv` and
+  `toConcrete_npow`, builds the `Field` instance by transport, and defines
+  `ringEquiv : FastBF128Ghash ≃+* ConcreteBF128Ghash`.
+- [`Fast/Bytes`](../../CompPoly/Fields/Binary/BF128Ghash/Fast/Bytes.lean) gives the carrier the
+  codec of `ConcreteBF128Ghash` and proves the agreement lemma `toByteArray_toConcrete`.
+
+#### Compiled code
+
+`ConcreteBF128Ghash` keeps its bit-vector definitions for proofs, and compiled code runs the
+two-limb kernel. `Arithmetic` declares `mul_eq_mulFast`, `square_eq_squareFast` and
+`invItohTsujii_eq_invFast` as `@[csimp]` lemmas. Each replaces a specification operation
+by the kernel operation between `toFast` and `ofFast`. The compiler applies a `@[csimp]`
+lemma only to code compiled while the lemma is in scope, so a lemma declared in a downstream
+module would miss the definitions that `Arithmetic` has already compiled. In `Arithmetic`,
+`mul_eq_mulFast` precedes the `Mul` instance, `square_eq_squareFast` precedes `powTwoPow`,
+and `invItohTsujii_eq_invFast` precedes the `Inv` instance. Modules that import
+`Arithmetic`, including `Impl`, `Bytes` and `Aes.Ghash`, see the lemmas too.
+
+The conversions are bignum operations and cost more than the kernel. In a scratch benchmark on
+an Apple silicon Mac, over the 64-element pool of the GHASH benchmark groups, `toFast` took
+about 3.5 times and `ofFast` about 8 times as long as the kernel product. `toFast` reads
+the high limb `n >>> 64` with `Fast.lowWord`, which goes through `Nat.toUSize` when the value
+is below `2 ^ 64` on a 64-bit platform. With GMP, `Nat.toUInt64` on a natural number in
+`[2 ^ 63, 2 ^ 64)` builds temporary big integers, and `Nat.toUSize` reads the word directly.
+`lowWord` checks the bound because the runtime without GMP asserts it, so the low limb of a
+128-bit word still goes through `Nat.toUInt64`. `lowWord_eq` proves that `lowWord` is
+`Nat.toUInt64`. `ofFast` builds the word as `lo ^^^ hi <<< 64`. No other formulation improved
+its scratch timing by more than 2%.
+
+Addition stays a single exclusive-or of the bit-vector words. Converting to limbs and back
+costs more than that exclusive-or.
+
+[`Routing/Check`](../../tests/CompPolyTests/Fields/Binary/BF128Ghash/Routing/Check.lean)
+walks the compiled IR of the definitions in `Routing/Downstream`, a module that imports only
+`Impl`. They include generic `@[specialize]` folds instantiated at `ConcreteBF128Ghash`. The
+test fails if one of them reaches the specification's bit-vector kernels or misses its
+kernel (`squareFast` for squares), or if addition calls anything but `Nat.xor`. It covers
+those definitions only, not every call site.
 
 ## Polynomial-Basis GF(2^64) Surface
 
@@ -316,6 +408,8 @@ Algorithm changes often cascade into `Intermediate`, `Impl`, and `Correctness`.
 ## Reading Order Suggestions
 
 - For GHASH: `Prelude` -> `Basic` -> `Impl`
+- For the two-limb GHASH carrier: `Fast/Defs` -> `Common/CarryLessNat` -> `Fast/WordMul` ->
+  `Fast/Kernel` -> `Fast/Square` -> `Fast/Basic` -> `Fast/Bytes`
 - For polynomial-basis `GF(2^64)`: `Basic` -> `Reduce` -> `Impl` -> `Ext3`
 - For tower fields: `Prelude` / `Basic` -> `Abstract` or `Concrete` branch ->
   `Equiv` / `Impl`
