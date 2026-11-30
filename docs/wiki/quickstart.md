@@ -82,9 +82,7 @@ the `trusted-gates` job also runs the *base revision's* sweep against the *base 
 baseline, so a PR cannot approve its own new taint by editing the baseline or the sweep.
 That job uses the base revision's checkout, scripts and Mathlib cache, and from the PR only
 its compiled `.olean` files, whose layout it checks. It runs the PR's own kernel replay
-last, after every verdict. Two cases need a sign-off: an approving review of the PR's
-current head commit by a user listed in the base revision's `.github/CODEOWNERS` who did not
-author the PR or any of its commits. A later push needs a new review.
+last, after every verdict. Two cases need a sign-off:
 
 - The PR changes `lean-toolchain` or `lake-manifest.json`. Installing the PR's toolchain
   and packages runs code they choose. This sign-off is therefore checked first, before any
@@ -94,6 +92,18 @@ author the PR or any of its commits. A later push needs a new review.
 - The sweep finds new `sorry` or axiom taint (exit status 3). Native-compiler trust (exit
   status 4) fails outright, since it is never baselineable, and so does a sweep that
   reached no verdict.
+
+A sign-off is an approving review of the PR's current head commit by a user listed in the
+base revision's `.github/CODEOWNERS` who wrote none of the change: not the PR author, and
+not an author, `Co-authored-by` co-author or committer of any of its commits. A merge
+commit that only brings in the base branch, such as one from GitHub's "Update branch"
+button, does not count as writing: it must have one parent in the PR and one on the base
+branch, and the tree of a clean `git merge` of the two. A co-author whose email GitHub
+cannot map to a user disqualifies the code owners whose login, public name or public email
+it matches. The rule is in `.github/scripts/code-owner-signoff.js`, which the job runs from
+the base revision. GitHub does not start a run when someone submits a review. After
+approving, re-run the `trusted-gates` job within 14 days, while the build's olean artifact
+is kept. A later push needs a new review.
 
 `kernelreplay` re-checks every declaration of the library and the tests in Lean's kernel.
 The sweep trusts that the build sent each declaration to the kernel. A declaration added

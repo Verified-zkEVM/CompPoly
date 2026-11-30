@@ -232,7 +232,8 @@ jobs:
       - name: Fail on build warnings
         run: lake build --wfail && lake build --wfail CompPolyTests
       # The compiled library and tests, for the `trusted-gates` job. Nothing else of this
-      # PR's build is passed on.
+      # PR's build is passed on. After a code owner signs off, someone re-runs that job,
+      # possibly days later, and the re-run needs this artifact. It is kept for 14 days.
       - name: Upload the built library and tests
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
@@ -244,7 +245,7 @@ jobs:
             .lake/build/lib/lean/CompPolyTests.olean*
             .lake/build/lib/lean/CompPolyTests/
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 14
           overwrite: true
       - name: Build evaluation benchmark executable
         run: lake build CompPolyBench
@@ -566,6 +567,10 @@ jobs:
   # `.github/workflows/` needs a code owner's review (CODEOWNERS plus branch protection's
   # "Require review from Code Owners"). Moving it to a `workflow_run` workflow, whose
   # definition comes from the default branch, would remove that dependency.
+  #
+  # Sign-off is an approving review of the PR's head commit. GitHub does not start a run
+  # when someone submits a review, and the approver re-runs this job afterwards. The re-run
+  # needs the build job's olean artifact, which is kept for 14 days.
   trusted-gates:
     needs: build
     if: github.event_name == 'pull_request'
@@ -614,58 +619,12 @@ jobs:
           REASON: it changes lean-toolchain or lake-manifest.json
         with:
           script: |
-            const fs = require('fs');
-            const { owner, repo } = context.repo;
-            const pr = context.payload.pull_request;
-            const why = `This pull request needs code-owner sign-off: ${process.env.REASON}. ` +
-              `A user listed in the base revision's .github/CODEOWNERS, who is neither the PR ` +
-              `author nor an author or committer of its commits, approves the PR at its ` +
-              `current head commit; then re-run this job.`;
-            const path = 'base/.github/CODEOWNERS';
-            if (!fs.existsSync(path)) {
-              core.setFailed(`${why} The base revision has no CODEOWNERS file.`);
+            const file = `${process.env.GITHUB_WORKSPACE}/base/.github/scripts/code-owner-signoff.js`;
+            if (!require('fs').existsSync(file)) {
+              core.setFailed(`Code-owner sign-off is required (${process.env.REASON}), but the base revision has no ${file}.`);
               return;
             }
-            const signers = new Set();
-            for (const line of fs.readFileSync(path, 'utf8').split('\n')) {
-              for (const entry of line.replace(/#.*/, '').trim().split(/\s+/).slice(1)) {
-                if (entry.startsWith('@') && !entry.includes('/')) {
-                  signers.add(entry.slice(1).toLowerCase());
-                }
-              }
-            }
-            const excluded = new Set([pr.user.login.toLowerCase()]);
-            const commits = await github.paginate(
-              github.rest.pulls.listCommits,
-              { owner, repo, pull_number: pr.number, per_page: 100 }
-            );
-            for (const c of commits) {
-              if (c.author?.login) excluded.add(c.author.login.toLowerCase());
-              if (c.committer?.login && c.committer.login !== 'web-flow') {
-                excluded.add(c.committer.login.toLowerCase());
-              }
-            }
-            const reviews = await github.paginate(
-              github.rest.pulls.listReviews,
-              { owner, repo, pull_number: pr.number, per_page: 100 }
-            );
-            // Each user's latest review decides; a later "changes requested" withdraws it.
-            const latest = new Map();
-            for (const r of reviews) {
-              if (r.user && r.state !== 'COMMENTED') latest.set(r.user.login.toLowerCase(), r);
-            }
-            const ok = [...latest.values()].find(r =>
-              r.state === 'APPROVED' &&
-              r.commit_id === pr.head.sha &&
-              r.user.type !== 'Bot' &&
-              signers.has(r.user.login.toLowerCase()) &&
-              !excluded.has(r.user.login.toLowerCase())
-            );
-            if (!ok) {
-              core.setFailed(`${why} No such approval of ${pr.head.sha} was found.`);
-            } else {
-              core.notice(`Signed off by ${ok.user.login} at ${ok.submitted_at} on ${pr.head.sha}.`);
-            }
+            await require(file)({ github, context, core, exec, reason: process.env.REASON });
       - name: Use the pull request's lock files
         if: steps.lock.outputs.changed == 'true'
         run: cp head/lean-toolchain head/lake-manifest.json base/
@@ -740,69 +699,21 @@ jobs:
           else
             echo "There is no $SCRIPTS/KernelReplay.lean to run."
           fi
-      # Sign-off for a wider policy: an approving
-      # review of the PR's current head commit by a user the base revision's CODEOWNERS
-      # lists, who is neither the PR author nor an author or committer of its commits, and
-      # not a bot. A later push needs a new review.
-      - name: Require code-owner sign-off
+      # Sign-off for a wider policy, by the same rule as for a lock change, which it then
+      # repeats. A later push needs a new review.
+      - name: Require code-owner sign-off for new taint
         if: steps.base-sweep.outputs.widened == 'true'
-        env:
-          REASON: the base revision's axiom sweep finds taint its baseline does not cover
         uses: actions/github-script@v7
+        env:
+          REASON: the axiom sweep finds taint the base revision's baseline does not cover
         with:
           script: |
-            const fs = require('fs');
-            const { owner, repo } = context.repo;
-            const pr = context.payload.pull_request;
-            const why = `This pull request needs code-owner sign-off: ${process.env.REASON}. ` +
-              `A user listed in the base revision's .github/CODEOWNERS, who is neither the PR ` +
-              `author nor an author or committer of its commits, approves the PR at its ` +
-              `current head commit; then re-run this job.`;
-            const path = 'base/.github/CODEOWNERS';
-            if (!fs.existsSync(path)) {
-              core.setFailed(`${why} The base revision has no CODEOWNERS file.`);
+            const file = `${process.env.GITHUB_WORKSPACE}/base/.github/scripts/code-owner-signoff.js`;
+            if (!require('fs').existsSync(file)) {
+              core.setFailed(`Code-owner sign-off is required (${process.env.REASON}), but the base revision has no ${file}.`);
               return;
             }
-            const signers = new Set();
-            for (const line of fs.readFileSync(path, 'utf8').split('\n')) {
-              for (const entry of line.replace(/#.*/, '').trim().split(/\s+/).slice(1)) {
-                if (entry.startsWith('@') && !entry.includes('/')) {
-                  signers.add(entry.slice(1).toLowerCase());
-                }
-              }
-            }
-            const excluded = new Set([pr.user.login.toLowerCase()]);
-            const commits = await github.paginate(
-              github.rest.pulls.listCommits,
-              { owner, repo, pull_number: pr.number, per_page: 100 }
-            );
-            for (const c of commits) {
-              if (c.author?.login) excluded.add(c.author.login.toLowerCase());
-              if (c.committer?.login && c.committer.login !== 'web-flow') {
-                excluded.add(c.committer.login.toLowerCase());
-              }
-            }
-            const reviews = await github.paginate(
-              github.rest.pulls.listReviews,
-              { owner, repo, pull_number: pr.number, per_page: 100 }
-            );
-            // Each user's latest review decides; a later "changes requested" withdraws it.
-            const latest = new Map();
-            for (const r of reviews) {
-              if (r.user && r.state !== 'COMMENTED') latest.set(r.user.login.toLowerCase(), r);
-            }
-            const ok = [...latest.values()].find(r =>
-              r.state === 'APPROVED' &&
-              r.commit_id === pr.head.sha &&
-              r.user.type !== 'Bot' &&
-              signers.has(r.user.login.toLowerCase()) &&
-              !excluded.has(r.user.login.toLowerCase())
-            );
-            if (!ok) {
-              core.setFailed(`${why} No such approval of ${pr.head.sha} was found.`);
-            } else {
-              core.notice(`Signed off by ${ok.user.login} at ${ok.submitted_at} on ${pr.head.sha}.`);
-            }
+            await require(file)({ github, context, core, exec, reason: process.env.REASON });
       # This PR's own replay tool is PR code, so it runs last, after every verdict above.
       # After a lock sign-off the replay above was already the PR's.
       - name: Kernel replay with the pull request's tool
