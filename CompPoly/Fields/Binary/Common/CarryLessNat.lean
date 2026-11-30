@@ -7,6 +7,7 @@ module
 
 public import CompPoly.Fields.Binary.Common.Arithmetic
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+public import Mathlib.Algebra.BigOperators.Intervals
 
 /-!
 # Carry-less multiplication of natural numbers
@@ -18,8 +19,10 @@ polynomial of `b`. It is the exclusive-or of `b <<< i` over the set bits `i < n`
 This module states the algebra of that product without polynomials: distributivity over
 exclusive-or on both sides, compatibility with left shifts on both sides, and the
 coefficient formula `testBit_carryLessMulNat`, which reads bit `k` as the parity of the
-number of pairs `i + j = k` with bit `i` of `a` and bit `j` of `b` set. It also identifies
-the bit-vector product `carryLessMul` with `carryLessMulNat`.
+number of pairs `i + j = k` with bit `i` of `a` and bit `j` of `b` set. The pairs of a square
+cancel except `i = j`, so the square spreads the bits of `a` to the even positions
+(`testBit_carryLessMulNat_self`). The module also identifies the bit-vector product
+`carryLessMul` with `carryLessMulNat`.
 
 Fast carry-less kernels state their correctness against this product. The module imports
 neither polynomial rings nor quotients, so the executable arithmetic modules can import
@@ -259,6 +262,63 @@ theorem testBit_carryLessMulNat (a b n k : ℕ) :
       · simp [ha, hk, Nat.testBit_shiftLeft]
       · simp [ha, hk, Nat.testBit_shiftLeft]
     · simp [ha]
+
+/-! ### Squares -/
+
+/-- A sum over `range n` of a function that vanishes from `N` on is its sum over `range N`. -/
+theorem sum_range_eq_of_vanish {f : ℕ → ℕ} {n N : ℕ} (hf : ∀ i, N ≤ i → f i = 0) (h : N ≤ n) :
+    ∑ i ∈ Finset.range n, f i = ∑ i ∈ Finset.range N, f i := by
+  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le h
+  rw [Finset.sum_range_add, Finset.sum_eq_zero (fun i _ ↦ hf (N + i) (by omega)), Nat.add_zero]
+
+/-- A sum over `0, …, k` of a function symmetric under `i ↦ k - i` has the parity of its
+middle term. -/
+theorem sum_range_symm_mod_two {g : ℕ → ℕ} {k : ℕ} (hg : ∀ i ≤ k, g (k - i) = g i) :
+    (∑ i ∈ Finset.range (k + 1), g i) % 2 = (if k % 2 = 0 then g (k / 2) else 0) % 2 := by
+  obtain ⟨m, rfl | rfl⟩ := Nat.even_or_odd' k
+  · have hrefl : ∑ j ∈ Finset.range m, g (m + (1 + j)) = ∑ j ∈ Finset.range m, g j := by
+      rw [← Finset.sum_range_reflect]
+      refine Finset.sum_congr rfl fun j hj ↦ ?_
+      have hj := Finset.mem_range.1 hj
+      rw [show m + (1 + (m - 1 - j)) = 2 * m - j by omega]
+      exact hg j (by omega)
+    rw [show 2 * m + 1 = m + (1 + m) by omega, Finset.sum_range_add, Finset.sum_range_add,
+      Finset.sum_range_one, hrefl]
+    simp only [Nat.add_zero, Nat.mul_mod_right, ↓reduceIte, show 2 * m / 2 = m by omega]
+    omega
+  · have hrefl : ∑ j ∈ Finset.range (m + 1), g (m + 1 + j) =
+        ∑ j ∈ Finset.range (m + 1), g j := by
+      rw [← Finset.sum_range_reflect]
+      refine Finset.sum_congr rfl fun j hj ↦ ?_
+      have hj := Finset.mem_range.1 hj
+      rw [show m + 1 + (m + 1 - 1 - j) = 2 * m + 1 - j by omega]
+      exact hg j (by omega)
+    rw [show 2 * m + 1 + 1 = (m + 1) + (m + 1) by omega, Finset.sum_range_add, hrefl]
+    simp only [show (2 * m + 1) % 2 = 1 by omega, one_ne_zero, ↓reduceIte, Nat.zero_mod]
+    omega
+
+/-- The carry-less square of a word spreads its bits: bit `2 i` is bit `i`, and odd bits are
+zero. -/
+theorem testBit_carryLessMulNat_self {a n : ℕ} (ha : a < 2 ^ n) (k : ℕ) :
+    (carryLessMulNat a a n).testBit k = (decide (k % 2 = 0) && a.testBit (k / 2)) := by
+  let f : ℕ → ℕ := fun i ↦ if a.testBit i = true ∧ i ≤ k ∧ a.testBit (k - i) = true then 1 else 0
+  have hvan : ∀ i, k + 1 ≤ i → f i = 0 := fun i hi ↦ by simp only [f]; split_ifs <;> omega
+  have hvan' : ∀ i, n ≤ i → f i = 0 := fun i hi ↦ by
+    simp only [f, Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le ha (Nat.pow_le_pow_right
+      (by omega) hi)), Bool.false_eq_true, false_and, ↓reduceIte]
+  have hcount : clCount a a n k = ∑ i ∈ Finset.range (k + 1), f i := by
+    change ∑ i ∈ Finset.range n, f i = _
+    rw [← sum_range_eq_of_vanish (n := n + (k + 1)) hvan' (by omega),
+      sum_range_eq_of_vanish hvan (by omega)]
+  have hsym : ∀ i ≤ k, f (k - i) = f i := by
+    intro i hi
+    simp only [f, Nat.sub_sub_self hi]
+    by_cases h1 : a.testBit i <;> by_cases h2 : a.testBit (k - i) <;> simp [h1, h2, hi]
+  rw [testBit_carryLessMulNat, hcount, sum_range_symm_mod_two hsym]
+  by_cases hk : k % 2 = 0
+  · have hkk : k - k / 2 = k / 2 := by omega
+    by_cases hb : a.testBit (k / 2) <;> simp [f, hk, hb, hkk, Nat.div_le_self]
+  · simp [hk]
 
 /-! ### Bit vectors -/
 

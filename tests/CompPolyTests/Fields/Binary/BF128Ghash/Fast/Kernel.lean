@@ -5,14 +5,14 @@ Authors: Quang Dao
 -/
 module
 
-public meta import CompPoly.Fields.Binary.BF128Ghash.Fast.Kernel
-public import CompPoly.Fields.Binary.BF128Ghash.Fast.Kernel
+public meta import CompPoly.Fields.Binary.BF128Ghash.Fast.Square
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Square
 
 /-!
 # Fast GHASH kernel
 
-The runtime module `Fast.Defs` imports nothing, and the kernel proofs in `Fast.Kernel`
-import no polynomial ring or quotient. The second boundary lets the specification
+The runtime module `Fast.Defs` imports nothing, and the kernel proofs in `Fast.Kernel` and
+`Fast.Square` import no polynomial ring or quotient. The second boundary lets the specification
 arithmetic import the kernel proofs. These checks protect both boundaries and test the word
 kernels on fixed vectors. The expected values come from an independent bitwise carry-less
 multiplication and reduction.
@@ -79,6 +79,18 @@ private def top : FastBF128Ghash := ⟨0, 0x8000000000000000⟩
 #guard a.square = ⟨0xb120aa26dc58c27f, 0x51d15ac23da9329f⟩
 #guard (FastBF128Ghash.mk 3 0).mul ⟨3, 0⟩ = ⟨5, 0⟩
 
+-- Squaring spreads the bits of each 32-bit quarter
+#guard spread32 0xFFFFFFFF = 0x5555555555555555
+#guard spread32 0x80000001 = 0x4000000000000001
+#guard spread32 0xFFFFFFFF00000000 = 0
+#guard spread32 0x0123ABCD = 0x0001040544455051
+#guard a.square = a.mul a
+#guard b.square = b.mul b
+#guard ones.square = ones.mul ones
+#guard top.square = top.mul top
+#guard (FastBF128Ghash.mk 0x80000000 0x80000000).square =
+  (FastBF128Ghash.mk 0x80000000 0x80000000).mul ⟨0x80000000, 0x80000000⟩
+
 -- Inversion, including zero
 #guard a.inv = ⟨0x9ef09806297a1353, 0x589b186ec34fde68⟩
 #guard a.mul a.inv = FastBF128Ghash.one
@@ -102,6 +114,9 @@ private def top : FastBF128Ghash := ⟨0, 0x8000000000000000⟩
 example (a b : FastBF128Ghash) :
     (FastBF128Ghash.mul a b).toNat = ghashReduceNat (carryLessMulNat a.toNat b.toNat 128) :=
   toNat_mul a b
+example (a : FastBF128Ghash) :
+    (FastBF128Ghash.square a).toNat = ghashReduceNat (carryLessMulNat a.toNat a.toNat 128) :=
+  toNat_square a
 example (x y : UInt64) : (bmul64 x y).toNat = carryLessMulNat x.toNat y.toNat 64 % 2 ^ 64 :=
   toNat_bmul64 x y
 

@@ -47,8 +47,13 @@ carry-less coefficient in the bits that the result mask keeps. `bmul64` returns 
 bit-reversed operands, reversed again and shifted right by one. A product is reduced by
 folding its two high limbs with `X^128 = X^7 + X^2 + X + 1`.
 
-The correctness statements live in `CompPoly.Fields.Binary.BF128Ghash.Fast.Kernel`
-and `CompPoly.Fields.Binary.BF128Ghash.Fast.Basic`. This module has no imports, so a
+Squaring needs no multiplication. The carry-less square of a word moves bit `i` to bit
+`2 i`, so `spread32` spreads each 32-bit quarter of the limbs into one limb of the square,
+and `reduce` folds the result.
+
+The correctness statements live in `CompPoly.Fields.Binary.BF128Ghash.Fast.Kernel`,
+`CompPoly.Fields.Binary.BF128Ghash.Fast.Square` and
+`CompPoly.Fields.Binary.BF128Ghash.Fast.Basic`. This module has no imports, so a
 native executable can link the kernel without compiling Mathlib to C.
 
 ## References
@@ -105,6 +110,17 @@ property. -/
 @[inline] def bmul64Hi (xr yr : UInt64) : UInt64 :=
   rev64 (bmul64 xr yr) >>> 1
 
+/-- Spread the low 32 bits of a word to the even positions: bit `i` moves to bit `2 i`, and
+the odd bits are zero. Each stage moves the upper half of every block up by half the block
+size. -/
+@[inline] def spread32 (x : UInt64) : UInt64 :=
+  let x := x &&& 0x00000000FFFFFFFF
+  let x := (x ||| x <<< 16) &&& 0x0000FFFF0000FFFF
+  let x := (x ||| x <<< 8) &&& 0x00FF00FF00FF00FF
+  let x := (x ||| x <<< 4) &&& 0x0F0F0F0F0F0F0F0F
+  let x := (x ||| x <<< 2) &&& 0x3333333333333333
+  (x ||| x <<< 1) &&& 0x5555555555555555
+
 /-! ## The two-limb carrier -/
 
 /-- An element of `GF(2)[X] / (X^128 + X^7 + X^2 + X + 1)` in the polynomial basis, as two
@@ -160,8 +176,10 @@ def mul (a b : FastBF128Ghash) : FastBF128Ghash :=
   let z2h := bmul64Hi x2r y2r ^^^ z0h ^^^ z1h
   reduce z0 (z0h ^^^ z2) (z1 ^^^ z2h) z1h
 
-/-- Squaring. -/
-@[inline] def square (a : FastBF128Ghash) : FastBF128Ghash := mul a a
+/-- Squaring: spread each 32-bit quarter of the limbs into one limb of the carry-less square,
+then `reduce`. -/
+@[inline] def square (a : FastBF128Ghash) : FastBF128Ghash :=
+  reduce (spread32 a.lo) (spread32 (a.lo >>> 32)) (spread32 a.hi) (spread32 (a.hi >>> 32))
 
 /-- `a ^ (2 ^ k)`, by repeated squaring. -/
 def powTwoPow (a : FastBF128Ghash) : Nat → FastBF128Ghash

@@ -130,6 +130,9 @@ private def checkFastGhash : IO Unit := do
     check "fast GHASH word round trip" (x.toNat == u)
     check "fast GHASH inverse agrees"
       ((FastBF128Ghash.toConcrete x⁻¹) == (FastBF128Ghash.toConcrete x)⁻¹)
+    check "fast GHASH square matches the product kernel"
+      (FastBF128Ghash.toConcrete (FastBF128Ghash.square x) ==
+        FastBF128Ghash.toConcrete x * FastBF128Ghash.toConcrete x)
     for v in words do
       let y := FastBF128Ghash.ofNat v
       check "fast GHASH product agrees"

@@ -6,7 +6,7 @@ Authors: Chung Thai Nguyen, Quang Dao, Dimitris Mitsios
 module
 
 import all CompPoly.Fields.Binary.BF128Ghash.Fast.Defs
-public import CompPoly.Fields.Binary.BF128Ghash.Fast.Kernel
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Square
 public import CompPoly.Fields.Binary.Common.Arithmetic
 public import Mathlib.Algebra.Group.Defs
 import Mathlib.Tactic.NormNum
@@ -25,8 +25,8 @@ Compiled code computes multiplication, squaring and inversion on the two-limb ke
 the kernel, converting through `toFast` and `ofFast`. They precede the `Mul` and `Inv`
 instances, so the compiled instances call the kernel too. A function that reaches these
 operations through an instance, or through a generic function specialized at
-`ConcreteBF128Ghash`, therefore runs the kernel. The kernel's correctness proof
-(`BF128Ghash.Fast.toNat_mul`) imports no polynomial ring.
+`ConcreteBF128Ghash`, therefore runs the kernel. The kernel's correctness proofs
+(`BF128Ghash.Fast.toNat_mul` and `BF128Ghash.Fast.toNat_square`) import no polynomial ring.
 
 `CompPoly.Fields.Binary.BF128Ghash.Impl` proves correspondence with the polynomial quotient
 and supplies the canonical ring and field instances. The coordinates here describe
@@ -337,8 +337,9 @@ def squareFast (a : ConcreteBF128Ghash) : ConcreteBF128Ghash :=
 
 /-- The kernel squares as the specification does. -/
 theorem ofFast_square (v : Fast.FastBF128Ghash) :
-    ofFast (Fast.FastBF128Ghash.square v) = square (ofFast v) :=
-  ofFast_mul v v
+    ofFast (Fast.FastBF128Ghash.square v) = square (ofFast v) := by
+  rw [Fast.FastBF128Ghash.square_eq_mul]
+  exact ofFast_mul v v
 
 @[csimp] theorem square_eq_squareFast : @square = @squareFast := by
   funext a
