@@ -144,6 +144,8 @@ public import CompPoly.Fields.Binary.BF64.Reduce
 public import CompPoly.Fields.Binary.Common
 public import CompPoly.Fields.Binary.Common.Arithmetic
 public import CompPoly.Fields.Binary.Common.CarryLessNat
+public import CompPoly.Fields.Binary.Common.Word
+public import CompPoly.Fields.Binary.Common.WordDefs
 public import CompPoly.Fields.Binary.Tower.Abstract.Algebra
 public import CompPoly.Fields.Binary.Tower.Abstract.Basis
 public import CompPoly.Fields.Binary.Tower.Abstract.Core

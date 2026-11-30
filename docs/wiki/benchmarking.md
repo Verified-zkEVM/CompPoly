@@ -356,10 +356,9 @@ Recorded so they are not rediscovered. The audit and plan live in
   either, deliberately: `square` is `mul x x` on every prime carrier here, and
   Plonky3 has no field-level `square` benchmark for the same reason.
 - The cubic extension `BF64.Ext3` has no group. The base field `BF64` has the
-  `fields-bf64-*` groups. An earlier blocker no longer applies: a global
-  `Fintype BF64` instance used to enumerate all `2 ^ 64` elements at module
-  initialisation, and the carrier now states finiteness with `Finite` and
-  `Nat.card` instead.
+  `fields-bf64-*` groups. Its carrier states finiteness with `Finite` and
+  `Nat.card`, not a global `Fintype` instance, so module initialisation does not
+  enumerate its `2 ^ 64` elements.
 - No external yardstick yet. Peers and the "on par" bar live in
   [`docs/bench-audit-2026.md` §13](../bench-audit-2026.md#13-external-comparison-targets):
   measure Plonky3 (scalar, SIMD off) for the small fields and multiplicative

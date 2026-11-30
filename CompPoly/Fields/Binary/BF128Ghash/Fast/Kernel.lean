@@ -6,7 +6,8 @@ Authors: Quang Dao
 module
 
 import all CompPoly.Fields.Binary.BF128Ghash.Fast.Defs
-public import CompPoly.Fields.Binary.BF128Ghash.Fast.WordMul
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Defs
+public import CompPoly.Fields.Binary.Common.Word
 
 /-!
 # Correctness of the fast GHASH multiplication kernel
@@ -237,9 +238,9 @@ namespace FastBF128Ghash
 theorem toNat_mul (a b : FastBF128Ghash) :
     (FastBF128Ghash.mul a b).toNat = ghashReduceNat (carryLessMulNat a.toNat b.toNat 128) := by
   rw [toNat_eq_xor a, toNat_eq_xor b, carryLessMulNat_limbs a.lo.toNat_lt]
-  simp only [FastBF128Ghash.mul, toNat_reduce, ← rev64_xor, UInt64.toNat_xor, toNat_bmul64,
-    toNat_bmul64Hi, mod_xor_mod_xor_mod, shiftRight_xor_shiftRight_xor_shiftRight,
-    carryLessMulNat_middle, karatsuba_limbs]
+  simp only [FastBF128Ghash.mul, toNat_reduce, ← BinaryField.rev64_xor, UInt64.toNat_xor,
+    BinaryField.toNat_bmul64, BinaryField.toNat_bmul64Hi, mod_xor_mod_xor_mod,
+    shiftRight_xor_shiftRight_xor_shiftRight, carryLessMulNat_middle, karatsuba_limbs]
 
 theorem toNat_lt (v : FastBF128Ghash) : v.toNat < 2 ^ 128 := by
   unfold FastBF128Ghash.toNat
