@@ -58,6 +58,8 @@ read a bitmask as a polynomial with `CompPoly.RabinCert.Binary.toPoly`. Both com
 ## Main statements
 
 * `irreducible_of_check` — `check n es certs = true` implies `Irreducible (modulus n es)`.
+* `degree_modulus`, `natDegree_modulus`, `monic_modulus` — if every `e ∈ es` is below `n`, then
+  `modulus n es` is monic of degree `n`.
 
 ## References
 
@@ -182,20 +184,33 @@ private theorem bitMask_lt {n : ℕ} : ∀ {es : List ℕ}, (∀ e ∈ es, e < n
     exact Nat.xor_lt_two_pow (Nat.pow_lt_pow_right (by decide) (h e (by simp)))
       (bitMask_lt fun e' he' => h e' (by simp [he']))
 
-/-! ### The quotient ring -/
-
-/-- `a ↦ [toPoly a]` in `𝔽₂[X] / (modulus n es)`. -/
-private noncomputable def residue (n : ℕ) (es : List ℕ) (a : ℕ) : AdjoinRoot (modulus n es) :=
-  AdjoinRoot.mk _ (Binary.toPoly a)
+/-! ### Degree of the modulus -/
 
 private lemma modulus_eq (n : ℕ) (es : List ℕ) :
     modulus n es = X ^ n + Binary.toPoly (bitMask es) := by
   rw [toPoly_bitMask]; rfl
 
-private lemma modulus_degree {n : ℕ} {es : List ℕ} (h : ∀ e ∈ es, e < n) :
+/-- `modulus n es` has degree `n` if every `e ∈ es` is below `n`. -/
+theorem degree_modulus {n : ℕ} {es : List ℕ} (h : ∀ e ∈ es, e < n) :
     (modulus n es).degree = n := by
   rw [modulus_eq, degree_add_eq_left_of_degree_lt] <;>
     simp [toPoly_degree_lt n _ (bitMask_lt h)]
+
+/-- `modulus n es` has `natDegree` equal to `n` if every `e ∈ es` is below `n`. -/
+theorem natDegree_modulus {n : ℕ} {es : List ℕ} (h : ∀ e ∈ es, e < n) :
+    (modulus n es).natDegree = n :=
+  natDegree_eq_of_degree_eq_some (degree_modulus h)
+
+/-- `modulus n es` is monic if every `e ∈ es` is below `n`. -/
+theorem monic_modulus {n : ℕ} {es : List ℕ} (h : ∀ e ∈ es, e < n) : (modulus n es).Monic := by
+  rw [modulus_eq]
+  exact monic_X_pow_add (toPoly_degree_lt n _ (bitMask_lt h))
+
+/-! ### The quotient ring -/
+
+/-- `a ↦ [toPoly a]` in `𝔽₂[X] / (modulus n es)`. -/
+private noncomputable def residue (n : ℕ) (es : List ℕ) (a : ℕ) : AdjoinRoot (modulus n es) :=
+  AdjoinRoot.mk _ (Binary.toPoly a)
 
 private lemma residue_two_pow (n : ℕ) (es : List ℕ) :
     residue n es (2 ^ n) = residue n es (bitMask es) := by
@@ -505,8 +520,7 @@ theorem irreducible_of_check {n : ℕ} {es : List ℕ} {certs : List (ℕ × ℕ
     have ht := (residue_frobIter hn hes n h2).2
     rw [hfrob, residue_two] at ht
     rw [← AdjoinRoot.mk_eq_zero, map_sub, map_pow, ← ht, sub_self]
-  refine Polynomial.irreducible_of_rabin (ZMod.card 2)
-    (natDegree_eq_of_degree_eq_some (modulus_degree hlt2)) (by omega) hdvd ?_
+  refine Polynomial.irreducible_of_rabin (ZMod.card 2) (natDegree_modulus hlt2) (by omega) hdvd ?_
   intro p hp
   obtain ⟨⟨m, c⟩, hmem, hmeq⟩ := List.mem_map.1 (mem_of_coversPrimeFactors hcover hp)
   have hc := hcert _ hmem
