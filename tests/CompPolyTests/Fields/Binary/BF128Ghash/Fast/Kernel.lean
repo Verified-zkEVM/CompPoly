@@ -15,8 +15,8 @@ The runtime module `Fast.Defs` imports nothing, and the kernel proofs in `Fast.K
 `Fast.Square` import no polynomial ring or quotient. The second boundary lets the specification
 arithmetic import the kernel proofs. These checks protect both boundaries and test the word
 kernels on fixed vectors. A further check keeps `CompPoly.Data.Nat.Bitwise`, which imports
-`NNReal`, `ENNReal` and `Finsupp`, out of the kernel proofs. The expected values come from an independent bitwise carry-less
-multiplication and reduction.
+`NNReal`, `ENNReal` and `Finsupp`, out of the kernel proofs. The expected values come from
+an independent bitwise carry-less multiplication and reduction.
 -/
 
 public meta section
