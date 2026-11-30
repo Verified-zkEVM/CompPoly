@@ -89,8 +89,9 @@ author the PR or any of its commits. A later push needs a new review.
 - The PR changes `lean-toolchain` or `lake-manifest.json`. Installing the PR's toolchain
   and packages runs code they choose, so this sign-off is checked first, before any of it
   runs; only then does the job switch to the PR's lock files.
-- The base sweep finds new `sorry` or axiom taint. Any other sweep failure fails outright:
-  native-compiler trust, which is never baselineable, and a sweep that did not run.
+- The sweep finds new `sorry` or axiom taint (exit status 3). Native-compiler trust (exit
+  status 4) fails outright, since it is never baselineable, and so does a sweep that
+  reached no verdict.
 
 `kernelreplay` re-checks every declaration of the library and the tests in Lean's kernel.
 The sweep trusts that the build sent each declaration to the kernel. A declaration added

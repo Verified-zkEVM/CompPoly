@@ -696,32 +696,25 @@ jobs:
           done
           mkdir -p base/.lake/build/lib/lean
           cp -R "$src"/. base/.lake/build/lib/lean/
-      # Exit 1 means the sweep found taint the base baseline does not cover, which sign-off
-      # can accept. Any other failure (it could not import, or crashed) fails here.
+      # The sweep's exit status is its verdict: 3 is new sorry or axiom taint that the base
+      # revision's baseline does not cover, which sign-off can accept. Native-compiler trust
+      # (4) is never acceptable, and any other status means the sweep reached no verdict (it
+      # could not import, or did not compile).
       - name: Axiom sweep under the base revision's policy
         id: base-sweep
         working-directory: base
         run: |
-          set +e
-          lake env lean --run scripts/AxiomSweep.lean --check --baseline scripts/axiom_baseline.json \
-            > "$RUNNER_TEMP/sweep.log" 2>&1
-          status=$?
-          set -e
-          cat "$RUNNER_TEMP/sweep.log"
-          # Exit 1 is sign-off-able only when the sweep actually ran (it prints its census
-          # line before checking) and found only new sorry or axiom taint. Native-compiler
-          # trust is never baselineable, and a script that failed to run proves nothing.
-          ran=false; native=false
-          grep -q '^axiomsweep: [0-9]* declarations across' "$RUNNER_TEMP/sweep.log" && ran=true
-          grep -q 'never-allowlistable' "$RUNNER_TEMP/sweep.log" && native=true
-          if [ "$status" = 0 ]; then
-            echo "widened=false" >> "$GITHUB_OUTPUT"
-          elif [ "$status" = 1 ] && [ "$ran" = true ] && [ "$native" = false ]; then
-            echo "widened=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::error::The base revision's axiom sweep failed (status $status, ran=$ran, native trust=$native)"
-            exit 1
-          fi
+          rc=0
+          lake env lean --run scripts/AxiomSweep.lean --check \
+            --baseline scripts/axiom_baseline.json || rc=$?
+          case "$rc" in
+            0) echo "widened=false" >> "$GITHUB_OUTPUT" ;;
+            3) echo "widened=true" >> "$GITHUB_OUTPUT" ;;
+            4) echo "::error::The axiom sweep found native-compiler trust, which no sign-off can accept."
+               exit 1 ;;
+            *) echo "::error::The axiom sweep reached no verdict (exit status $rc)."
+               exit 1 ;;
+          esac
       - name: List the pull request's modules
         run: |
           git -C head ls-files 'CompPoly/*.lean' 'tests/CompPolyTests/*.lean' |

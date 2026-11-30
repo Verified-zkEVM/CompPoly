@@ -53,11 +53,30 @@ declaration so diagnostics remain stable across rebuilds. `--check` fails exactl
 a declaration is tainted that the baseline does not cover. When gaps are closed,
 `--check` reports them and stays green; run `--update-baseline` to shrink the file in the
 same PR.
+
+Exit codes, which CI's `trusted-gates` job reads to decide whether a code owner may sign
+off:
+
+* `0`: no new taint (`--check`), or the requested output was written;
+* `2`: bad arguments, or the roots or the baseline could not be read;
+* `3`: `--check` found new `sorry` or non-standard-axiom taint that the baseline does not
+  cover, and nothing worse. A code owner's sign-off can accept this;
+* `4`: native-compiler trust (`--check` or `--update-baseline`), which nothing can accept.
+
+The script itself never returns `1`. `lean --run` returns `1` when the script fails to
+compile or throws an exception. A status of `1` therefore means that the sweep reached no
+verdict.
 -/
 
 open Lean
 
 namespace AxiomSweep
+
+/-- Exit code: new `sorry` or non-standard-axiom taint, and no native-compiler trust. -/
+def exitNewTaint : UInt32 := 3
+
+/-- Exit code: native-compiler trust, which no baseline or sign-off can accept. -/
+def exitNativeTrust : UInt32 := 4
 
 /-- Root modules swept when no `--root` is given. -/
 def defaultRoots : Array Name := #[`CompPoly, `CompPolyTests]
@@ -336,7 +355,8 @@ def reportNeverAllowlistable (cur : Baseline) : IO Bool := do
   return true
 
 /-- Compare the current taint sets against the committed baseline. Returns the exit
-code: `1` iff there is a regression (new taint not covered by the baseline). -/
+code: `exitNativeTrust` if anything depends on native-compiler trust, else `exitNewTaint`
+if there is new taint the baseline does not cover, else `0`. -/
 def runCheck (cur : Baseline) (basePath : String) : IO UInt32 := do
   if !(← System.FilePath.pathExists basePath) then
     IO.eprintln s!"axiomsweep: baseline {basePath} not found; \
@@ -357,7 +377,8 @@ def runCheck (cur : Baseline) (basePath : String) : IO UInt32 := do
     match cur.nonstandard.find? (·.name == b.name) with
     | none => true
     | some c => b.axioms.any (!c.axioms.contains ·)
-  let mut failed ← reportNeverAllowlistable cur
+  let native ← reportNeverAllowlistable cur
+  let mut failed := false
   if !newSorry.isEmpty then
     failed := true
     IO.eprintln s!"axiomsweep: {newSorry.size} declaration(s) newly depend on sorryAx \
@@ -368,10 +389,12 @@ def runCheck (cur : Baseline) (basePath : String) : IO UInt32 := do
     IO.eprintln s!"axiomsweep: {newNonstd.size} declaration(s) newly depend on \
       non-standard axioms (not in {basePath}):"
     for e in newNonstd do IO.eprintln s!"  {e.name} : {e.axioms}"
+  if native then
+    return exitNativeTrust
   if failed then
     IO.eprintln s!"axiomsweep: if intentional (new tagged sorry), refresh the baseline \
       with `lake exe axiomsweep --update-baseline` and commit the diff."
-    return 1
+    return exitNewTaint
   if !fixedSorry.isEmpty || !fixedNonstd.isEmpty then
     IO.println s!"axiomsweep: good news — {fixedSorry.size + fixedNonstd.size} baseline \
       entr(y/ies) no longer tainted; run `lake exe axiomsweep --update-baseline` to shrink \
@@ -454,7 +477,7 @@ unsafe def main (args : List String) : IO UInt32 := do
   if cfg.update then
     if ← reportNeverAllowlistable cur then
       IO.eprintln "axiomsweep: refusing to write a baseline containing native trust."
-      return 1
+      return exitNativeTrust
     IO.FS.writeFile cfg.baseline ((toJson cur).pretty ++ "\n")
     IO.println s!"axiomsweep: wrote baseline to {cfg.baseline}"
     return 0

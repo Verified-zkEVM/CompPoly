@@ -31,8 +31,11 @@ regardless of the baseline.
 
 `--check` fails only on new taint. `--update-baseline` refreshes the baseline.
 `--out FILE` writes a full per-declaration report. `--statements FILE` writes
-per-declaration statement and value digests for `statement_diff.py`. See the module
-docstring for modes and known blind spots.
+per-declaration statement and value digests for `statement_diff.py`. The exit status
+gives the verdict. `0` means no new taint and `2` a usage or input error. `3` means new
+`sorry` or non-standard-axiom taint, and `4` means native-compiler trust. CI's
+`trusted-gates` job lets a code owner sign off on `3` only. See the module docstring for
+modes and known blind spots.
 
 ### `KernelReplay.lean` (`lake exe kernelreplay`)
 
