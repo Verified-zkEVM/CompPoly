@@ -6,9 +6,10 @@ for an **arbitrary monic modulus** `f` as a dense coefficient vector and proves 
 modulus stored by its lower coefficients); binomials `X^d - W` keep the ergonomic front-end
 `BinomialParams`, mapped in by `BinomialParams.toExtensionParams`.
 
-This page owns extension-field architecture. Nothing in it assumes odd characteristic, and
-its characteristic-two consumers include `BF64.Ext3`, the cubic extension of `GF(2^64)`, and
-`AesField`, the degree-eight AES polynomial presentation over `ZMod 2` (see below). The rest
+This page owns extension-field architecture. Nothing in it assumes odd characteristic. Its
+characteristic-two consumers are `BF64.Ext2` and `BF64.Ext3`, the quadratic and cubic
+extensions of `GF(2^64)`, and `AesField`, the degree-eight AES polynomial presentation over
+`ZMod 2` (see below). The rest
 of the char-2 stack — the GHASH field, the tower fields, the additive NTT — is a separate,
 independent development that predates this
 framework; see [`binary-fields-and-ntt.md`](binary-fields-and-ntt.md).
@@ -100,6 +101,13 @@ Two things about it are worth knowing when reading the rest of this page:
   and a root of `y^3 + y + 1` would satisfy `a^7 = 1`; `gcd(7, 2^64 - 1) = 1` forces `a = 1`,
   which is not a root. That is a short direct argument, not the Rabin pipeline. The *base*
   modulus of `BF64` — the degree-64 one over `GF(2)` — does use the certificate pipeline.
+
+[`Binary/BF64/Ext2.lean`](../../CompPoly/Fields/Binary/BF64/Ext2.lean) adjoins a root of
+`y^2 + x·y + 1` over `GF(2^64)`, giving `GF(2^128)`. It is the field `E` of leanVM, with the
+same parameters as leanVM's `eParams`. A quadratic is irreducible exactly when it has no root.
+The substitution `y = x·t` turns a root into a solution of `t^2 + t = x⁻²`, and the absolute
+trace of `x⁻²`, which the kernel evaluates, is one. Every `t^2 + t` has trace zero, so no root
+exists. The proof follows the field-modulus lemmas of leanVM.
 
 [`Binary/Aes/Basic.lean`](../../CompPoly/Fields/Binary/Aes/Basic.lean) instantiates the same
 framework over `ZMod 2` with `X^8 + X^4 + X^3 + X + 1`. Its byte interface is separate from

@@ -10,13 +10,15 @@ public import CompPoly.Fields.BabyBear.Ext4
 public import CompPoly.Fields.KoalaBear.Ext4
 public import CompPoly.Fields.KoalaBear.Ext5
 public import CompPoly.Fields.KoalaBear.Ext6
+public import CompPoly.Fields.Binary.BF64.Ext2
 
 /-!
 # Extension-field benchmarks
 
 Times the two extension-field operations a STARK verifier spends its budget on: multiplication
 and inversion. Covers the degree-4 binomial extensions plus the two general-modulus KoalaBear
-extensions, `Ext5` (`X^5 + X^2 - 1`) and `Ext6` (`X^6 + X^3 + 1`).
+extensions, `Ext5` (`X^5 + X^2 - 1`) and `Ext6` (`X^6 + X^3 + 1`). It also covers the degree-2
+extension `BF64.Ext2` (`y^2 + x·y + 1` over `GF(2^64)`), with a third group for squaring.
 
 Multiplication and inversion are in *separate* groups because the harness cross-checks that all
 records within a group produce the same checksum — a group is a set of alternative
@@ -56,6 +58,15 @@ def checksumKoalaBearExt5 (x : KoalaBear.Ext5) : Nat :=
 /-- Checksum for KoalaBear degree-6 extension elements. -/
 def checksumKoalaBearExt6 (x : KoalaBear.Ext6) : Nat :=
   x.coeffs.toArray.foldl (fun acc z ↦ acc + z.val) 0
+
+/-- Checksum for `GF(2^128)` elements: the sum of the two limbs' words. -/
+def checksumBF64Ext2 (x : BF64.Ext2) : Nat :=
+  x.coeffs.toArray.foldl (fun acc z ↦ acc + z.toBitVec.toNat) 0
+
+/-- Generate uniformly random `GF(2^64)` words. -/
+def bf64Array (size : Nat) : StateM StdGen (Array BF64) := do
+  let values ← randomNatArray size (2 ^ 64 - 1)
+  pure (values.map fun n ↦ BF64.ofBitVec (BitVec.ofNat 64 n))
 
 /-- Operand-pool size of `extSampler`, and so the period of every body here. -/
 private def extPoolSize : Nat := 64
@@ -164,6 +175,37 @@ private def runKoalaBearExt6Inv (preset : BenchPreset) (gen : StdGen) :
     checksumKoalaBearExt6 (extSampler (P := KoalaBear.ext6Params) values) (fun a _ ↦ a⁻¹)
     preset gen
 
+/-- Run the `GF(2^128)` (`BF64.Ext2`) multiplication benchmark. -/
+private def runBF64Ext2Mul (preset : BenchPreset) (gen : StdGen) :
+    IO (BenchGroup × StdGen) := do
+  let (values, gen) := (bf64Array 256).run gen
+  runExtOp "fields-extension-bf64-ext2-mul"
+    "Degree-2 extension multiplication (BF64)" "extension-mul" "mul" "BF64.Ext2"
+    (extShape 2)
+    checksumBF64Ext2 (extSampler (P := BF64.ext2Params) values) (· * ·)
+    preset gen
+
+/-- Run the `GF(2^128)` (`BF64.Ext2`) squaring benchmark: the product of an element with
+itself. -/
+private def runBF64Ext2Sq (preset : BenchPreset) (gen : StdGen) :
+    IO (BenchGroup × StdGen) := do
+  let (values, gen) := (bf64Array 256).run gen
+  runExtOp "fields-extension-bf64-ext2-sq"
+    "Degree-2 extension squaring (BF64)" "extension-sq" "a * a" "BF64.Ext2"
+    (extShape 2)
+    checksumBF64Ext2 (extSampler (P := BF64.ext2Params) values) (fun a _ ↦ a * a)
+    preset gen
+
+/-- Run the `GF(2^128)` (`BF64.Ext2`) inversion benchmark. -/
+private def runBF64Ext2Inv (preset : BenchPreset) (gen : StdGen) :
+    IO (BenchGroup × StdGen) := do
+  let (values, gen) := (bf64Array 256).run gen
+  runExtOp "fields-extension-bf64-ext2-inv"
+    "Degree-2 extension inversion (BF64)" "extension-inv" "inv" "BF64.Ext2"
+    (extShape 2)
+    checksumBF64Ext2 (extSampler (P := BF64.ext2Params) values) (fun a _ ↦ a⁻¹)
+    preset gen
+
 /-- Registry entries for the extension benchmarks. -/
 def extensionTasks : List BenchTask := [
   BenchTask.fromGroupRunner
@@ -189,7 +231,16 @@ def extensionTasks : List BenchTask := [
     runKoalaBearExt6Mul,
   BenchTask.fromGroupRunner
     ⟨"fields-extension-koalabear-ext6-inv", "Degree-6 extension inversion (KoalaBear)"⟩
-    runKoalaBearExt6Inv
+    runKoalaBearExt6Inv,
+  BenchTask.fromGroupRunner
+    ⟨"fields-extension-bf64-ext2-mul", "Degree-2 extension multiplication (BF64)"⟩
+    runBF64Ext2Mul,
+  BenchTask.fromGroupRunner
+    ⟨"fields-extension-bf64-ext2-sq", "Degree-2 extension squaring (BF64)"⟩
+    runBF64Ext2Sq,
+  BenchTask.fromGroupRunner
+    ⟨"fields-extension-bf64-ext2-inv", "Degree-2 extension inversion (BF64)"⟩
+    runBF64Ext2Inv
 ]
 
 end CompPolyBench
