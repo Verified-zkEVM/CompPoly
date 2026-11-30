@@ -101,6 +101,14 @@ Use this area for:
 - multilinear-extension equivalences,
 - fast multilinear pathways that do not fit the sparse `CMvPolynomial` API.
 
+[`../../CompPoly/Multilinear/ArrayKernels.lean`](../../CompPoly/Multilinear/ArrayKernels.lean)
+has two array kernels for the evaluation form. `CMlPolynomialEval.evalMleFold` folds the
+table in place, one variable at a time, with one multiplication per pair.
+`evalMleFold_eq_evalMle` proves it equal to `evalMle`.
+`CMlPolynomialEval.lagrangeBasisFast` builds the `eq` table by doubling, with one
+multiplication per entry; `lagrangeBasisFast_eq_lagrangeBasis` proves it equal to
+`lagrangeBasis`.
+
 `CMlPolynomial.evalWithProducts` supports coefficient evaluation through a separate
 product accumulator. It returns a value in the coefficient type after reducing the
 accumulated products with an additive homomorphism. Its correctness theorem requires
