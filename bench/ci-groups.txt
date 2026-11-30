@@ -53,6 +53,11 @@ fields-ghash-bf128-mul
 fields-ghash-bf128-inv
 fields-ghash-bf128-square
 fields-ghash-bf128-add
+fields-bf64-mul
+fields-bf64-add
+fields-bf64-square
+fields-bf64-inv
+fields-bf64-pow
 fields-tower-bt128-mul
 fields-tower-bt128-inv
 fields-tower-bt128-coeff-eval
