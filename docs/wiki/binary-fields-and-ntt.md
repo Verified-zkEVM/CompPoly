@@ -31,8 +31,12 @@ CompPoly/Fields/Binary/
   BF64/
     BaseCertificate.lean
     Basic.lean
+    Fast/
+      Defs.lean
+      Kernel.lean
     Reduce.lean
     Impl.lean
+    Bytes.lean
     Ext3.lean
   Tower/
     Abstract/*
@@ -251,17 +255,28 @@ encoding is observable.
   at `64 = 2 ^ 6`, with the field size as the numeral `2` via `ZMod.card 2`; the collapsed
   prime-degree form is unsound here. See [`field-extensions.md`](field-extensions.md) on why the
   field size enters as a numeral.
+- [`../../CompPoly/Fields/Binary/BF64/Fast/Defs.lean`](../../CompPoly/Fields/Binary/BF64/Fast/Defs.lean)
+  is the runtime word kernel `BF64.Fast`, which imports only `Common/WordDefs`. See
+  [Compiled `BF64` code](#compiled-bf64-code).
+- [`../../CompPoly/Fields/Binary/BF64/Fast/Kernel.lean`](../../CompPoly/Fields/Binary/BF64/Fast/Kernel.lean)
+  proves that the word kernel computes the reduced carry-less product (`BF64.Fast.toNat_mul`)
+  and square (`BF64.Fast.toNat_square`). It imports no polynomial ring.
 - [`../../CompPoly/Fields/Binary/BF64/Reduce.lean`](../../CompPoly/Fields/Binary/BF64/Reduce.lean)
   folds a 128-bit carry-less product back into 64 bits using the reduction constant `0x1B`.
+  `BF64.toNat_reduce` states that this specification reduction is the kernel's
+  `BF64.Fast.bf64ReduceNat` on natural numbers.
 - [`../../CompPoly/Fields/Binary/BF64/Impl.lean`](../../CompPoly/Fields/Binary/BF64/Impl.lean)
-  carries the nominal field elements with `BitVec 64` coordinates, their quotient bridge, and the
-  `CommRing` / `Field` instances built around an Itoh-Tsujii inverse.
+  carries the nominal field elements, each storing a `UInt64` word of polynomial-basis
+  coordinates, their quotient bridge, and the `CommRing` / `Field` instances built around an
+  Itoh-Tsujii inverse.
 - [`../../CompPoly/Fields/Binary/BF64/Ext3.lean`](../../CompPoly/Fields/Binary/BF64/Ext3.lean)
   instantiates the extension framework at `y^3 + y + 1`, whose irreducibility needs no
   certificate.
 
 Use `BF64.ofBitVec` to construct polynomial-basis words and `BF64.toBitVec` to recover them;
 the maps are inverse and introduce no implicit conversion to another field presentation.
+`BF64.ofUInt64` and `BF64.toUInt64` do the same for the stored machine word, and
+`BF64.toNat_toBitVec` states that both read the same natural number.
 For example, `BF64.ofBitVec (2#64)` denotes `X`, while `(2 : BF64)` is zero. Raw reference
 vectors must use the coordinate constructor rather than field numeral casts.
 
@@ -277,6 +292,34 @@ The instances here are assembled field-by-field on purpose: a transport such as
 noncomputable, which would also break `Ext3`. The `#guard` checks in
 [`../../tests/CompPolyTests/Fields/Binary/BF64.lean`](../../tests/CompPolyTests/Fields/Binary/BF64.lean)
 run the compiled arithmetic and fail the build if that ever regresses.
+
+### Compiled `BF64` code
+
+An element stores its polynomial-basis word as a `UInt64`, so compiled code passes it as an
+unboxed machine word. The specification operations stay on bit vectors for proofs:
+`BF64.mul` reduces `carryLessMul` with `BF64.reduce`, and `powTwoPow`, `invItohTsujii` and
+`BF64.npow` (binary exponentiation by `npowBinRec`) are built from it. Compiled code runs the
+word kernel `BF64.Fast` instead. `Impl` declares `mul_eq_mulFast`,
+`powTwoPow_eq_powTwoPowFast`, `invItohTsujii_eq_invFast` and `npow_eq_npowFast` as
+`@[csimp]` lemmas, each before the first definition or instance that calls the operation.
+The `Mul`, `Pow`, `Inv` and `Field` instances therefore call the kernel, and so does `Ext3`,
+which multiplies and inverts through the base `Field` instance. Integer powers use
+`zpowRec` over `BF64.npow`, so they run the binary kernel as well.
+
+The kernel takes the low half of a carry-less product from `BinaryField.bmul64` and the high
+half from `BinaryField.bmul64Hi` of the bit-reversed operands. `BF64.Fast.reduce` folds the
+high word `hi` with `X^64 = X^4 + X^3 + X + 1`: it adds `foldLo hi`, the low 64 bits of
+`hi * (X^4 + X^3 + X + 1)`, and then `foldLo (foldHi hi)`, where `foldHi hi` holds the four bits
+that this product carries above bit 63. Squaring spreads each 32-bit half of the word with
+`BinaryField.spread32` and reduces, without a multiplication. `BF64.Fast.inv` runs the
+Itoh-Tsujii chain of `invItohTsujii` on words, and `BF64.Fast.npowGo` is binary
+exponentiation from the low bit.
+
+Addition stays one exclusive-or of the stored words. The IR walk in
+[`../../tests/CompPolyTests/Fields/Binary/BF64/Routing/Check.lean`](../../tests/CompPolyTests/Fields/Binary/BF64/Routing/Check.lean)
+fails if a product, square, inverse or power reached through these instances, through a
+generic fold specialized at `BF64`, or through `Ext3` calls a specification operation. It
+covers those definitions only, not every call site.
 
 ## Binary Tower Surface
 
@@ -417,7 +460,8 @@ Algorithm changes often cascade into `Intermediate`, `Impl`, and `Correctness`.
 - For GHASH: `Prelude` -> `Basic` -> `Impl`
 - For the two-limb GHASH carrier: `Common/WordDefs` -> `Fast/Defs` -> `Common/CarryLessNat` ->
   `Common/Word` -> `Fast/Kernel` -> `Fast/Square` -> `Fast/Basic` -> `Fast/Bytes`
-- For polynomial-basis `GF(2^64)`: `Basic` -> `Reduce` -> `Impl` -> `Ext3`
+- For polynomial-basis `GF(2^64)`: `Basic` -> `Fast/Defs` -> `Fast/Kernel` -> `Reduce` ->
+  `Impl` -> `Ext3`
 - For tower fields: `Prelude` / `Basic` -> `Abstract` or `Concrete` branch ->
   `Equiv` / `Impl`
 - For additive NTT: `Domain` -> `NovelPolynomialBasis` -> `Intermediate` ->

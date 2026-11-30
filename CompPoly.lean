@@ -139,6 +139,8 @@ public import CompPoly.Fields.Binary.BF64.BaseCertificate
 public import CompPoly.Fields.Binary.BF64.Basic
 public import CompPoly.Fields.Binary.BF64.Bytes
 public import CompPoly.Fields.Binary.BF64.Ext3
+public import CompPoly.Fields.Binary.BF64.Fast.Defs
+public import CompPoly.Fields.Binary.BF64.Fast.Kernel
 public import CompPoly.Fields.Binary.BF64.Impl
 public import CompPoly.Fields.Binary.BF64.Reduce
 public import CompPoly.Fields.Binary.Common

@@ -15,7 +15,8 @@ public import CompPoly.Fields.Binary.BF64.Ext3
 
 Facade module. It re-exports the specification-side quotient model from
 `CompPoly.Fields.Binary.BF64.Basic`, the reduction from `...Reduce`, the computable
-nominal word carrier from `...Impl`, and the degree-three extension from `...Ext3`.
+nominal word carrier from `...Impl`, and the degree-three extension from `...Ext3`. The
+carrier's compiled arithmetic runs on the word kernel of `...Fast.Defs`.
 -/
 
 @[expose] public section
