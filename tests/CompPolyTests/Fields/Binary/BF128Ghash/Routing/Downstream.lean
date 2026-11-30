@@ -12,8 +12,9 @@ public import CompPoly.Fields.Binary.BF128Ghash.Impl
 
 This module imports only `CompPoly.Fields.Binary.BF128Ghash.Impl`, as a downstream library
 would. It defines generic folds over `[Mul F] [Add F]`, `[Inv F]` and `[Field F]`, marked
-`@[specialize]`, and instantiates them at `ConcreteBF128Ghash`. It also calls `*`, `+`, `⁻¹`,
-`square` and `^` directly. `CompPolyTests.Fields.Binary.BF128Ghash.Routing.Check` inspects
+`@[specialize]`, and instantiates them at `ConcreteBF128Ghash`, together with a generic `Field`
+division. It also calls `*`, `+`, `⁻¹`, `/`, `square`, `^` on natural and integer exponents,
+and `Finset.prod` directly. `CompPolyTests.Fields.Binary.BF128Ghash.Routing.Check` inspects
 the compiled code of these definitions.
 -/
 
@@ -39,6 +40,9 @@ open BF128Ghash
 @[specialize] def foldField {F : Type} [Field F] (xs : Array F) (init : F) : F :=
   xs.foldl (fun acc x ↦ acc * x + x⁻¹ + x ^ 2) init
 
+/-- Division through the `Field` dictionary. -/
+@[specialize] def fieldDiv {F : Type} [Field F] (a b : F) : F := a / b
+
 /-- `foldMulAdd` at the GHASH field. -/
 def ghashMulAdd (xs : Array ConcreteBF128Ghash) (init : ConcreteBF128Ghash) :
     ConcreteBF128Ghash :=
@@ -59,6 +63,9 @@ def ghashField (xs : Array ConcreteBF128Ghash) (init : ConcreteBF128Ghash) :
     ConcreteBF128Ghash :=
   foldField xs init
 
+/-- `fieldDiv` at the GHASH field. -/
+def ghashFieldDiv (a b : ConcreteBF128Ghash) : ConcreteBF128Ghash := fieldDiv a b
+
 /-- A direct product. -/
 def ghashMul (a b : ConcreteBF128Ghash) : ConcreteBF128Ghash := a * b
 
@@ -73,5 +80,14 @@ def ghashSquare (a : ConcreteBF128Ghash) : ConcreteBF128Ghash := square a
 
 /-- A direct power. -/
 def ghashPow (a : ConcreteBF128Ghash) (n : ℕ) : ConcreteBF128Ghash := a ^ n
+
+/-- A direct quotient. -/
+def ghashDiv (a b : ConcreteBF128Ghash) : ConcreteBF128Ghash := a / b
+
+/-- A direct integer power. -/
+def ghashZpow (a : ConcreteBF128Ghash) (n : ℤ) : ConcreteBF128Ghash := a ^ n
+
+/-- A product over a finite set. -/
+def ghashProd (s : Finset ℕ) (f : ℕ → ConcreteBF128Ghash) : ConcreteBF128Ghash := ∏ i ∈ s, f i
 
 end CompPolyTests.GhashRouting
