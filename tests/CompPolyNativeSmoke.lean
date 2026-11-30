@@ -130,8 +130,9 @@ private def checkFastGhash : IO Unit := do
     check "fast GHASH word round trip" (x.toNat == u)
     check "GHASH word splits into limbs"
       (BF128Ghash.toFast (BF128Ghash.ofBitVec (BitVec.ofNat 128 u)) == x)
-    check "low word of a natural number" (lowWord u == u.toUInt64)
-    check "low word of a large natural number" (lowWord (u + 2 ^ 200) == u.toUInt64)
+    check "low word of a natural number" (BinaryField.lowWord u == u.toUInt64)
+    check "low word of a large natural number"
+      (BinaryField.lowWord (u + 2 ^ 200) == u.toUInt64)
     check "fast GHASH inverse agrees"
       ((FastBF128Ghash.toConcrete x⁻¹) == (FastBF128Ghash.toConcrete x)⁻¹)
     check "fast GHASH square matches the product kernel"

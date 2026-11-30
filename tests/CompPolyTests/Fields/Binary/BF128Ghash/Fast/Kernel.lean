@@ -11,11 +11,13 @@ public import CompPoly.Fields.Binary.BF128Ghash.Fast.Square
 /-!
 # Fast GHASH kernel
 
-The runtime module `Fast.Defs` imports nothing, and the kernel proofs in `Fast.Kernel` and
-`Fast.Square` import no polynomial ring or quotient. The second boundary lets the specification
-arithmetic import the kernel proofs. These checks protect both boundaries and test the word
-kernels on fixed vectors. A further check keeps `CompPoly.Data.Nat.Bitwise`, which imports
-`NNReal`, `ENNReal` and `Finsupp`, out of the kernel proofs. The expected values come from
+The runtime module `Fast.Defs` imports only the zero-import word kernels `Common.WordDefs`,
+and the kernel proofs in `Fast.Kernel` and `Fast.Square` import no polynomial ring or
+quotient. The second boundary lets the specification arithmetic import the kernel proofs.
+These checks protect both boundaries and test the two-limb kernel on fixed vectors.
+`CompPolyTests.Fields.Binary.Common.Word` tests the word kernels. A further check keeps
+`CompPoly.Data.Nat.Bitwise`, which imports `NNReal`, `ENNReal` and `Finsupp`, out of the
+kernel proofs. The expected values come from
 an independent bitwise carry-less multiplication and reduction.
 -/
 
@@ -31,7 +33,7 @@ run_cmd do
   let some idx := env.getModuleIdx? `CompPoly.Fields.Binary.BF128Ghash.Fast.Defs
     | throwError "Fast.Defs is not imported"
   for imp in env.header.moduleData[idx.toNat]!.imports do
-    unless imp.module == `Init do
+    unless imp.module == `Init || imp.module == `CompPoly.Fields.Binary.Common.WordDefs do
       throwError "Fast.Defs imports {imp.module}"
   for name in env.header.moduleNames do
     if name == `CompPoly.Fields.Binary.Common ||
@@ -48,16 +50,6 @@ run_cmd do
       throwError "Fast.Kernel exposed a polynomial declaration: {name}"
   if env.header.moduleNames.contains `CompPoly.Data.Nat.Bitwise then
     throwError "Fast.Kernel imports CompPoly.Data.Nat.Bitwise"
-
--- 64-bit words
-#guard bmul64 3 3 = 5
-#guard bmul64 0xFFFFFFFFFFFFFFFF 0xFFFFFFFFFFFFFFFF = 0x5555555555555555
-#guard bmul64Hi (rev64 0xFFFFFFFFFFFFFFFF) (rev64 0xFFFFFFFFFFFFFFFF) = 0x5555555555555555
-#guard bmul64Hi (rev64 0x8000000000000000) (rev64 0x8000000000000000) = 0x4000000000000000
-#guard bmul64Hi (rev64 1) (rev64 1) = 0
-#guard rev64 1 = 0x8000000000000000
-#guard rev64 0x0123456789ABCDEF = 0xF7B3D591E6A2C480
-#guard rev64 (rev64 0xDEADBEEFCAFEBABE) = 0xDEADBEEFCAFEBABE
 
 -- Reduction: `X^128` is `X^7 + X^2 + X + 1`, and `X^255` folds twice
 #guard FastBF128Ghash.reduce 0 0 1 0 = ⟨0x87, 0⟩
@@ -82,15 +74,7 @@ private def top : FastBF128Ghash := ⟨0, 0x8000000000000000⟩
 #guard a.square = ⟨0xb120aa26dc58c27f, 0x51d15ac23da9329f⟩
 #guard (FastBF128Ghash.mk 3 0).mul ⟨3, 0⟩ = ⟨5, 0⟩
 
--- Squaring spreads the bits of each 32-bit quarter
-#guard spread32 0xFFFFFFFF = 0x5555555555555555
-#guard spread32 0x80000001 = 0x4000000000000001
-#guard spread32 0xFFFFFFFF00000000 = 0
-#guard spread32 0x0123ABCD = 0x0001040544455051
-#guard lowWord (2 ^ 127 + 2 ^ 64 + 5) = 5
-#guard lowWord (2 ^ 64 - 1) = 0xFFFFFFFFFFFFFFFF
-#guard lowWord (2 ^ 63) = 0x8000000000000000
-#guard lowWord (2 ^ 64) = 0
+-- Squaring agrees with the product kernel
 #guard a.square = a.mul a
 #guard b.square = b.mul b
 #guard ones.square = ones.mul ones
@@ -124,7 +108,5 @@ example (a b : FastBF128Ghash) :
 example (a : FastBF128Ghash) :
     (FastBF128Ghash.square a).toNat = ghashReduceNat (carryLessMulNat a.toNat a.toNat 128) :=
   FastBF128Ghash.toNat_square a
-example (x y : UInt64) : (bmul64 x y).toNat = carryLessMulNat x.toNat y.toNat 64 % 2 ^ 64 :=
-  toNat_bmul64 x y
 
 end CompPolyTests.GhashFastKernel

@@ -10,6 +10,7 @@ public import CompPolyBench.Bivariate.Factor
 public import CompPolyBench.Bivariate.GuruswamiSudan
 public import CompPolyBench.Compare
 public import CompPolyBench.Fields.Arith
+public import CompPolyBench.Fields.Binary.BF64
 public import CompPolyBench.Fields.Binary.AdditiveNTT.Impl
 public import CompPolyBench.Fields.Binary.Ghash
 public import CompPolyBench.Fields.Binary.Tower
@@ -35,7 +36,8 @@ namespace CompPolyBench
 def allTasks : List BenchTask :=
   harnessTasks ++ univariateTasks ++ multivariateTasks ++ multilinearTasks ++ bivariateTasks ++
     factorTasks ++ guruswamiSudanTasks ++ additiveNttTasks ++ extensionTasks ++
-    montgomeryInvTasks ++ ghashTasks ++ towerTasks ++ towerScalarTasks ++ fieldArithTasks
+    montgomeryInvTasks ++ ghashTasks ++ bf64Tasks ++ towerTasks ++ towerScalarTasks ++
+    fieldArithTasks
 
 /-- Metadata for every benchmark group accepted by the command-line selector. -/
 def allGroupInfos : List BenchGroupInfo :=

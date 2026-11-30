@@ -95,7 +95,7 @@ presentation; `Ext ext3Params` has a coefficient vector of type `Vector BF64 3`.
 
 Two things about it are worth knowing when reading the rest of this page:
 
-- **The base field is not `ZMod p`.** `BF64` is a nominal carrier storing a `BitVec 64`, with carry-less
+- **The base field is not `ZMod p`.** `BF64` is a nominal carrier storing a `UInt64`, with carry-less
   multiplication, so the performance figures below — all measured over `ZMod` — do not
   characterise it.
 - **Irreducibility needs no certificate.** A cubic is irreducible exactly when it has no root,

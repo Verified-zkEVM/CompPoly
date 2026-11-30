@@ -204,9 +204,9 @@ its rows there.
 Prerequisites rather than loop iterations, because a definition is missing
 before any optimisation applies: `Ext` over the Montgomery carrier (no
 `Fintype (FastField _)` instance), an Itoh-Tsujii inverse (no `Ext.frobenius` or
-`Ext.norm`), `clMul` from issue #129 (no group measures `carryLessMul`, and the
-`GF(2^64)` groups are blocked by the `Fintype BF64` hang described in
-[`benchmarking.md`](benchmarking.md)), and polynomial `pow` (no group).
+`Ext.norm`), `clMul` from issue #129 (no group measures `carryLessMul` directly; the
+`fields-bf64-*` groups time it only inside the `GF(2^64)` specification rows),
+and polynomial `pow` (no group).
 
 ## Stop condition
 

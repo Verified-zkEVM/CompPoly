@@ -58,8 +58,11 @@ public import CompPolyTests.Fields.Binary.BF128Ghash.Routing.Downstream
 public import CompPolyTests.Fields.Binary.BF64
 public import CompPolyTests.Fields.Binary.BF64.Ext2
 public import CompPolyTests.Fields.Binary.BF64.Presentation
+public import CompPolyTests.Fields.Binary.BF64.Routing.Check
+public import CompPolyTests.Fields.Binary.BF64.Routing.Downstream
 public import CompPolyTests.Fields.Binary.Bytes
 public import CompPolyTests.Fields.Binary.Common
+public import CompPolyTests.Fields.Binary.Common.Word
 public import CompPolyTests.Fields.Binary.Tower.Algebra
 public import CompPolyTests.Fields.Binary.Tower.Arithmetic
 public import CompPolyTests.Fields.Binary.Tower.BasisCoordinates

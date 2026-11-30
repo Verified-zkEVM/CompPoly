@@ -140,11 +140,15 @@ public import CompPoly.Fields.Binary.BF64.Basic
 public import CompPoly.Fields.Binary.BF64.Bytes
 public import CompPoly.Fields.Binary.BF64.Ext2
 public import CompPoly.Fields.Binary.BF64.Ext3
+public import CompPoly.Fields.Binary.BF64.Fast.Defs
+public import CompPoly.Fields.Binary.BF64.Fast.Kernel
 public import CompPoly.Fields.Binary.BF64.Impl
 public import CompPoly.Fields.Binary.BF64.Reduce
 public import CompPoly.Fields.Binary.Common
 public import CompPoly.Fields.Binary.Common.Arithmetic
 public import CompPoly.Fields.Binary.Common.CarryLessNat
+public import CompPoly.Fields.Binary.Common.Word
+public import CompPoly.Fields.Binary.Common.WordDefs
 public import CompPoly.Fields.Binary.Tower.Abstract.Algebra
 public import CompPoly.Fields.Binary.Tower.Abstract.Basis
 public import CompPoly.Fields.Binary.Tower.Abstract.Core

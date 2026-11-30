@@ -78,7 +78,7 @@ The `Binary/` subtree provides characteristic-2 field infrastructure used by GHA
   `BitVec 8` coordinates and a separate kernel-checked irreducibility certificate.
 - `Binary/Aes/Ghash.lean` — the executable, certified embedding at the selected GHASH root.
 - `Binary/BF128Ghash/*` — GF(2^128) model, a nominal polynomial-basis carrier with explicit `BitVec 128` coordinates, and certificates for the GHASH modulus.
-- `Binary/BF64/*` — polynomial-basis GF(2^64) (`GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`) with a nominal carrier storing `BitVec 64` coordinates, plus its degree-2 extension GF(2^128) (leanVM's field `E`) and its degree-3 extension GF(2^192). A different basis from the GF(2^64) rung of `Binary/Tower/`, so the two disagree on bit-level encodings.
+- `Binary/BF64/*` — polynomial-basis GF(2^64) (`GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`) with a nominal carrier storing a `UInt64` word of polynomial-basis coordinates, whose compiled arithmetic runs on the word kernel `BF64.Fast`, plus its degree-2 extension GF(2^128) (leanVM's field `E`) and its degree-3 extension GF(2^192). A different basis from the GF(2^64) rung of `Binary/Tower/`, so the two disagree on bit-level encodings.
 - `Binary/AdditiveNTT/*` — additive-NTT domain/algorithm/correctness stack.
 - `Binary/Tower/*` — abstract/concrete binary tower-field constructions and supporting lemmas.
 - `Binary/Tower/Fast.lean` — packed machine-word tower arithmetic with a GF(2^8) table base, proven against the concrete tower; `Field` instances up to GF(2^128).
