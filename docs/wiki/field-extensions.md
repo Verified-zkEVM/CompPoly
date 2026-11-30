@@ -186,12 +186,12 @@ with the full coset's bounded point range. For an individual full-coset position
 For a valid circle domain, `CircleDomain.linePointAt` projects its first half onto
 distinct x-coordinates. Each corresponding y-coordinate is nonzero.
 `CircleDomain.foldCircleToLine` pairs input position `i` with `D.halfCoset.size + i`
-and returns one value per projected point in first-half order. For paired values
-`u` and `v`, the result is `(u + v) + α · (u − v) / y`, with the inverse taken in M31.
+and returns one value per projected point in first-half order. For paired values $u$ and $v$, the result is
+$(u + v) + \alpha (u - v) y^{-1}$, with the inverse taken in M31.
 The inputs and challenge can belong to any commutative M31 algebra.
 
-`CircleDomain.foldCircleToLine_eval` proves that samples of `A(x) + y · B(x)` fold to
-samples of `2 · (A(x) + α · B(x))`. The factor of two follows the unnormalized
+`CircleDomain.foldCircleToLine_eval` proves that samples of $A(x) + y B(x)$ fold to
+samples of $2 (A(x) + \alpha B(x))$. The factor of two follows the unnormalized
 [STWO circle-to-line butterfly](https://github.com/starkware-libs/stwo/blob/d5a6afa9be3bea86032156401d37c079ddd3204d/crates/stwo/src/prover/backend/cpu/fri.rs#L93-L114).
 CompPoly takes values in domain traversal order. STWO stores the pairs adjacently
 in bit-reversed order.

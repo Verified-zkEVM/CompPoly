@@ -20,19 +20,6 @@ public section
 
 namespace Mersenne31.Circle
 
-/-- Circle points with the same x-coordinate are equal or conjugate. -/
-theorem Point.eq_or_eq_neg_of_x_eq {p q : Point} (hx : p.x = q.x) : p = q ∨ p = -q := by
-  have hp := p.onCircle
-  have hq := q.onCircle
-  change p.x ^ 2 + p.y ^ 2 = 1 at hp
-  change q.x ^ 2 + q.y ^ 2 = 1 at hq
-  rw [hx] at hp
-  have hy : p.y ^ 2 = q.y ^ 2 := add_left_cancel (hp.trans hq.symm)
-  rcases sq_eq_sq_iff_eq_or_eq_neg.mp hy with h | h
-  · exact Or.inl (Point.ext hx h)
-  · exact Or.inr (Point.ext (hx.trans (Point.conjugate_x q).symm)
-      (h.trans (Point.conjugate_y q).symm))
-
 namespace CircleDomain
 
 /-- The projected line domain, in first-half traversal order. -/
@@ -81,7 +68,7 @@ def foldCircleToLine {R : Type*} [Ring R] [Algebra Field R] (D : CircleDomain)
     let y := (D.halfCoset.pointAt i.val).y
     (u + v) + α * ((u - v) * algebraMap Field R y⁻¹)
 
-/-- Folding evaluations of `A(x) + y B(x)` gives evaluations of `2 (A(x) + α B(x))`.
+/-- Folding evaluations of $A(x) + y B(x)$ gives evaluations of $2 (A(x) + \alpha B(x))$.
 Taking `A` and `B` to be polynomial evaluations gives the polynomial fold identity. -/
 theorem foldCircleToLine_eval {R : Type*} [CommRing R] [Algebra Field R] (D : CircleDomain)
     (hD : D.Valid) (α : R) (A B : Field → R) :
