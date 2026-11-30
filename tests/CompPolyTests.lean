@@ -46,6 +46,9 @@ public import CompPolyTests.Fields.Binary.Aes.Arithmetic
 public import CompPolyTests.Fields.Binary.Aes.Field
 public import CompPolyTests.Fields.Binary.Aes.Ghash
 public import CompPolyTests.Fields.Binary.BF128Ghash.Arithmetic
+public import CompPolyTests.Fields.Binary.BF128Ghash.Fast.Bytes
+public import CompPolyTests.Fields.Binary.BF128Ghash.Fast.Field
+public import CompPolyTests.Fields.Binary.BF128Ghash.Fast.Kernel
 public import CompPolyTests.Fields.Binary.BF128Ghash.Operations
 public import CompPolyTests.Fields.Binary.BF128Ghash.Prelude
 public import CompPolyTests.Fields.Binary.BF128Ghash.Presentation

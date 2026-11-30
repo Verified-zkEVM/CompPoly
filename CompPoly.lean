@@ -124,6 +124,11 @@ public import CompPoly.Fields.Binary.Aes.Ghash
 public import CompPoly.Fields.Binary.BF128Ghash.Arithmetic
 public import CompPoly.Fields.Binary.BF128Ghash.Basic
 public import CompPoly.Fields.Binary.BF128Ghash.Bytes
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Basic
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Bytes
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Defs
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Kernel
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.WordMul
 public import CompPoly.Fields.Binary.BF128Ghash.Impl
 public import CompPoly.Fields.Binary.BF128Ghash.Prelude
 public import CompPoly.Fields.Binary.BF128Ghash.XPowTwoPowGcdCertificate
@@ -137,6 +142,7 @@ public import CompPoly.Fields.Binary.BF64.Impl
 public import CompPoly.Fields.Binary.BF64.Reduce
 public import CompPoly.Fields.Binary.Common
 public import CompPoly.Fields.Binary.Common.Arithmetic
+public import CompPoly.Fields.Binary.Common.CarryLessNat
 public import CompPoly.Fields.Binary.Tower.Abstract.Algebra
 public import CompPoly.Fields.Binary.Tower.Abstract.Basis
 public import CompPoly.Fields.Binary.Tower.Abstract.Core
