@@ -248,8 +248,7 @@ unsafe def replayChunk (roots : Array Name) (chunkSize i : Nat) : IO UInt32 := d
           { prev with importAll := prev.importAll || imp.importAll }
   -- A file outside the module system is built against the private part of everything.
   let level := if allModules then OLeanLevel.exported else OLeanLevel.private
-  let base ← importModules (baseImports.toArray.map (·.2)) {} (trustLevel := 1024)
-    (level := level)
+  let base ← importModules (baseImports.toArray.map (·.2)) {} (level := level)
   -- A chunk constant the base already holds came from a module outside the chunk; its own
   -- chunk (or, outside the roots, its library) accounts for that copy. This chunk's copy must
   -- have the same signature and, if a theorem, is checked under a fresh name. A copy the base

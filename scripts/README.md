@@ -81,9 +81,9 @@ repo-wide checks, such as executable-bit detection and filename collisions.
 
 `lint-style.py` is the underlying Python linter for Lean style issues. It checks module docstrings,
 line length, forbidden imports or tactics, trailing whitespace, and the local
-TCB policy (`native_decide`, `decide +native`, `ofReduceBool`, `trustCompiler`, and the
-kernel-check bypasses `skipKernelTC` and `addDeclWithoutChecking`), while honoring entries
-in `style-exceptions.txt`.
+TCB policy (`native_decide`, `decide +native`, and the kernel-check bypasses
+`skipKernelTC` and `addDeclWithoutChecking`), while honoring entries in
+`style-exceptions.txt`.
 
 Use this script directly only when you want to lint a specific subset of files.
 

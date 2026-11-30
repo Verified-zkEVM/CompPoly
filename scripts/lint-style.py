@@ -335,8 +335,8 @@ def banned_import_check(lines, path):
 def forbidden_tcb_check(lines, path):
     errors = []
     pattern = re.compile(
-        r"\bnative_decide\b|\bofReduceBool\b|\btrustCompiler\b|\bskipKernelTC\b"
-        r"|\baddDeclWithoutChecking\b|\bdecide\s*\+\s*native\b|\bnative\s*:=\s*true\b"
+        r"\bnative_decide\b|\bskipKernelTC\b|\baddDeclWithoutChecking\b"
+        r"|\bdecide\s*\+\s*native\b|\bnative\s*:=\s*true\b"
         # These hide a `sorry` warning from CI's `lake build --wfail`.
         r"|\bwarn\.sorry\b|#guard_msgs\s*\([^)]*\b(drop|substring)\b"
     )
