@@ -109,7 +109,8 @@ theorem inv_def (a : FastBF128Ghash) : a⁻¹ = inv a := by rfl
   rw [toConcrete_eq_iff, BF128Ghash.toBitVec_add, BitVec.toNat_xor, toNat_toConcrete,
     toNat_toConcrete, add_def, toNat_add]
 
-@[simp] theorem toConcrete_neg (a : FastBF128Ghash) : toConcrete (-a) = -toConcrete a := by rfl
+/-- Not a simp lemma: `neg_def` rewrites `-a` to `a` first. -/
+theorem toConcrete_neg (a : FastBF128Ghash) : toConcrete (-a) = -toConcrete a := by rfl
 
 @[simp] theorem toConcrete_sub (a b : FastBF128Ghash) :
     toConcrete (a - b) = toConcrete a - toConcrete b :=
@@ -180,6 +181,10 @@ instance : Pow FastBF128Ghash ℕ := ⟨npow⟩
 
 theorem pow_def (a : FastBF128Ghash) (n : ℕ) : a ^ n = npow a n := by rfl
 
+@[simp] theorem toConcrete_pow (a : FastBF128Ghash) (n : ℕ) :
+    toConcrete (a ^ n) = toConcrete a ^ n :=
+  toConcrete_npow a n
+
 instance instCommRing : CommRing FastBF128Ghash :=
   toConcrete_injective.commRing toConcrete toConcrete_zero toConcrete_one toConcrete_add
     toConcrete_mul toConcrete_neg toConcrete_sub toConcrete_nsmul toConcrete_zsmul
@@ -212,6 +217,9 @@ theorem zpow_def (a : FastBF128Ghash) (n : ℤ) : a ^ n = zpowRec (fun n a ↦ n
 instance : CharP FastBF128Ghash 2 :=
   (CharP.charP_iff_prime_eq_zero Nat.prime_two).2 rfl
 
+/-- The fast GHASH field is finite. -/
+instance : Finite FastBF128Ghash := Finite.of_injective _ toConcrete_injective
+
 /-- The fast carrier is ring-isomorphic to the specification field. -/
 def ringEquiv : FastBF128Ghash ≃+* ConcreteBF128Ghash where
   toFun := toConcrete
@@ -220,6 +228,11 @@ def ringEquiv : FastBF128Ghash ≃+* ConcreteBF128Ghash where
   right_inv := toConcrete_ofConcrete
   map_mul' := toConcrete_mul
   map_add' := toConcrete_add
+
+@[simp] theorem ringEquiv_apply (a : FastBF128Ghash) : ringEquiv a = toConcrete a := by rfl
+
+@[simp] theorem ringEquiv_symm_apply (x : ConcreteBF128Ghash) : ringEquiv.symm x = ofConcrete x :=
+  by rfl
 
 end FastBF128Ghash
 

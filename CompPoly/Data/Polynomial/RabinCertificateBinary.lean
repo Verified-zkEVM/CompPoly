@@ -37,6 +37,10 @@ bitmask of a `GF(2)` polynomial is unique, checks compare with `==` and need no 
   `irreducible_of_rabin_prime_degree` and its siblings unchanged.
 
 Certificate data comes from `scripts/gen_rabin_certificate.py --binary`.
+
+For a sparse modulus `X^n + ∑ X^e` with `2 ≤ n ≤ 1024` and `e ≤ n / 2` for every `e`,
+`CompPoly/Data/Polynomial/RabinCertificateBinarySparse.lean` stores only a few cofactors instead of
+a chain.
 -/
 
 @[expose] public section

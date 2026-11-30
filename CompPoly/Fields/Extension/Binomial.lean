@@ -23,9 +23,8 @@ divide `X^d - W` because `W ≠ 0`.
 
 Instantiating at `N = q^d` and `N = q^(d/ℓ)` turns Rabin's test into
 `irreducible_X_pow_sub_C_iff`, whose conditions are two base-field exponentiations. Contrast
-the ~2100 lines of hand-generated `BitVec` step certificates in
-`CompPoly/Fields/Binary/BF128Ghash/XPowTwoPow{Mod,Gcd}Certificate.lean`, which is what the
-same test costs when the defining polynomial is not a binomial.
+`CompPoly/Data/Polynomial/RabinCertificate.lean`, which is what the same test costs when the
+defining polynomial is not a binomial.
 
 ## Main statements
 

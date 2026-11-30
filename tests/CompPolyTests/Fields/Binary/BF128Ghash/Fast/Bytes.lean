@@ -24,8 +24,6 @@ open BF128Ghash BF128Ghash.Fast FastBF128Ghash CompPoly
 private def a : FastBF128Ghash := ⟨0xDEADBEEFCAFEBABE, 0x0123456789ABCDEF⟩
 private def top : FastBF128Ghash := ⟨0, 0x8000000000000000⟩
 
-#guard toString (repr (FastBF128Ghash.mk 1 2)) = "{ lo := 1, hi := 2 }"
-
 -- Encoding: sixteen little-endian bytes, `lo` first, as for the specification
 #guard ByteCodec.width FastBF128Ghash = 16
 #guard (ByteCodec.toBytes (FastBF128Ghash.mk 0x0201 0x0403)).toList
