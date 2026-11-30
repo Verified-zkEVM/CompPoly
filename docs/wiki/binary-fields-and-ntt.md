@@ -105,7 +105,9 @@ The GHASH model lives under `Binary/BF128Ghash/`.
 
 - [`Arithmetic`](../../CompPoly/Fields/Binary/BF128Ghash/Arithmetic.lean) provides the nominal
   carrier, word maps, XOR addition, folded multiplication, and named inversion without
-  polynomial quotients or irreducibility certificates.
+  polynomial quotients or irreducibility certificates. Its `@[csimp]` lemmas make compiled
+  code run multiplication, squaring and inversion on the two-limb kernel; see
+  [Compiled code](#compiled-code).
 - [`../../CompPoly/Fields/Binary/BF128Ghash/Prelude.lean`](../../CompPoly/Fields/Binary/BF128Ghash/Prelude.lean)
   defines the GHASH polynomial and the low-level verification helpers used by the
   later certificate files.
@@ -173,6 +175,28 @@ The modules split runtime code from proofs:
   `ringEquiv : FastBF128Ghash ≃+* ConcreteBF128Ghash`.
 - [`Fast/Bytes`](../../CompPoly/Fields/Binary/BF128Ghash/Fast/Bytes.lean) gives the carrier the
   codec of `ConcreteBF128Ghash` and proves the agreement lemma `toByteArray_toConcrete`.
+
+#### Compiled code
+
+`ConcreteBF128Ghash` keeps its bit-vector definitions for proofs, and compiled code runs the
+two-limb kernel. `Arithmetic` declares `mul_eq_mulFast`, `square_eq_squareFast` and
+`invItohTsujii_eq_invFast` as `@[csimp]` lemmas. Each replaces a specification operation
+by the kernel operation between `toFast` and `ofFast`. The compiler applies a `@[csimp]`
+lemma only to code compiled while the lemma is in scope, so a lemma declared in a downstream
+module would miss the definitions that `Arithmetic` has already compiled. In `Arithmetic`,
+`mul_eq_mulFast` precedes the `Mul` instance, `square_eq_squareFast` precedes `powTwoPow`,
+and `invItohTsujii_eq_invFast` precedes the `Inv` instance. Modules that import
+`Arithmetic`, including `Impl`, `Bytes` and `Aes.Ghash`, see the lemmas too.
+
+Addition stays a single exclusive-or of the bit-vector words. Converting to limbs and back
+costs more than that exclusive-or.
+
+[`Routing/Check`](../../tests/CompPolyTests/Fields/Binary/BF128Ghash/Routing/Check.lean)
+walks the compiled IR of the definitions in `Routing/Downstream`, a module that imports only
+`Impl`. They include generic `@[specialize]` folds instantiated at `ConcreteBF128Ghash`. The
+test fails if one of them reaches the specification's bit-vector kernels or misses its
+kernel (`squareFast` for squares), or if addition calls anything but `Nat.xor`. It covers
+those definitions only, not every call site.
 
 ## Polynomial-Basis GF(2^64) Surface
 

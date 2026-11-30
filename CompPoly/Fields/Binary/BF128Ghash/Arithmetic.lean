@@ -19,10 +19,14 @@ Multiplication folds the full carry-less product modulo `X^128 + X^7 + X^2 + X +
 Inversion uses repeated squaring and a fixed addition chain, sending zero to zero.
 These operations and the explicit word maps require no irreducibility certificate.
 
-`toFast` and `ofFast` convert to and from the two-limb words of
-`CompPoly.Fields.Binary.BF128Ghash.Fast.Defs`. `ofFast_mul`, `ofFast_square` and `ofFast_inv`
-state that the two-limb kernel multiplies, squares and inverts as these definitions do. Their
-proofs use `BF128Ghash.Fast.toNat_mul`, which imports no polynomial ring.
+Compiled code computes multiplication, squaring and inversion on the two-limb kernel of
+`CompPoly.Fields.Binary.BF128Ghash.Fast.Defs`. The `@[csimp]` lemmas `mul_eq_mulFast`,
+`square_eq_squareFast` and `invItohTsujii_eq_invFast` replace each specification operation by
+the kernel, converting through `toFast` and `ofFast`. They precede the `Mul` and `Inv`
+instances, so the compiled instances call the kernel too. A function that reaches these
+operations through an instance, or through a generic function specialized at
+`ConcreteBF128Ghash`, therefore runs the kernel. The kernel's correctness proof
+(`BF128Ghash.Fast.toNat_mul`) imports no polynomial ring.
 
 `CompPoly.Fields.Binary.BF128Ghash.Impl` proves correspondence with the polynomial quotient
 and supplies the canonical ring and field instances. The coordinates here describe
@@ -172,11 +176,19 @@ instance : Sub ConcreteBF128Ghash where sub a b := ofBitVec (a.toBitVec ^^^ b.to
 def mul (a b : ConcreteBF128Ghash) : ConcreteBF128Ghash :=
   ofBitVec (reduce_clMul (clMul a.toBitVec b.toBitVec))
 
+/-- Multiplication on the two-limb kernel. Compiled code runs this in place of `mul`. -/
+def mulFast (a b : ConcreteBF128Ghash) : ConcreteBF128Ghash :=
+  ofFast (Fast.FastBF128Ghash.mul (toFast a) (toFast b))
+
 /-- The kernel multiplies as the specification does. -/
 theorem ofFast_mul (u v : Fast.FastBF128Ghash) :
     ofFast (Fast.FastBF128Ghash.mul u v) = mul (ofFast u) (ofFast v) := by
   simp only [ofFast_eq_iff, mul, toBitVec_ofBitVec, toNat_reduce_clMul, toNat_clMul, toNat_ofFast,
     Fast.toNat_mul]
+
+@[csimp] theorem mul_eq_mulFast : @mul = @mulFast := by
+  funext a b
+  rw [mulFast, ofFast_mul, ofFast_toFast, ofFast_toFast]
 
 instance : Mul ConcreteBF128Ghash where mul := mul
 
@@ -319,10 +331,18 @@ lemma intCast_negSucc (n : ℕ) : intCast (Int.negSucc n) = -(↑(n + 1) : Concr
 /-- Squaring in GF(2^128). -/
 def square (a : ConcreteBF128Ghash) : ConcreteBF128Ghash := a * a
 
+/-- Squaring on the two-limb kernel. Compiled code runs this in place of `square`. -/
+def squareFast (a : ConcreteBF128Ghash) : ConcreteBF128Ghash :=
+  ofFast (Fast.FastBF128Ghash.square (toFast a))
+
 /-- The kernel squares as the specification does. -/
 theorem ofFast_square (v : Fast.FastBF128Ghash) :
     ofFast (Fast.FastBF128Ghash.square v) = square (ofFast v) :=
   ofFast_mul v v
+
+@[csimp] theorem square_eq_squareFast : @square = @squareFast := by
+  funext a
+  rw [squareFast, ofFast_square, ofFast_toFast]
 
 /-- Computes a^(2^k) by repeated squaring. -/
 def powTwoPow (a : ConcreteBF128Ghash) (k : Nat) : ConcreteBF128Ghash :=
@@ -358,6 +378,10 @@ theorem ofFast_powTwoPow (v : Fast.FastBF128Ghash) (k : Nat) :
   | zero => rfl
   | succ k ih => rw [Fast.FastBF128Ghash.powTwoPow, powTwoPow, ih, ofFast_square]
 
+/-- Inversion on the two-limb kernel. Compiled code runs this in place of `invItohTsujii`. -/
+def invFast (a : ConcreteBF128Ghash) : ConcreteBF128Ghash :=
+  ofFast (Fast.FastBF128Ghash.inv (toFast a))
+
 /-- The kernel inverts as the specification does. -/
 theorem ofFast_inv (v : Fast.FastBF128Ghash) :
     ofFast (Fast.FastBF128Ghash.inv v) = invItohTsujii (ofFast v) := by
@@ -377,6 +401,10 @@ theorem ofFast_inv (v : Fast.FastBF128Ghash) :
     rfl
   · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte, hmul, ofFast_powTwoPow,
       ofFast_square]
+
+@[csimp] theorem invItohTsujii_eq_invFast : @invItohTsujii = @invFast := by
+  funext a
+  rw [invFast, ofFast_inv, ofFast_toFast]
 
 instance : Inv ConcreteBF128Ghash where
   inv a := invItohTsujii a
