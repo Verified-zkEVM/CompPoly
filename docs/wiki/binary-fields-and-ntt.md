@@ -202,7 +202,7 @@ and `invItohTsujii_eq_invFast` precedes the `Inv` instance. Modules that import
 
 The conversions are bignum operations and cost more than the kernel. In a scratch benchmark on
 an Apple silicon Mac, over the 64-element pool of the GHASH benchmark groups, `toFast` took
-about 100 ns and `ofFast` about 210 ns, against 25 ns for the kernel product. `toFast` reads
+about 3.5 times and `ofFast` about 8 times as long as the kernel product. `toFast` reads
 the high limb `n >>> 64` with `Fast.lowWord`, which goes through `Nat.toUSize` when the value
 is below `2 ^ 64` on a 64-bit platform. With GMP, `Nat.toUInt64` on a natural number in
 `[2 ^ 63, 2 ^ 64)` builds temporary big integers, and `Nat.toUSize` reads the word directly.
