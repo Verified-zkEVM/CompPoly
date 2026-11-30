@@ -165,7 +165,7 @@ def self_test():
     expect("192 needs two cofactors", [m for m, _ in cofactors(192, [0, 1, 2, 7])] == [96, 64])
     # A prime degree needs only the cofactor for 1.
     expect("prime degree", [m for m, _ in cofactors(571, [0, 2, 5, 10])] == [1])
-    # Reducible: z^8 + z^4 = z^4 (z + 1)^4 and the product (z + 1) z (z^2 + z + 1) (z^4 + z + 1).
+    # Reducible: the degree-8 product (z + 1) z (z^2 + z + 1) (z^4 + z + 1).
     reducible = pmul(pmul(0b11, 0b10), pmul(0b111, 0b10011))
     expect("reducible example has degree 8", deg(reducible) == 8)
     expect("reducible example is rejected",
