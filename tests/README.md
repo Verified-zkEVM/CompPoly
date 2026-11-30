@@ -31,8 +31,8 @@ lake build CompPolyTests.Univariate.Raw
 ## Native startup and field arithmetic
 
 `lake test` checks the Lean test modules. The separate `CompPolyNativeSmoke` executable checks
-linked module initialization, AES/BF64/Ext3/GHASH arithmetic, binary-tower powers, and packed
-coefficient accumulation. On Linux with GNU `timeout`, run from the repository root:
+linked module initialization, AES/BF64/Ext3/GHASH arithmetic, the two-limb GHASH carrier against
+the specification field, binary-tower powers, and packed coefficient accumulation. On Linux with GNU `timeout`, run from the repository root:
 
 ```bash
 lake build --wfail CompPolyNativeSmoke && (
