@@ -119,36 +119,36 @@ private def runKoalaBearMultilinearHypercube (preset : BenchPreset) (gen : StdGe
   let fastEvalPoint (i : Nat) : Vector KoalaBear.Fast.Field 8 :=
     Vector.ofFn fun j ↦ fastPoints.getD ((i % multilinearPointCount + j.val) % fastPoints.size) 0
   let checksumIterations := digestPeriod multilinearPointCount
+  -- Every row reuses the same retained table across calls, so each `evalMleFold` call copies
+  -- it on its first write. The group measures shared-table evaluation.
   let hypercubeEval ← runTimedSpec
     { name := "multilinear-hypercube-eval", representation := "CMlPolynomialEval",
       method := "eval", field := "KoalaBear.Field",
-      inputShape := "8 vars, 256 hypercube values, 32 points",
+      inputShape := "8 vars, 256 hypercube values, 32 points, shared table",
       digestIterations := checksumIterations }
     preset (fun i ↦ CMlPolynomialEval.eval evalPoly (evalPoint i))
     checksumKoalaBear
   let fastHypercubeEval ← runTimedSpec
     { name := "multilinear-hypercube-eval-fast", representation := "CMlPolynomialEval",
       method := "eval", field := "KoalaBear.Fast.Field",
-      inputShape := "8 vars, 256 hypercube values, 32 points",
+      inputShape := "8 vars, 256 hypercube values, 32 points, shared table",
       digestIterations := checksumIterations }
     preset
     (fun i ↦ CMlPolynomialEval.eval fastEvalPoly (fastEvalPoint i)) checksumKoalaBearFast
   let hypercubeMle ← runTimedSpec
     { name := "multilinear-hypercube-mle", representation := "CMlPolynomialEval",
       method := "evalMle", field := "KoalaBear.Field",
-      inputShape := "8 vars, 256 hypercube values, 32 points",
+      inputShape := "8 vars, 256 hypercube values, 32 points, shared table",
       digestIterations := checksumIterations }
     preset (fun i ↦ CMlPolynomialEval.evalMle evalPoly (evalPoint i))
     checksumKoalaBear
   let fastHypercubeMle ← runTimedSpec
     { name := "multilinear-hypercube-mle-fast", representation := "CMlPolynomialEval",
       method := "evalMle", field := "KoalaBear.Fast.Field",
-      inputShape := "8 vars, 256 hypercube values, 32 points",
+      inputShape := "8 vars, 256 hypercube values, 32 points, shared table",
       digestIterations := checksumIterations }
     preset
     (fun i ↦ CMlPolynomialEval.evalMle fastEvalPoly (fastEvalPoint i)) checksumKoalaBearFast
-  -- Every iteration folds the same retained table, so each `evalMleFold` call copies it on
-  -- its first write. These rows measure shared-table evaluation.
   let hypercubeMleFold ← runTimedSpec
     { name := "multilinear-hypercube-mle-fold", representation := "CMlPolynomialEval",
       method := "evalMleFold", field := "KoalaBear.Field",
