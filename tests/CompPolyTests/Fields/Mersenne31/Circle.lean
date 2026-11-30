@@ -317,6 +317,22 @@ example (c : CanonicCoset) (j : Fin c.coset.size) :
     ∃! i : Fin c.circleDomain.size, c.circleDomain.pointAt i.val = c.coset.pointAt j.val :=
   c.existsUnique_circleDomain_pointAt j
 
+-- At log size 2, domain positions 1, 2, and 3 visit coset positions 2, 3, and 1.
+example : let c : CanonicCoset := ⟨2, by decide, by decide⟩
+    c.circleDomain.indexAt 1 = c.coset.indexAt 2 ∧
+      c.circleDomain.indexAt 2 = c.coset.indexAt 3 ∧
+      c.circleDomain.indexAt 3 = c.coset.indexAt 1 := by
+  intro c
+  have hhalf : c.halfCoset.size = 2 := by
+    rw [CanonicCoset.halfCoset_eq, Coset.halfOdds_eq, Coset.size_eq, Coset.new_logSize]
+    rfl
+  have hfull : c.coset.size = 4 := by
+    rw [CanonicCoset.coset_size_eq_two_mul_halfSize, hhalf]
+  have h2 := c.circleDomain_indexAt_right 0 (by omega)
+  have h3 := c.circleDomain_indexAt_right 1 (by omega)
+  rw [hhalf, hfull] at h2 h3
+  exact ⟨c.circleDomain_indexAt_left 1 (by omega), h2, h3⟩
+
 -- Both endpoint cardinalities follow symbolically, including the billion-point domain.
 example : let c : CanonicCoset := ⟨1, by decide, by decide⟩
     Nat.card (Set.range (fun i : Fin c.circleDomain.size => c.circleDomain.pointAt i.val)) =

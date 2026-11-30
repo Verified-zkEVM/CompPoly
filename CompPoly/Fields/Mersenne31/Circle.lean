@@ -25,7 +25,8 @@ respects addition. Each subgroup step has the requested exact order.
 `Coset.Valid` requires the step order to equal the declared size. Standard constructors
 satisfy it; valid cosets enumerate distinct indices and points and have the declared
 range cardinality. A valid circle domain has disjoint halves and enumerates distinct
-points. The canonical domain enumerates the entire canonical coset.
+points. The canonical domain enumerates the entire canonical coset: it lists the even
+coset positions in ascending order, then the odd positions in descending order.
 -/
 
 public section
@@ -378,6 +379,12 @@ theorem addOrderOf_subgroupGen (n : Nat) (h : n ≤ logOrder) :
     rw [hmul]
     exact dvd_mul_left _ _
   rw [Nat.gcd_eq_right hdvd, hmul, Nat.mul_div_cancel _ (pow_pos (by decide) _)]
+
+/-- The subgroup step for size `2^n` is twice the step for size `2^(n + 1)`. -/
+theorem subgroupGen_double (n : Nat) (h : n + 1 ≤ logOrder) :
+    subgroupGen n (Nat.le_of_succ_le h) = 2 * subgroupGen (n + 1) h := by
+  simp only [subgroupGen_eq, Nat.cast_pow, Nat.cast_ofNat]
+  rw [show logOrder - n = (logOrder - (n + 1)) + 1 by omega, pow_succ']
 
 /-- Negating an index conjugates its circle point. -/
 @[simp]
@@ -781,16 +788,9 @@ theorem circleDomain_logSize (c : CanonicCoset) : c.circleDomain.logSize = c.log
 theorem circleDomain_size (c : CanonicCoset) : c.circleDomain.size = 2 ^ c.logSize := by
   rw [CircleDomain.size_eq, circleDomain_logSize]
 
-/-- Doubling the generator of the larger subgroup gives the generator one level below. -/
-private theorem subgroupGen_double (n : Nat) (h : n + 1 ≤ logOrder) :
-    CirclePointIndex.subgroupGen n (by omega) =
-      2 * CirclePointIndex.subgroupGen (n + 1) h := by
-  simp only [CirclePointIndex.subgroupGen_eq, Nat.cast_pow, Nat.cast_ofNat]
-  rw [show logOrder - n = (logOrder - (n + 1)) + 1 by omega, pow_succ']
-
 /-- The full canonical coset advances by twice its initial index. -/
 private theorem step_eq (c : CanonicCoset) : c.coset.stepSize = 2 * c.coset.initialIndex :=
-  subgroupGen_double c.logSize c.logSize_succ_le_logOrder
+  CirclePointIndex.subgroupGen_double c.logSize c.logSize_succ_le_logOrder
 
 /-- The half coset starts at the full coset’s initial index and takes double steps. -/
 private theorem half_parameters (c : CanonicCoset) :
@@ -799,10 +799,11 @@ private theorem half_parameters (c : CanonicCoset) :
   obtain ⟨n, hn, hb⟩ := c
   cases n with
   | zero => omega
-  | succ n => exact ⟨rfl, subgroupGen_double n (by omega)⟩
+  | succ n => exact ⟨rfl, CirclePointIndex.subgroupGen_double n (by omega)⟩
 
-/-- The full coset has twice as many positions as the half coset. -/
-private theorem full_size (c : CanonicCoset) : c.coset.size = 2 * c.halfCoset.size := by
+/-- The full canonical coset has twice as many positions as the half coset. -/
+theorem coset_size_eq_two_mul_halfSize (c : CanonicCoset) :
+    c.coset.size = 2 * c.halfCoset.size := by
   calc
     c.coset.size = c.circleDomain.size := (circleDomain_size c).symm
     _ = _ := CircleDomain.size_eq_two_mul_halfSize _
@@ -818,7 +819,7 @@ private theorem half_indexAt (c : CanonicCoset) (i : Nat) :
 private theorem neg_half_indexAt (c : CanonicCoset) (i : Fin c.halfCoset.size) :
     -c.halfCoset.indexAt i.val = c.coset.indexAt (c.coset.size - (2 * i.val + 1)) := by
   have hi := i.isLt
-  have hs := full_size c
+  have hs := coset_size_eq_two_mul_halfSize c
   have hz := addOrderOf_nsmul_eq_zero c.coset.stepSize
   rw [show addOrderOf c.coset.stepSize = c.coset.size from c.coset_valid, nsmul_eq_mul,
     mul_comm] at hz
@@ -827,13 +828,26 @@ private theorem neg_half_indexAt (c : CanonicCoset) (i : Fin c.halfCoset.size) :
   rw [mul_sub, hz, step_eq]
   ring
 
+/-- The first half of the canonical domain visits the even full-coset positions in
+ascending order. -/
+theorem circleDomain_indexAt_left (c : CanonicCoset) (i : Nat) (hi : i < c.halfCoset.size) :
+    c.circleDomain.indexAt i = c.coset.indexAt (2 * i) :=
+  (CircleDomain.indexAt_left _ _ hi).trans (half_indexAt c i)
+
+/-- The conjugate half of the canonical domain visits the odd full-coset positions in
+descending order. -/
+theorem circleDomain_indexAt_right (c : CanonicCoset) (i : Nat) (hi : i < c.halfCoset.size) :
+    c.circleDomain.indexAt (c.halfCoset.size + i) =
+      c.coset.indexAt (c.coset.size - (2 * i + 1)) :=
+  (CircleDomain.indexAt_right _ _).trans (neg_half_indexAt c ⟨i, hi⟩)
+
 /-- The canonical half coset and its conjugate occupy disjoint full-coset positions. -/
 theorem circleDomain_valid (c : CanonicCoset) : c.circleDomain.Valid := by
   refine ⟨c.halfCoset_valid, ?_⟩
   change ∀ i j : Fin c.halfCoset.size, c.halfCoset.indexAt i.val ≠ -c.halfCoset.indexAt j.val
   intro i j hij
   rw [half_indexAt, neg_half_indexAt] at hij
-  have hs := full_size c
+  have hs := coset_size_eq_two_mul_halfSize c
   have hi := i.isLt
   have hj := j.isLt
   have he := congrArg Fin.val (c.coset.indexAt_injective c.coset_valid
@@ -845,32 +859,28 @@ theorem circleDomain_valid (c : CanonicCoset) : c.circleDomain.Valid := by
 theorem range_circleDomain_indexAt (c : CanonicCoset) :
     Set.range (fun i : Fin c.circleDomain.size => c.circleDomain.indexAt i.val) =
       Set.range (fun i : Fin c.coset.size => c.coset.indexAt i.val) := by
-  have hs := full_size c
+  have hs := coset_size_eq_two_mul_halfSize c
   have hd : c.circleDomain.size = 2 * c.halfCoset.size := CircleDomain.size_eq_two_mul_halfSize _
-  have left (i : Nat) (hi : i < c.halfCoset.size) :
-      c.circleDomain.indexAt i = c.coset.indexAt (2 * i) :=
-    (CircleDomain.indexAt_left _ _ hi).trans (half_indexAt c i)
-  have right (i : Fin c.halfCoset.size) :
-      c.circleDomain.indexAt (c.halfCoset.size + i.val) =
-        c.coset.indexAt (c.coset.size - (2 * i.val + 1)) :=
-    (CircleDomain.indexAt_right _ _).trans (neg_half_indexAt c i)
   ext x
   constructor
   · rintro ⟨i, rfl⟩
     have hi := i.isLt
     by_cases h : i.val < c.halfCoset.size
-    · exact ⟨⟨_, by omega⟩, (left _ h).symm⟩
+    · exact ⟨⟨_, by omega⟩, (c.circleDomain_indexAt_left _ h).symm⟩
     · let j : Fin c.halfCoset.size := ⟨i.val - c.halfCoset.size, by omega⟩
       have he : c.halfCoset.size + j.val = i.val := by dsimp [j]; omega
-      exact ⟨⟨_, by have hj := j.isLt; omega⟩, (right j).symm.trans (congrArg _ he)⟩
+      exact ⟨⟨_, by have hj := j.isLt; omega⟩,
+        (c.circleDomain_indexAt_right _ j.isLt).symm.trans (congrArg _ he)⟩
   · rintro ⟨i, rfl⟩
     have hi := i.isLt
     by_cases h : i.val % 2 = 0
     · refine ⟨⟨i.val / 2, by omega⟩, ?_⟩
-      exact (left (i.val / 2) (by omega)).trans (congrArg c.coset.indexAt (by omega))
+      exact (c.circleDomain_indexAt_left (i.val / 2) (by omega)).trans
+        (congrArg c.coset.indexAt (by omega))
     · let j : Fin c.halfCoset.size := ⟨(c.coset.size - 1 - i.val) / 2, by omega⟩
       have he : c.coset.size - (2 * j.val + 1) = i.val := by dsimp [j]; omega
-      exact ⟨⟨_, by have hj := j.isLt; omega⟩, (right j).trans (congrArg _ he)⟩
+      exact ⟨⟨_, by have hj := j.isLt; omega⟩,
+        (c.circleDomain_indexAt_right _ j.isLt).trans (congrArg _ he)⟩
 
 /-- The canonical domain and its full coset enumerate the same circle points. -/
 theorem range_circleDomain_pointAt (c : CanonicCoset) :
