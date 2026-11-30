@@ -99,6 +99,7 @@ public import CompPolyTests.Multivariate.CMvMonomial
 public import CompPolyTests.Multivariate.PartialEval
 public import CompPolyTests.Multivariate.Restrict
 public import CompPolyTests.Multivariate.TypeclassMinimization
+public import CompPolyTests.Multivariate.Unlawful
 public import CompPolyTests.Multivariate.VarsDegrees
 public import CompPolyTests.Univariate.Barycentric
 public import CompPolyTests.Univariate.Basic
