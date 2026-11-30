@@ -7,6 +7,7 @@ module
 
 public import Batteries.Data.Nat.Bitwise.Lemmas
 public import CompPoly.Data.Fin.BigOperators
+public import CompPoly.Data.Nat.BitSplit
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.Ring.Star
 public import Mathlib.Data.Nat.Bitwise
@@ -1280,18 +1281,6 @@ lemma num_eq_highBits_xor_lowBits {n: ℕ} (numLowBits: ℕ) :
   rw [←sum_of_and_eq_zero_is_xor]
   · exact num_eq_highBits_add_lowBits (n := n) (numLowBits := numLowBits)
   · exact and_highBits_lowBits_eq_zero (n := n) (numLowBits := numLowBits)
-
-/-- Splitting a natural number at bit `k`: its low `k` bits, exclusive-or its bits from `k`
-upward. This is `num_eq_highBits_xor_lowBits` with `%` and shifts in place of `getLowBits` and
-`getHighBits`. -/
-theorem mod_two_pow_xor_shiftRight_shiftLeft (n k : ℕ) : n % 2 ^ k ^^^ (n >>> k) <<< k = n := by
-  refine Nat.eq_of_testBit_eq fun i ↦ ?_
-  simp only [Nat.testBit_xor, Nat.testBit_mod_two_pow, Nat.testBit_shiftLeft,
-    Nat.testBit_shiftRight]
-  by_cases h : i < k
-  · simp [h, Nat.not_le.mpr h]
-  · have : k + (i - k) = i := by omega
-    simp [h, Nat.le_of_not_lt h, this]
 
 lemma getBit_of_highBits {n: ℕ} (numLowBits : ℕ) :
     ∀ k, getBit k (getHighBits numLowBits n) = if k < numLowBits then 0 else getBit (k) (n) := by

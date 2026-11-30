@@ -5,7 +5,8 @@ Authors: Quang Dao
 -/
 module
 
-public import CompPoly.Data.Nat.Bitwise
+public import Batteries.Data.Nat.Bitwise.Lemmas
+public import CompPoly.Data.Nat.BitSplit
 public import CompPoly.Fields.Binary.Common.Arithmetic
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
@@ -201,7 +202,7 @@ theorem carryLessMulNat_one_right (a n : ℕ) : carryLessMulNat a 1 n = a % 2 ^ 
 theorem carryLessMulNat_lt {b m : ℕ} (a n : ℕ) (hb : b < 2 ^ m) :
     carryLessMulNat a b n < 2 ^ (n + m) := by
   induction n with
-  | zero => simp
+  | zero => simpa using Nat.two_pow_pos m
   | succ n ih =>
     rw [carryLessMulNat_succ]
     have hle : 2 ^ (n + m) ≤ 2 ^ (n + 1 + m) := Nat.pow_le_pow_right (by omega) (by omega)

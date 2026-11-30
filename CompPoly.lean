@@ -80,6 +80,7 @@ public import CompPoly.Data.ExtTreeMap.ExtTreeMap
 public import CompPoly.Data.Fin.BigOperators
 public import CompPoly.Data.List.Lemmas
 public import CompPoly.Data.MvPolynomial.Notation
+public import CompPoly.Data.Nat.BitSplit
 public import CompPoly.Data.Nat.Bitwise
 public import CompPoly.Data.Option.Lemmas
 public import CompPoly.Data.Polynomial.Frobenius

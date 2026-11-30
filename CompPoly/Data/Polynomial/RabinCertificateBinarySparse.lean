@@ -7,6 +7,7 @@ module
 
 public import CompPoly.Data.Polynomial.Rabin
 public import CompPoly.Data.Polynomial.RabinCertificateBinary
+import CompPoly.Data.Nat.BitSplit
 import Mathlib.Data.Nat.Bitwise
 import Mathlib.RingTheory.AdjoinRoot
 
