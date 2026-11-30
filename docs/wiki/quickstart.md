@@ -87,8 +87,10 @@ current head commit by a user listed in the base revision's `.github/CODEOWNERS`
 author the PR or any of its commits. A later push needs a new review.
 
 - The PR changes `lean-toolchain` or `lake-manifest.json`. Installing the PR's toolchain
-  and packages runs code they choose, so this sign-off is checked first, before any of it
-  runs; only then does the job switch to the PR's lock files.
+  and packages runs code they choose. This sign-off is therefore checked first, before any
+  of it runs. Only then does the job switch to the PR's lock files, and to the PR's own
+  sweep and replay scripts, since the base revision's may not compile under the new
+  toolchain. The sweep still checks against the base revision's baseline.
 - The sweep finds new `sorry` or axiom taint (exit status 3). Native-compiler trust (exit
   status 4) fails outright, since it is never baselineable, and so does a sweep that
   reached no verdict.
