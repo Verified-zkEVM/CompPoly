@@ -128,8 +128,15 @@ private def checkFastGhash : IO Unit := do
   for u in words do
     let x := FastBF128Ghash.ofNat u
     check "fast GHASH word round trip" (x.toNat == u)
+    check "GHASH word splits into limbs"
+      (BF128Ghash.toFast (BF128Ghash.ofBitVec (BitVec.ofNat 128 u)) == x)
+    check "low word of a natural number" (lowWord u == u.toUInt64)
+    check "low word of a large natural number" (lowWord (u + 2 ^ 200) == u.toUInt64)
     check "fast GHASH inverse agrees"
       ((FastBF128Ghash.toConcrete x⁻¹) == (FastBF128Ghash.toConcrete x)⁻¹)
+    check "fast GHASH square matches the product kernel"
+      (FastBF128Ghash.toConcrete (FastBF128Ghash.square x) ==
+        FastBF128Ghash.toConcrete x * FastBF128Ghash.toConcrete x)
     for v in words do
       let y := FastBF128Ghash.ofNat v
       check "fast GHASH product agrees"
