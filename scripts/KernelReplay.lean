@@ -304,7 +304,13 @@ unsafe def replayChunk (roots : Array Name) (chunkSize i : Nat) : IO UInt32 := d
     let some renamed := renamedTheorem fresh ci | unreachable!
     newConstants := newConstants.insert fresh renamed
   try
-    discard <| base.toKernelEnv.replay newConstants
+    let checked ← base.toKernelEnv.replay newConstants
+    -- Later chunks import the stored constants, so each must be exactly what the kernel now
+    -- holds. A successful `replay` does not guarantee this for every kind of constant.
+    for (n, ci) in newConstants do
+      unless ci.isUnsafe || ci.isPartial do
+        unless checked.find? n == some ci do
+          throw <| IO.userError s!"{n} is not what the kernel produced when replaying it"
   catch e =>
     IO.eprintln s!"kernelreplay: the kernel rejected a declaration in chunk {i} \
       ({chunk.map (·.1)}):\n{e}"
