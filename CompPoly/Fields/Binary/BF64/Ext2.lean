@@ -24,6 +24,10 @@ limbs ordered as `c0` and `c1`. This is the field `E` of leanVM (`formal/Stateme
 in <https://github.com/leanEthereum/leanVM>): `ext2Params` has the same degree, lower
 coefficients `#v[1, x]` and base cardinality `2 ^ 64` as leanVM's `eParams`.
 
+At degree two the framework compiles a product to Karatsuba (`Ext.mulQuad`, five `BF64`
+multiplications) and the field inverse to the norm formula (`Ext.invQuad`, six `BF64`
+multiplications and one `BF64` inverse). This module therefore needs no fast path of its own.
+
 ## Main definitions
 
 * `ext2Poly` — the modulus `y^2 + x·y + 1` over `BF64`.

@@ -26,12 +26,13 @@ implementations of one operation, not a set of different operations.
 
 Two comparisons are the point of this file:
 
-* `mul` across degrees 4, 5 and 6 tracks how `Ext.mul` scales in `d`. Since `mul_eq_mulTbl`
-  routes compilation through the `red` reduction table, the growth should be roughly `O(d^3)`;
-  before that change it was `O(d^5)`.
+* `mul` across degrees 4, 5 and 6 tracks how `Ext.mul` scales in `d`. At these degrees
+  `mul_eq_mulFast` routes compilation through the `red` reduction table, so the growth should
+  be roughly `O(d^3)`; before that change it was `O(d^5)`.
 * `mul` against `inv` at the same degree is the measurement behind the "replace Fermat with a
-  norm-based inverse" note in `docs/wiki/field-extensions.md`: inversion is currently
-  `x ^ (q^d - 2)`, so it should cost on the order of `d · log q` multiplications.
+  norm-based inverse" note in `docs/wiki/field-extensions.md`: above degree two, inversion is
+  `x ^ (q^d - 2)`, so it should cost on the order of `d · log q` multiplications. At degree two
+  (`BF64.Ext2`) compiled code multiplies by Karatsuba and inverts through the norm.
 -/
 
 public section

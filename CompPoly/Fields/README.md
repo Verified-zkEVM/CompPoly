@@ -90,7 +90,8 @@ The `Binary/` subtree provides characteristic-2 field infrastructure used by GHA
 base field, with the `Field` structure proved against `AdjoinRoot f`, plus
 `Algebra F (Ext P)`, a base embedding `ofBase`, and the adjoined root `gen`. Binomial moduli
 `X^d - W` are the special case entered through `BinomialParams.toExtensionParams`, and get
-`gen ^ d = ofBase W`. Nothing assumes odd characteristic: `Binary/BF64/Ext2.lean` and
+`gen ^ d = ofBase W`. At degree two, compiled code multiplies by Karatsuba and inverts through
+the norm (`Extension/Quadratic.lean`). Nothing assumes odd characteristic: `Binary/BF64/Ext2.lean` and
 `Binary/BF64/Ext3.lean` instantiate the framework over `GF(2^64)`, though the
 odd-characteristic instances are still the
 better-exercised path.

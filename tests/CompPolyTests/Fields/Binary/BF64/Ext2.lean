@@ -23,7 +23,8 @@ inverse as `a^(2^128 - 2)` and checks `a · a⁻¹ = 1`. A wrong modulus or a wr
 vector in `ext2Params` compiles but fails these vectors.
 
 All checks use `#guard`, so they run the compiled arithmetic: the extension product, the
-power and the field inverse that `x⁻¹` elaborates to.
+power and the field inverse that `x⁻¹` elaborates to. At degree two these are the Karatsuba
+product and the norm inverse, and the last section compares them with the generic paths.
 -/
 
 public meta section
@@ -114,6 +115,16 @@ private def samples : List Ext2 :=
 #guard samples.all fun a => a == 0 || a * a⁻¹ == 1
 #guard samples.all fun a => a⁻¹⁻¹ == a
 #guard samples.all fun a => a ^ 3 == a * a * a
+
+/-! ## Fast paths against the generic ones
+
+At degree two, compiled code multiplies by Karatsuba and inverts through the norm. These checks
+compare both with the generic table-driven product `Ext.mulTbl` and the Fermat candidate
+`Ext.inv`.
+-/
+
+#guard samples.all fun a => samples.all fun b => a * b == Ext.mulTbl a b
+#guard samples.all fun a => a⁻¹ == Ext.inv a
 
 /-! ## Bytes
 

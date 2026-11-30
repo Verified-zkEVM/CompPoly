@@ -81,6 +81,7 @@ public import CompPolyTests.Fields.Extension.Binomial
 public import CompPolyTests.Fields.Extension.Bytes
 public import CompPolyTests.Fields.Extension.Certificates
 public import CompPolyTests.Fields.Extension.Presentation
+public import CompPolyTests.Fields.Extension.Quadratic
 public import CompPolyTests.Fields.Extension.RawArithmetic
 public import CompPolyTests.Fields.Goldilocks.Bytes
 public import CompPolyTests.Fields.Goldilocks.Fast

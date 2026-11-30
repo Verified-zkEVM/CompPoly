@@ -180,6 +180,7 @@ public import CompPoly.Fields.Extension.Bytes
 public import CompPoly.Fields.Extension.Cardinality
 public import CompPoly.Fields.Extension.Defs
 public import CompPoly.Fields.Extension.Field
+public import CompPoly.Fields.Extension.Quadratic
 public import CompPoly.Fields.Goldilocks
 public import CompPoly.Fields.Goldilocks.Basic
 public import CompPoly.Fields.Goldilocks.Bytes
