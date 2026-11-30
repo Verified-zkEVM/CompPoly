@@ -74,7 +74,7 @@ CompPoly aims to be the premier formally verified library for computable polynom
            layer is built on `toPoly : List ℕ → (ZMod p)[X]`. With `native_decide` forbidden
            this needs a certificate layer over a non-prime base
          - 🔄 Performance: after routing compilation through the `Ext.red` reduction table
-           (`mul_eq_mulTbl`, `@[csimp]`), `mul` measures ~25us at degree 4 and ~64us at
+           (`mulTbl`, swapped in by `@[csimp]`), `mul` measures ~25us at degree 4 and ~64us at
            degree 6, with `inv` ~3.5ms and ~15ms (`lake exe CompPolyBench --small`) — a
            3-8x gain over the specification, growing with `d` as the `O(d^5)`→`O(d^3)`
            change predicts. Still far off a native implementation. In priority order:

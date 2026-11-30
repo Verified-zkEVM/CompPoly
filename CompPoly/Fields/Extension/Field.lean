@@ -7,6 +7,7 @@ module
 
 public import CompPoly.Fields.Extension.Bridge
 public import CompPoly.Fields.Extension.Cardinality
+public import CompPoly.Fields.Extension.Quadratic
 public import Mathlib.FieldTheory.Finite.Basic
 
 /-!
@@ -18,9 +19,13 @@ and the separately certified base cardinality gives `Nat.card (Ext P) = q ^ d`. 
 structure requires `[Finite F]`, `[Fact (Nat.card F = P.q)]`, and irreducibility of the defining
 polynomial.
 
-Inversion is by Fermat's little theorem, `x⁻¹ = x ^ (q^d - 2)`, matching how
+Inversion is specified by Fermat's little theorem, `x⁻¹ = x ^ (q^d - 2)`, matching how
 `CompPoly/Fields/Montgomery/Native32Field.lean` inverts in the base field. Exponentiation is
-binary, so this costs `O(d · log q)` extension multiplications.
+binary, so this costs `O(d · log q)` extension multiplications. At degree two, compiled code
+runs the norm formula of `Extension/Quadratic.lean` instead. The field's inverse is `fieldInv`.
+The `@[csimp]` lemma `fieldInv_eq_fieldInvFast` replaces it with `fieldInvFast`, which
+dispatches on `P.d = 2`. The replacement needs the certificates, so it lives at the field level
+rather than on `Ext.inv`, which also serves parameters without them.
 
 The instance is assembled by hand rather than via `Function.Injective.field`, for the same
 reason as `Ext.instCommRing`: that transport takes `toQuot` as data and would make the whole
@@ -32,6 +37,8 @@ structure `noncomputable`, which then shadows the computable `Mul` and `Pow`. Th
 
 * `Ext.toQuot_surjective`, `Ext.ringEquivQuot`: `Ext P ≃+* AdjoinRoot P.poly`.
 * `Ext.inv`: Fermat inversion.
+* `Ext.inv_eq_invQuad`: at degree two, Fermat inversion agrees with the norm inverse.
+* `Ext.fieldInv`, `Ext.fieldInvFast`: the field inverse and its compiled implementation.
 * `Ext.instField`: the `Field` structure, given finite base field, certified `Nat.card F = P.q`,
   and irreducibility of `P.poly`.
 
@@ -130,13 +137,61 @@ theorem mul_inv_cancel' {x : Ext P} (hx : x ≠ 0) : x * x⁻¹ = 1 := by
   rw [hexp]
   exact FiniteField.pow_card_sub_one_eq_one _ hz
 
+/-- At degree two the norm of a nonzero element is nonzero: otherwise its conjugate, which is
+`x⁻¹ · x · conj(x) = x⁻¹ · N(x)`, would vanish. -/
+theorem normQuad_ne_zero (h : P.d = 2) {x : Ext P} (hx : x ≠ 0) : normQuad h x ≠ 0 := by
+  intro hn
+  refine hx (eq_zero_of_conjQuad_eq_zero h ?_)
+  calc conjQuad h x = x⁻¹ * x * conjQuad h x := by
+          rw [mul_comm x⁻¹, mul_inv_cancel' hx, one_mul]
+    _ = 0 := by rw [mul_assoc, mul_conjQuad, hn, ofBase_zero, mul_zero]
+
+/-- At degree two, Fermat inversion agrees with the norm inverse. -/
+theorem inv_eq_invQuad (h : P.d = 2) (x : Ext P) : x⁻¹ = invQuad h x := by
+  by_cases hx : x = 0
+  · subst hx
+    rw [inv_zero', invQuad_zero]
+  · calc x⁻¹ = x⁻¹ * (x * invQuad h x) := by
+          rw [mul_invQuad h (normQuad_ne_zero h hx), mul_one]
+      _ = invQuad h x := by rw [← mul_assoc, mul_comm x⁻¹, mul_inv_cancel' hx, one_mul]
+
+end Irreducible
+
 /--
-The field structure. Every operation is computable: `inv` is Fermat exponentiation, `div` is
-`x * y⁻¹`, and the rational-scalar fields use the generic `castRec` definitions.
+The field inverse: Fermat inversion, carrying the certificates as arguments.
+
+It is reducible, so `(inferInstance : Field (Ext P)).inv x` unfolds to `Ext.inv x`.
+It exists so that `fieldInv_eq_fieldInvFast` can use the certificates: the norm inverse is not
+the Fermat candidate for parameters without them.
+-/
+@[reducible] def fieldInv [Finite F] [Fact (Nat.card F = P.q)] [Fact (Irreducible P.poly)]
+    (x : Ext P) : Ext P := inv x
+
+/-- The compiled implementation of `fieldInv`: the norm inverse at degree two, Fermat inversion
+at degree three and above. -/
+def fieldInvFast [Finite F] [Fact (Nat.card F = P.q)] [Fact (Irreducible P.poly)]
+    (x : Ext P) : Ext P :=
+  if h : P.d = 2 then invQuad h x else inv x
+
+@[csimp] theorem fieldInv_eq_fieldInvFast : @fieldInv = @fieldInvFast := by
+  funext F _ P _ _ _ x
+  unfold fieldInv fieldInvFast
+  split_ifs with h
+  · exact inv_eq_invQuad h x
+  · rfl
+
+section Irreducible
+
+variable [Finite F] [Fact (Nat.card F = P.q)] [Fact (Irreducible P.poly)]
+
+/--
+The field structure. Every operation is computable. `inv` is `fieldInv`: Fermat exponentiation
+in the proofs, and the norm formula in compiled code at degree two. `div` is `x * y⁻¹`, and the
+rational-scalar fields use the generic `castRec` definitions.
 -/
 instance instField : Field (Ext P) where
-  inv := inv
-  div := fun x y => x * inv y
+  inv := fieldInv
+  div := fun x y => x * fieldInv y
   div_eq_mul_inv _ _ := rfl
   mul_inv_cancel _ h := mul_inv_cancel' h
   inv_zero := inv_zero'
