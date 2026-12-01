@@ -57,9 +57,9 @@ multiplications for a full-order exponent and is unusable in the kernel. Integer
 The operations above are the specification, stated on bit vectors. Compiled code runs the
 word kernel of `CompPoly.Fields.Binary.BF64.Fast.Defs` instead. Each `@[csimp]` lemma
 replaces a specification operation by its kernel version. Each one precedes the first
-definition or instance that calls the operation, so the instances, `Ext3` and every caller
-compile to the kernel. `CompPoly.Fields.Binary.BF64.Fast.Kernel` proves the kernel correct on natural
-numbers, and `BF64.toNat_reduce` connects that statement to `reduce`.
+definition or instance that calls the operation, so the instances, `Ext2`, `Ext3` and every
+caller compile to the kernel. `CompPoly.Fields.Binary.BF64.Fast.Kernel` proves the kernel
+correct on natural numbers, and `BF64.toNat_reduce` connects that statement to `reduce`.
 -/
 
 @[expose] public section
