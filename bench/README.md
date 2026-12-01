@@ -124,11 +124,11 @@ Roughly by area, with representative group prefixes:
 | Univariate root finding | `univariate-roots-finite-field-*` |
 | Additive NTT | `additive-ntt-btf*` |
 | Extension fields | `fields-extension-*-mul`, `fields-extension-*-inv` |
-| Binary tower fields | `fields-tower-bt128-*`: `BitVec` spec vs packed-word implementation |
+| Binary tower fields | `fields-tower-bt128-coeff-eval`: `BitVec` spec vs packed-word implementation |
 | Base-field arithmetic | `fields-{koalabear,babybear,mersenne31,goldilocks}-{mul,add,inv,pow}`: canonical `ZMod` vs native-word, latency and throughput |
-| Four-limb field arithmetic | `fields-{bn254,bls12-381,bls12-377}-{mul,add}`, `fields-secp256k1-{scalar,base}-{mul,add}`: canonical `ZMod` vs four-limb Montgomery |
+| Four-limb field arithmetic | `fields-{bn254,bls12-381,bls12-377}-{mul,add}`, `fields-bn254-{inv,pow}`, `fields-secp256k1-{scalar,base}-{mul,add}`: canonical `ZMod` vs four-limb Montgomery |
 | Scalar-field inversion | `fields-mont64x4-*-inv`: `ZMod` extended Euclid vs checked binary GCD vs Fermat |
-| Binary tower scalar kernels | `fields-tower-bt{8,64}-*`: table-driven vs recursive |
+| Binary tower scalar kernels | `fields-tower-bt{8,64,128}-{mul,square,inv}`: fast implementation only, matched with Binius by the Rust comparison |
 | Multiplicative NTT | `ntt-{koalabear,babybear}-l*` over `n = 2^8 … 2^16`, plus `ntt-plan-koalabear` |
 | Reed-Solomon encoding | `rs-encode-koalabear-l*`: definitional encoder vs the certified NTT one |
 | Interpolation | `univariate-interp-koalabear-l*` (Lagrange vs subproduct tree vs NTT vs planned NTT), `univariate-interp-coset-*`, `univariate-barycentric-*` (generic vs closed-form weights) |
