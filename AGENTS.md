@@ -18,9 +18,8 @@ Human contributors should usually start with [`README.md`](README.md),
 5. If you touch repo docs or links, run `uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py`.
 6. When you fill or add a `sorry` (or change anything that must stay axiom-clean),
    run `lake test`, then `lake exe axiomsweep --check` and `lake exe kernelreplay`.
-   If the change is intentional, refresh
-   `scripts/axiom_baseline.json` with `lake exe axiomsweep --update-baseline`
-   and commit the diff. Native-compiler trust is never baselineable.
+   `main` has no `sorry` and no axiom beyond the standard three. The sweep accepts none,
+   and there is no baseline to refresh.
 7. When you make a fast implementation faster, follow the loop in
    [`docs/wiki/autoresearch.md`](docs/wiki/autoresearch.md). Edit, test, measure,
    and prove, in that order. Run the implementation's tests and `--validate-only` first.
