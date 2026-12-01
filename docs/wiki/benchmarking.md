@@ -358,73 +358,32 @@ Recorded so they are not rediscovered. The audit and plan live in
   `fields-bf64-*` groups. Its carrier states finiteness with `Finite` and
   `Nat.card`, not a global `Fintype` instance, so module initialisation does not
   enumerate its `2 ^ 64` elements.
-- External comparisons beyond the field suite below remain to be added. Peers and the "on par" bar live in
+- External comparisons cover field arithmetic only (see "Fields against Rust" below); the NTTs
+  have no external yardstick yet. Peers and the "on par" bar live in
   [`docs/bench-audit-2026.md` §13](../bench-audit-2026.md#13-external-comparison-targets):
-  measure Plonky3 (scalar, SIMD off) for the small fields and multiplicative
-  NTT, Binius for towers and the additive NTT, arkworks / gnark-crypto for
-  pairing scalars. "On par" means within ~2–5× of those *scalar* kernels on
-  the same CPU, not packed AVX-512 or a whole-prover bench. Do not cite
-  published cycle tables.
+  Plonky3 (scalar, SIMD off) for the multiplicative NTT and Binius for the additive NTT.
+  "On par" means within ~2–5× of those *scalar* kernels on the same CPU, not packed
+  AVX-512 or a whole-prover bench. Do not cite published cycle tables.
 
 ## Fields against Rust
 
-`python3 scripts/bench-fields.py --suite all --cpu 0` compares selected Lean groups with pinned Rust libraries. `--suite small-prime` covers KoalaBear, Mersenne31, and Goldilocks against Plonky3; `--suite large-prime` covers BN254 scalar add/mul latency and throughput, plus inv/exp latency, against arkworks. `--suite binary` covers 8-, 64-, and 128-bit Fan–Paar tower mul latency/throughput and square/inv latency against pinned Binius. `all` selects 36 cases. The default suite is `small-prime`. Choose an available logical CPU; both executables run sequentially on it.
+`python3 scripts/bench-fields.py --suite all --cpu 0` compares selected Lean groups with pinned Rust libraries; [the benchmark README](../../bench/README.md#rust-field-comparison) has the workloads, inputs and pinned versions. `--suite small-prime` covers KoalaBear, Mersenne31, and Goldilocks against Plonky3; `--suite large-prime` covers BN254 scalar add/mul latency and throughput, plus inv/exp latency, against arkworks. `--suite binary` covers 8-, 64-, and 128-bit Fan–Paar tower mul latency/throughput and square/inv latency against pinned Binius. `all` selects 36 cases. The default suite is `small-prime`. Choose an available logical CPU; both executables run sequentially on it.
 
-The driver exports fixed-width little-endian coordinate byte inputs with an explicit basis from Lean and checks cross-language result digests and operation counts before timing. BN254 is explicitly matched to arkworks `Fr` by its modulus. Input decoding and canonical result checks are outside timing. See [the benchmark README](../../bench/README.md#rust-field-comparison) for field correspondence, pinned versions, and workload details.
+The driver exports fixed-width little-endian coordinate byte inputs with an explicit basis from Lean and checks cross-language result digests and operation counts before timing. BN254 is explicitly matched to arkworks `Fr` by its modulus. Input decoding and canonical result checks are outside timing.
 
 Five paired runs alternate executable order. The output directory under `bench/out/` contains two compact tables in `report.md`, raw samples, exact inputs, and machine/toolchain metadata. Tables report the median of run medians and the median absolute deviation between runs. These are same-machine library comparisons, not historical regression comparisons; other workloads on the host can affect them.
 
 `--validate-only` skips timing, and CI uses it with `--suite all` on every PR. `--skip-build` requires a matching build record from a previous driver run.
 
-BN254 add/mul throughput uses two independent chains with the same fixed second operand as latency, 160 steps per lane (320 operations total), four rounds unrolled per loop, and one final combining operation excluded from the divisor. This avoids the ten-lane ring’s excessive live state for multi-limb values. Small-prime throughput retains its ten-lane ring.
+### Four-limb kernel layout
 
-The BN254 throughput configuration was selected manually on Rust, then fixed identically in Lean. It is not selected independently per language or tuned during benchmark runs. Rust screening covered 1, 2, 3, 4, 6, and 8 lanes with 1, 4, and 8 rounds unrolled; two lanes avoided the spill overhead of wider configurations. Shortlisted unroll factors were checked again in the production Rust runner.
+The four-limb fast field keeps a few code-generation choices that its proofs do not see but its speed depends on:
 
-### Eight-limb BN254 kernel optimization
-
-The checked binary-GCD inverse uses native `Int64` transition coefficients inside each divstep chunk, converting to `Int` at the chunk boundary. The integer kernel remains available for the coefficient-bound proofs and regression comparisons. The native candidate still passes the same boundedness, canonicality, and multiplication checks before use; the proved Fermat fallback handles a rejected candidate.
-
-On the Ryzen 7 3700X, pinned to CPU 11, five interleaved `--small` A/B rounds against `76f4a91` measured inversion at 0.915× baseline time (8.14 → 7.44 μs per chain step), with matching digests and no `SUSPECT`. All 4,096 inversion inputs in the comparison workload accepted the native candidate. These host-specific observations do not update the separate M3 reference-machine best-time tables.
-
-Conditional reduction compares bounded limbs from the most significant end and stops at the first difference. The five-pair BN254 A/B run against the signed-word-inversion baseline measured multiplication throughput at 0.883× baseline time (65.64 → 57.95 ns/op), with no judged regressions in the other BN254 rows.
-
-Binary exponentiation calls the inline `square` directly, exposing equal operands to code generation while retaining the definitionally equal binary-recursion algorithm. Five interleaved A/B rounds against `7c0bcd7` measured exponentiation at 0.916× baseline time (2.74 → 2.51 μs per chain step), with no `SUSPECT` or other row classified as slower.
-
-Compact eight-`UInt32` storage, branch-free reduction, reversed multiplication operands, and borrowed-operand kernels were also screened. None was retained: compact storage improved addition but slowed multiplication, branch-free reduction regressed other operations, and the operand variants offered no reliable improvement.
-
-### Four-limb BN254 kernel optimization
-
-The Rust-comparison branch incorporates PR #391's four-limb, radix-`2^64` carrier. The benchmark workloads, lane counts, and cross-language operation counts remain unchanged. The eight-limb measurements above describe the preceding implementation, not the current carrier.
-
-The four-limb checked inverse reuses the native `Int64` divstep kernel. Five interleaved A/B rounds against merge commit `856f88e` measured inversion at 0.896× baseline time (6.75 → 6.05 μs per chain step), with no `SUSPECT` or other row classified as slower. The canonicality and multiplication checks and the proved Fermat fallback remain in place.
-
-Standalone multiplication screening compared swapped high-product operands, balanced partial-product sums, reordered carry accumulation, reassociated high-word additions, lexicographic final reduction, and reconstruction of a carry from the low product. Every variant checked 1,024 input pairs against the original kernel before timing. None showed a sufficient improvement to adopt; the reassociation gave only about 2–3%, while reconstructing the carry lengthened the dependency chain and slowed multiplication. These screening results do not replace the matched Lean/Rust measurements.
-
-The previous explicit-squaring exponentiation change was ported and tested in two forms. Inlining `square` regressed the exponentiation row to 1.164× baseline time; a separately specialized `square` measured 1.013× and was classified as unchanged. Neither was retained. The four-limb implementation keeps its original binary-exponentiation definition.
-
-### Addition ownership
-
-The four-limb BN254 addition chain originally tried to reuse its shared fixed operand. Generated code allocated a new result and released the old accumulator at every step. Specializing `FastField.add` while explicitly borrowing its second operand makes the first operand available for reuse. The benchmark loop then passes the accumulator onward without per-step reference-count increments or releases; only a shared input requires allocation.
-
-Five interleaved A/B rounds against `4502b00` measured addition latency at 0.382× baseline time (13.13 → 5.01 ns/op) and the two-lane row at 0.445× (12.27 → 5.46 ns/op), with no `SUSPECT` or other BN254 row classified as slower. This changes ownership and code generation, not field arithmetic or the matched benchmark workloads. The field carrier still lives in a heap object; reusing it does not give the register-only representation available to Rust.
-
-### One-bit carry encoding
-
-The four-limb `adc` and `sbb` helpers combine their overflow flags with bitwise OR. With a one-bit incoming carry or borrow, at most one flag can be set; the word-level specifications prove the same exact sum/difference identities and one-bit output bounds. OR makes the output bit range visible to native code generation, avoiding the extra arithmetic needed when the two flags are added. The multiply-accumulate helper keeps addition because both of its overflow flags may be set.
-
-Five interleaved A/B rounds against `17a1eb9`, on the same Ryzen 7 3700X pinned to CPU 11, measured addition latency at 0.773× baseline time (5.06 → 3.91 ns/op) and the two-lane row at 0.780× (5.50 → 4.29 ns/op). All digests matched, with no `SUSPECT` or other BN254 row classified as slower. The benchmark harness and matched Rust workloads are unchanged.
-
-Additional `inline`, `always_inline`, and `macro_inline` variants were screened but not retained: none reliably improved the borrowed, specialized addition boundary, and inlining the original operand order brought back per-step allocations. A standalone scalar-state control removed per-step calls and allocations but still took about 4.4 ns with the old carry encoding, versus about 5 ns for the ordinary chain. This isolates a substantial arithmetic/code-generation cost beyond object handling; it is a diagnostic, not a replacement benchmark result.
-
-### Spare-bit addition and scalar diagnostics
-
-For moduli below `2^255`, the four-limb addition now omits the impossible carry out of the top limb. The modulus's top bit selects the path; specialization resolves it for concrete fields. The correctness proof uses canonical input bounds to establish that the carry is zero. Full-width moduli retain the carry-aware path.
-
-Five interleaved A/B rounds against `b69a497` measured BN254 addition latency at 0.904× baseline time (3.86 → 3.49 ns/op) and the two-lane row at 0.897× (4.23 → 3.80 ns/op). All digests matched, with no `SUSPECT` or other BN254 row classified as slower. No benchmark workload changed.
-
-Assembly inspection identified a further difference from arkworks: arkworks compares against the modulus before subtracting, whereas the retained Lean addition calculates the difference before choosing the result. An ignored scalar-state diagnostic using the same 320 additions and fixture inputs reached approximately 1.77 ns/op by combining the spare-bit optimization with comparison before subtraction. It keeps limbs in scalar loop parameters and has no per-addition calls or field objects. This is a screening result, not the ordinary field API or a replacement row in the Lean/Rust report.
-
-The corresponding ordinary-API variants were not retained. Conditional subtraction introduced allocation on the reduction branch; moving construction after a tuple-valued branch, changing operand order, masking the modulus, and extracting subtraction into a separate function failed to beat the retained implementation. Thus the scalar diagnostic demonstrates arithmetic close to Rust, while obtaining it through the boxed field API remains open.
+- `FastField.mulKernel` and `FastField.squareKernel` in `CompPoly/Fields/Montgomery/Native64x4Field.lean` are `@[noinline]` so the modulus words stay dynamic parameters. Embedding them as constants stops Clang from recognising the widening products in Montgomery reduction. The `Native64x4` and `Scalar` definitions underneath stay inlineable for custom loops.
+- `Native64x4.mulUnreduced` is the shared four-round product before normalisation, with all five limbs. `mulUnreduced_spec` gives its bound and Montgomery congruence; canonical multiplication applies `condSubWide`, and a lazy loop can defer that step.
+- `squareCached` shares the ten distinct limb products of a square, and `squareCached_eq_mul` proves it equal to `mul` for arbitrary limbs. `powTrimmed` starts from the first selected power and skips the final unused square; both are proved against field exponentiation.
+- Addition omits the impossible top carry when the modulus is below `2^255`; the modulus's top bit selects that path. `adc` and `sbb` combine their one-bit flags with OR, which makes the output range visible to code generation. `FastField.add` borrows its second operand, so a chain reuses its accumulator instead of allocating per step.
+- The checked binary-GCD inverse runs its divsteps on `Int64` coefficients (`Montgomery.gcdInnerFast`). The candidate is verified before use and the proved Fermat fallback handles a rejection, so the signed-word kernel needs no proof of its own.
 
 ### Scalar limb API for specialized hot loops
 
@@ -456,53 +415,3 @@ def repeatedSquare (q : Limbs4) (negInv : UInt64) (n : Nat) (x : Limbs4) : Limbs
       go n s0 s1 s2 s3
   go n x.l0 x.l1 x.l2 x.l3
 ```
-
-Exponentiation was tested as a possible production example, with three scalar-state variants. Against `7912071`, five interleaved A/B rounds per variant measured the binary-recursion version at 1.079× baseline time (1.85 → 2.00 μs), explicit right-to-left tail recursion at 1.042× (1.88 → 1.96 μs), and left-to-right recursion with a fixed base at 1.077× (1.87 → 2.01 μs). All BN254 digests matched. None was retained: the existing `FastField.pow` remains the production implementation. The scalar API makes unboxed loops expressible, but the multiplication-heavy exponentiation experiments did not establish a speedup.
-
-### Dedicated four-limb squaring for exponentiation
-
-The next BN254 pass screened dedicated squaring, scalar loop layouts, native-word exponents, and windowed exponentiation. Sharing the ten distinct limb products across the original four CIOS rounds was the winning square implementation. A full-product Comba square also helped in isolation, but less; special diagonal-product formulas regressed relative to ordinary `mulHi`. The retained `squareCached_eq_mul` theorem proves exact equality to the original multiplication for arbitrary limb inputs, and the field-level compiler rewrite preserves the original binary-exponentiation specification.
-
-Five interleaved production A/B rounds against `a4dd24a` measured BN254 exponentiation at 0.928× baseline time (1.863 → 1.729 μs per chain step), classified `faster` without `SUSPECT`. The fast add, multiply, and inversion rows were classified unchanged. Inputs, exponent, chain length, and benchmark code stayed unchanged.
-
-Four additional scalar loop layouts varied whether multiplication and squaring were inlined or outlined. All lost to the boxed control in the standalone screening. The fully inlined loop had a 280-byte stack frame, compared with 120 bytes in the boxed multiplication routine, consistent with register pressure from keeping both four-word states live. These are static assembly observations, not a measured attribution of cycles: hardware performance counters were unavailable to this user. Array-based windows of widths two through five and a width-three version with explicit table entries also lost. A native-word exponent alone gave only a small screening improvement. Screening results were used to choose production candidates, not as replacements for the matched Lean/Rust benchmark.
-
-A second retained change skips the initial multiply-by-one and the last unused square, without narrowing the natural-number exponent. Against the dedicated-square baseline, five production A/B pairs measured 0.922× time (1.757 → 1.619 μs), again `faster` without `SUSPECT`. Both loops are proved against field exponentiation through `toField` for every natural-number exponent. The two A/B ratios compound to about 14% less exponentiation time.
-
-### Parameter boundaries for canonical four-limb arithmetic
-
-The BN254 lazy-evaluation investigation also exposed an issue in ordinary canonical multiplication: embedding modulus words prevented Clang from recognizing widening products in Montgomery reduction. `FastField.mulKernel` and `FastField.squareKernel` keep those words dynamic across `@[noinline]` boundaries. The underlying `Native64x4` and `Scalar` APIs remain inlineable for custom loops. Arithmetic, canonical reduction, and the existing correctness theorems are unchanged; the field proofs unfold the new wrappers.
-
-Five alternating A/B pairs against `45d6384` on CPU 9 of the Ryzen 7 3700X, using the medium preset and unchanged benchmark workloads, measured:
-
-| BN254 operation | Before | After | Time reduction |
-| --- | ---: | ---: | ---: |
-| Multiplication latency | 35.01 ns/op | 20.86 ns/op | 40.4% |
-| Multiplication throughput workload | 35.10 ns/op | 22.52 ns/op | 35.9% |
-| Exponentiation chain step | 1.617 μs | 0.985 μs | 39.1% |
-| Inversion chain step | 5.763 μs | 5.713 μs | Classified unchanged |
-
-Both multiplication rows and exponentiation were classified `faster`. Across BN254 and multiplication in BLS12-381 scalar, BLS12-377 scalar, secp256k1 scalar and secp256k1 base, the comparison judged 30 rows: 11 faster, 19 unchanged, none slower, no digest mismatch or `SUSPECT`. Harness drift stayed within 3%. The other fields' fast multiplication rows all improved. These are measurements on this Linux host, not replacements for the Apple reference-machine best-times table.
-
-The final multiplication kernel contains 32 widening multiplies and four low-word multiplies; the symmetric square contains 26 widening multiplies and four low-word multiplies. Neither contains partial-product shifts. An isolated earlier experiment changing multiplication alone reduced exponentiation time by 12.5%; adding the squaring boundary then reduced it by another 30%. Final figures above compare both boundaries directly against the original executable. No compiler flags, external functions, benchmark schedules or lazy-reduction rules changed.
-
-`Native64x4.mulUnreduced` exposes the shared four-round product before normalization, retaining all five intermediate limbs. Its `mulUnreduced_spec` theorem gives the range bound and Montgomery congruence with a canonical first operand and an arbitrary four-limb second operand. Canonical multiplication applies `condSubWide`; specialized lazy loops can use the same core and defer normalization, proving that the carry limb vanishes when the modulus bound permits it. The primitive stays inline, while the canonical `mulKernel` and `squareKernel` parameter boundaries remain out of line.
-
-### Goldilocks kernels from PR #392
-
-The benchmark branch incorporates [PR #392](https://github.com/Verified-zkEVM/CompPoly/pull/392). Goldilocks uses a revised wide-product expression, a separate cold borrow path in reduction, shift/subtract for the reduction's middle term, and subtraction-based canonical addition. Inversion and exponentiation keep congruent, potentially noncanonical words inside the chain and canonicalize once at the end. The carrier and public field operations remain canonical. The PR's KoalaBear/BabyBear `conditionalSubtract` inlining was already present on this branch.
-
-Five interleaved A/B pairs on CPU 11 of the Ryzen 7 3700X compared `79a3ea0` with merge `770f992`, using the unchanged field-operation workloads:
-
-| Goldilocks operation | Before (ns/op) | After (ns/op) | After / before |
-| --- | ---: | ---: | ---: |
-| Add latency | 1.268 | 0.747 | 0.589 |
-| Add throughput | 0.667 | 0.341 | 0.512 |
-| Mul latency | 3.771 | 3.154 | 0.836 |
-| Mul throughput | 1.200 | 1.262 | 1.052 |
-| Inversion | 432.806 | 183.945 | 0.425 |
-| Exponentiation | 146.258 | 89.556 | 0.612 |
-
-Multiplication throughput regressed; a second five-pair run confirmed 1.180 → 1.239 ns (1.050×). The other Goldilocks rows were classified faster. Addition throughput also received `SUSPECT: below chain floor`: the current comparer selects the latency chain floor for every row, including throughput. KoalaBear addition throughput, whose implementation was unchanged, received the same flag. This flag remains a limitation of that A/B result; the harness was not changed to remove it.
-
-A separate five-pair Lean/Rust run on clean `770f992` passed all 24 result checks. Goldilocks measured 0.99× Rust's time for add latency, 1.28× for mul latency, 0.44× for inversion, and 0.87× for exponentiation; throughput ratios were 0.59× for add and 1.45× for mul. All timings include the same operations and use the same inputs in both languages. Local artifacts are in `bench/out/goldilocks-pr392-20260930/` and A/B runs `bench/out/ab/260930-135904/` and `bench/out/ab/260930-140026/`.

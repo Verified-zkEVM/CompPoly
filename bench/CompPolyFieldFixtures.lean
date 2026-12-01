@@ -6,6 +6,7 @@ Authors: Gregor Mitscha-Baude
 module
 
 public import CompPolyBench.Fields.Binary.Tower.Scalar
+public import Lean.Data.Json.FromToJson.Basic
 
 /-!
 # Field comparison inputs
