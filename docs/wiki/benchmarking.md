@@ -354,17 +354,11 @@ Recorded so they are not rediscovered. The audit and plan live in
   so the feature comes before the measurement. No prime-field `square` group
   either, deliberately: `square` is `mul x x` on every prime carrier here, and
   Plonky3 has no field-level `square` benchmark for the same reason.
-- The polynomial-basis `GF(2^64)` of `CompPoly/Fields/Binary/BF64/` and its
-  cubic extension have no group, and **cannot have one until a library bug is
-  fixed**. `BF64.instFintype` (`CompPoly/Fields/Binary/BF64/Impl.lean:391`) is
-  a closed constant whose value is a `Finset` of all `2 ^ 64` elements, and
-  Lean evaluates closed constants at module initialisation — so any executable
-  importing that module hangs before `main` runs. Elaboration never notices,
-  because the interpreter forces constants on demand, which is why the tests
-  build. Marking the instance `noncomputable` is not the fix: `Extension.Ext`
-  takes `[Fintype F]` and its operations then stop compiling, so the repair is
-  to `CompPoly/Fields/Extension/` rather than to the instance.
-- External comparisons beyond the small-field suite below remain to be added. Peers and the "on par" bar live in
+- The cubic extension `BF64.Ext3` has no group. The base field `BF64` has the
+  `fields-bf64-*` groups. Its carrier states finiteness with `Finite` and
+  `Nat.card`, not a global `Fintype` instance, so module initialisation does not
+  enumerate its `2 ^ 64` elements.
+- External comparisons beyond the field suite below remain to be added. Peers and the "on par" bar live in
   [`docs/bench-audit-2026.md` §13](../bench-audit-2026.md#13-external-comparison-targets):
   measure Plonky3 (scalar, SIMD off) for the small fields and multiplicative
   NTT, Binius for towers and the additive NTT, arkworks / gnark-crypto for

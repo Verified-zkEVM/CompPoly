@@ -6,9 +6,10 @@ for an **arbitrary monic modulus** `f` as a dense coefficient vector and proves 
 modulus stored by its lower coefficients); binomials `X^d - W` keep the ergonomic front-end
 `BinomialParams`, mapped in by `BinomialParams.toExtensionParams`.
 
-This page owns extension-field architecture. Nothing in it assumes odd characteristic, and
-its characteristic-two consumers include `BF64.Ext3`, the cubic extension of `GF(2^64)`, and
-`AesField`, the degree-eight AES polynomial presentation over `ZMod 2` (see below). The rest
+This page owns extension-field architecture. Nothing in it assumes odd characteristic. Its
+characteristic-two consumers are `BF64.Ext2` and `BF64.Ext3`, the quadratic and cubic
+extensions of `GF(2^64)`, and `AesField`, the degree-eight AES polynomial presentation over
+`ZMod 2` (see below). The rest
 of the char-2 stack — the GHASH field, the tower fields, the additive NTT — is a separate,
 independent development that predates this
 framework; see [`binary-fields-and-ntt.md`](binary-fields-and-ntt.md).
@@ -55,11 +56,12 @@ makes a cheap Frobenius and a norm-based inverse possible. See "Choosing a gener
 | Factor-degree bound | [`../../CompPoly/ToMathlib/Polynomial/Irreducible.lean`](../../CompPoly/ToMathlib/Polynomial/Irreducible.lean) | `exists_factor_natDegree_le_of_reducible` |
 | Binomial criterion | [`../../CompPoly/Fields/Extension/Binomial.lean`](../../CompPoly/Fields/Extension/Binomial.lean) | the collapse to base-field exponentiations; `irreducible_X_pow_sub_C_iff`, `irreducible_X_pow_four_sub_C_iff` |
 | Rabin certificates | [`../../CompPoly/Data/Polynomial/RabinCertificate.lean`](../../CompPoly/Data/Polynomial/RabinCertificate.lean) | kernel-checked chains for non-binomial moduli; `runChain_sound`, `irreducible_of_rabin_prime_degree`, `irreducible_of_rabin_two_prime_factors`, `irreducible_of_rabin_prime_power`, `irreducible_of_rabin_degree_six` |
-| Carrier and raw arithmetic | [`../../CompPoly/Fields/Extension/Arithmetic.lean`](../../CompPoly/Fields/Extension/Arithmetic.lean) | `ExtensionParams`, `BinomialParams` (+ `toExtensionParams`), `Ext P`, `Ext.shiftReduce`, `Ext.monomialMod`, `Ext.mul` (spec), `Ext.red` + `Ext.mulTbl` (compiled, via `@[csimp]`) |
+| Carrier and raw arithmetic | [`../../CompPoly/Fields/Extension/Arithmetic.lean`](../../CompPoly/Fields/Extension/Arithmetic.lean) | `ExtensionParams`, `BinomialParams` (+ `toExtensionParams`), `Ext P`, `Ext.shiftReduce`, `Ext.monomialMod`, `Ext.mul` (spec), `Ext.red` + `Ext.mulTbl`, Karatsuba `Ext.mulQuad` at `d = 2`, and `Ext.mulFast`, which dispatches between them (compiled, via `@[csimp]`) |
 | Polynomial specification | [`../../CompPoly/Fields/Extension/Defs.lean`](../../CompPoly/Fields/Extension/Defs.lean) | `ExtensionParams.poly`, degree/monicity, binomial correspondence |
 | Finiteness and cardinality | [`../../CompPoly/Fields/Extension/Cardinality.lean`](../../CompPoly/Fields/Extension/Cardinality.lean) | `Finite`, optional `Fintype`, cardinality certificates, `card_ext`, `nat_card_ext` |
 | Bridge and `CommRing` | [`../../CompPoly/Fields/Extension/Bridge.lean`](../../CompPoly/Fields/Extension/Bridge.lean) | `toQuot`, `toQuot_shiftReduce`, `toQuot_mul`, `instCommRing` |
-| Bijectivity and `Field` | [`../../CompPoly/Fields/Extension/Field.lean`](../../CompPoly/Fields/Extension/Field.lean) | `ringEquivQuot`, inverse correctness, `instField` |
+| Degree-two norm | [`../../CompPoly/Fields/Extension/Quadratic.lean`](../../CompPoly/Fields/Extension/Quadratic.lean) | `Ext.conjQuad`, `Ext.normQuad`, `Ext.invQuad`, `Ext.mul_conjQuad`, `Ext.mul_invQuad` |
+| Bijectivity and `Field` | [`../../CompPoly/Fields/Extension/Field.lean`](../../CompPoly/Fields/Extension/Field.lean) | `ringEquivQuot`, inverse correctness, `Ext.inv_eq_invQuad`, `Ext.fieldInv` (the norm inverse at `d = 2` in compiled code, via `@[csimp]`), `instField` |
 
 Import `CompPoly.Fields.Extension.Arithmetic` for raw presentations, coordinates and ring
 arithmetic, including the canonical inverse candidate. The raw carrier has no algebraic
@@ -68,13 +70,6 @@ for quotient correspondence and ring laws, or `Cardinality` for finite-coordinat
 `Field` requires a finite base field, a separate `Fact (Nat.card F = P.q)` certificate and
 irreducibility. The binomial criterion remains in `CompPoly.Fields.Extension.Binomial`.
 The `CompPoly.Fields.Extension` facade re-exports all six modules.
-
-`Data/Polynomial/Rabin.lean` generalizes the degree-128/GF(2) specialization
-`irreducible_of_rabin_128_passed_over_GF2` in `Fields/Binary/BF128Ghash/Basic.lean`, but does not
-yet replace it, so there are currently **two** Rabin soundness proofs in the repo. Rebasing the
-GHASH one onto `irreducible_of_rabin` is a named follow-up; until then, a fix to the argument
-needs applying in both places. Note this is about the *GHASH* development specifically —
-`BF64` does use the general pipeline, via the generated `Binary/BF64/BaseCertificate.lean`.
 
 Concrete instances live next to their base field:
 [`KoalaBear/Ext4.lean`](../../CompPoly/Fields/KoalaBear/Ext4.lean) (`X^4 - 3`),
@@ -100,13 +95,20 @@ presentation; `Ext ext3Params` has a coefficient vector of type `Vector BF64 3`.
 
 Two things about it are worth knowing when reading the rest of this page:
 
-- **The base field is not `ZMod p`.** `BF64` is a nominal carrier storing a `BitVec 64`, with carry-less
+- **The base field is not `ZMod p`.** `BF64` is a nominal carrier storing a `UInt64`, with carry-less
   multiplication, so the performance figures below — all measured over `ZMod` — do not
   characterise it.
 - **Irreducibility needs no certificate.** A cubic is irreducible exactly when it has no root,
   and a root of `y^3 + y + 1` would satisfy `a^7 = 1`; `gcd(7, 2^64 - 1) = 1` forces `a = 1`,
   which is not a root. That is a short direct argument, not the Rabin pipeline. The *base*
   modulus of `BF64` — the degree-64 one over `GF(2)` — does use the certificate pipeline.
+
+[`Binary/BF64/Ext2.lean`](../../CompPoly/Fields/Binary/BF64/Ext2.lean) adjoins a root of
+`y^2 + x·y + 1` over `GF(2^64)`, giving `GF(2^128)`. It is the field `E` of leanVM, with the
+same parameters as leanVM's `eParams`. A quadratic is irreducible exactly when it has no root.
+The substitution `y = x·t` turns a root into a solution of `t^2 + t = x⁻²`, and the absolute
+trace of `x⁻²`, which the kernel evaluates, is one. Every `t^2 + t` has trace zero, so no root
+exists. The proof follows the field-modulus lemmas of leanVM.
 
 [`Binary/Aes/Basic.lean`](../../CompPoly/Fields/Binary/Aes/Basic.lean) instantiates the same
 framework over `ZMod 2` with `X^8 + X^4 + X^3 + X + 1`. Its byte interface is separate from
@@ -151,8 +153,8 @@ homomorphism `CirclePointIndex.toPointHom`. The order proof uses a kernel-checke
 prime-power order criterion. Executable guards remain regression checks, not proof substitutes.
 
 Regenerate the certificate declaration with
-`python3 scripts/gen_mersenne31_circle_certificate.py`, or check the current declaration
-with `python3 scripts/gen_mersenne31_circle_certificate.py --check`. The script is
+`uv run --no-project --python 3.12 python scripts/gen_mersenne31_circle_certificate.py`, or check the current declaration
+with `uv run --no-project --python 3.12 python scripts/gen_mersenne31_circle_certificate.py --check`. The script is
 outside the trusted code base; the kernel checks every supplied coordinate. The
 [Fields module index](../../CompPoly/Fields/README.md) also links this API.
 
@@ -161,11 +163,53 @@ use `by decide`. `CirclePointIndex.subgroupGen logSize h` requires a proof
 `h : logSize ≤ logOrder`; out-of-range sizes are rejected instead of silently
 truncating the exponent. Coset constructors pass their existing bounds to it.
 
-`Coset` and `CircleDomain` still describe indexing shapes: arbitrary steps are allowed,
-points may repeat, and a half coset may overlap its conjugate. Their `size` counts index
-positions, not necessarily distinct points. The follow-up must specify validity conditions
-and prove coset point distinctness, disjointness of domain halves, and the corresponding
-cardinality theorems. These claims cannot be made for all current structure values.
+`CirclePointIndex.toPoint_injective` proves that different indices represent different
+points. `addOrderOf_toPoint` transfers exact orders to points, and
+`addOrderOf_subgroupGen` proves the requested order `2^logSize`, including log sizes 0 and 31.
+
+`Coset.Valid` requires the step's additive order to equal the declared size. The standard
+constructors satisfy it, as do `CanonicCoset.coset` and `CanonicCoset.halfCoset`.
+Conjugation preserves validity. For valid cosets, `indexAt_injective` and
+`pointAt_injective` prove distinctness over `Fin c.size`; `card_range_indexAt` and
+`card_range_pointAt` identify the bounded ranges' cardinalities with `c.size`.
+Arbitrary structure values need not satisfy this condition.
+
+`CircleDomain.Valid` requires a valid half coset whose bounded indices are disjoint
+from their conjugates. For a valid domain, `CircleDomain.pointAt_injective` proves
+that distinct positions below `D.size` give distinct points, and
+`CircleDomain.card_range_pointAt` gives the number of points. The same results hold
+for indices.
+
+`CanonicCoset.circleDomain_valid` proves validity at every supported log size
+from 1 through 30. `CanonicCoset.circleDomain_indexAt_left` proves that the first half
+visits the even positions of the full coset in ascending order.
+`CanonicCoset.circleDomain_indexAt_right` proves that its conjugate visits the odd
+positions in descending order. `CanonicCoset.coset_size_eq_two_mul_halfSize` states
+that the full coset has twice as many positions as the half coset.
+`CanonicCoset.range_circleDomain_pointAt` identifies the resulting set of points
+with the full coset's bounded point range. For an individual full-coset position,
+`CanonicCoset.existsUnique_circleDomain_pointAt` gives the unique matching domain position.
+
+### Circle-to-line fold
+
+For a valid circle domain, `CircleDomain.linePointAt` projects its first half onto
+distinct x-coordinates. Each corresponding y-coordinate is nonzero.
+`CircleDomain.foldCircleToLine` pairs input position `i` with `D.halfCoset.size + i`
+and returns one value per projected point in first-half order. Let $u$ be the first-half value,
+$v$ the value at the conjugate position, and $y$ the ordinate of the point of $u$. The result is
+$(u + v) + \alpha (u - v) y^{-1}$, with the inverse taken in M31.
+The inputs and challenge can belong to any M31 algebra, including matrix algebras. The challenge multiplies on the left.
+`CircleDomain.getElem_foldCircleToLine` states this formula for each output position, and
+`CircleDomain.linePointAt_def` identifies each projected point with the x-coordinate of the
+first-half point at the same position.
+
+`CircleDomain.foldCircleToLine_eval` proves that samples of $A(x) + y B(x)$ fold to
+samples of $2 (A(x) + \alpha B(x))$. The factor of two follows the unnormalized
+[STWO circle-to-line butterfly](https://github.com/starkware-libs/stwo/blob/d5a6afa9be3bea86032156401d37c079ddd3204d/crates/stwo/src/prover/backend/cpu/fri.rs#L93-L114).
+CompPoly takes values in domain traversal order. STWO stores the pairs adjacently
+in bit-reversed order, and its output is also in bit-reversed order over the line domain.
+STWO fixes the destination to the line domain of `Coset::half_odds` one log size below the
+source. CompPoly projects `D.halfCoset` instead, which is the same coset for canonical domains.
 
 ## Irreducibility: Rabin, Collapsed
 
@@ -194,10 +238,32 @@ handles this with kernel-checked certificates:
   structural recursion, so checks reduce in the kernel via GMP-accelerated `Nat` ops.
 - A whole square-and-multiply chain is **one list literal** verified by a single kernel
   reduction of `runChain`; `runChain_sound` lifts it to `X^N % f = r % f`.
+  Discharge a large chain's `runChain … = …` hypothesis with `by decide +kernel`. With
+  `by rfl`, the elaborator's `isDefEq` evaluates the chain once and the kernel evaluates it
+  again. For BF64's degree-64 modulus, the switch took `BF64/Basic.lean` from about
+  48 s to 26 s.
 - The trace condition is a chain ending at `X`; coprimality is a chain plus a Bézout
   identity `u·f + v·w = 1` on the reduced residue — no Euclidean gcd chain.
 - `irreducible_of_rabin_prime_degree` packages the test when `d` is prime (one trace, one
   coprimality check).
+- Over `GF(2)`, a polynomial is a `ℕ` bitmask.
+  [`Data/Polynomial/RabinCertificateBinary.lean`](../../CompPoly/Data/Polynomial/RabinCertificateBinary.lean)
+  checks the same chains on bitmasks, with `xor` for addition and a carry-less `clmul` for
+  multiplication. Each step is a few GMP operations instead of a walk over lists of numerals.
+  Its two condition theorems have the same shape as the list versions and feed the same
+  wrappers. `scripts/gen_rabin_certificate.py --binary` emits the data. For BF64's
+  degree-64 modulus, `BF64/Basic.lean` went from about 27 s to 3 s and the certificate data
+  module from about 5 s to 2 s.
+- For a sparse `X^n + ∑ X^e` over `GF(2)` with `2 ≤ n ≤ 1024` and `2e ≤ n` for every `e`,
+  [`Data/Polynomial/RabinCertificateBinarySparse.lean`](../../CompPoly/Data/Polynomial/RabinCertificateBinarySparse.lean)
+  needs no chain. It trades generality for cost. Its Boolean `check n es certs` recomputes
+  `X^(2^n)` by `n` squarings in the kernel, and `certs` holds only one inverse of
+  `X^(2^(n/ℓ)) + X` for each prime `ℓ ∣ n`. A proof is `irreducible_of_check (by decide +kernel)`.
+  `scripts/gen_rabin_certificate_binary_sparse.py` computes the inverses.
+- Choose between the two bitmask checkers by the modulus. Use `RabinCertificateBinarySparse` when
+  the modulus meets the limits above, because its certificate is a few cofactors instead of a
+  chain. Use `RabinCertificateBinary` for any other `GF(2)` modulus, such as a dense one, one with
+  an exponent `e > n / 2`, or one of degree above 1024.
 
 **Composite degree needs one coprimality check per prime factor**, and the prime-degree collapse
 is *unsound* there rather than merely weak. `Polynomial.irreducible_of_rabin` already quantifies
@@ -232,9 +298,7 @@ Certificate data is emitted by the untrusted generator
 [`scripts/gen_rabin_certificate.py`](../../scripts/gen_rabin_certificate.py)
 (`--lean`/`--namespace` produce a complete data module); the kernel re-checks every step.
 The KoalaBear quintic instance costs ~290 generated lines and compiles in about two
-seconds — contrast the roughly 2100 lines of per-step `BitVec` certificates the same test
-costs the GHASH polynomial (`Fields/Binary/BF128Ghash/XPowTwoPow{Mod,Gcd}Certificate.lean`),
-which predates this framework.
+seconds.
 
 ### The Field Size Enters As A Numeral
 
@@ -260,15 +324,11 @@ Both kinds of caller are served by the one form:
   `q`-parameterized statement is the same theorem, universally quantified over the spelling of the
   size, so nothing is lost; `Extension/Binomial.lean` calls the Rabin layer exactly this way.
 
-**Why there is no `Fintype.card F`-only variant.** Such a variant forces a concrete caller to cast
-each condition with `rw [hcard]`, which leaves an `Eq.mpr` transport wrapped around a certificate
-whose type carries a huge exponent (`X ^ (fieldSize ^ 6)`). A kernel replay from an empty
-environment checks a serialized and reconstructed expression graph and need not follow the
-normalization path that checking the elaborator's in-memory term took; one such transport has been
-observed to send the kernel into `Polynomial.pow → npowRec → Nat.rec`, unfolding the power one
-exponent step at a time until the deep-recursion guard fired. With a single
-numeral-parameterized form, that cast has no occasion to appear — for us, or for a downstream
-author writing their own extension, who is covered by no linter of ours.
+A criterion stated at `Fintype.card F` would make a concrete caller cast each condition with
+`rw [hcard]`. The cast leaves an `Eq.mpr` transport around a certificate whose type carries a large
+exponent, such as `X ^ (fieldSize ^ 6)`. In an earlier kernel replay, such a transport caused
+`npowRec` to unfold one exponent step at a time until the kernel hit its recursion limit.
+The numeral parameter lets concrete callers pass their certificates directly.
 
 The `_of_card` spellings that v4.33.1 and v4.34.0 shipped
 (`irreducible_of_rabin_prime_degree_of_card`, `irreducible_of_rabin_degree_six_of_card`,
@@ -284,13 +344,26 @@ documented here.
 exponent — `rw [CharTwo.sub_eq_add] at h` where `h : q ∣ X ^ 2 ^ 128 + X` — has the same problem
 and the same fix: absorb the rewrite into a statement generic in the exponent, as
 `irreducible_dvd_X_pow_add_X_iff_natDegree_dvd` does for the characteristic-two spelling, so the
-concrete caller only ever applies a term. `BF128Ghash` uses it in both directions for exactly
-that reason.
+concrete caller only ever applies a term.
 
 Passing `rfl` to recover the `Fintype.card F` statement is pinned as a regression test in
 `tests/CompPolyTests/Data/Polynomial/{Rabin,RabinCertificate,Frobenius}.lean` and
 `tests/CompPolyTests/Fields/Extension/Binomial.lean`, so a later edit cannot quietly add a
 hypothesis or shift an exponent.
+
+### KoalaBear replay history
+
+On Lean and Mathlib 4.34, the original quintic and sextic proofs hit the kernel's recursion
+limit during full dependency replay. They used `KoalaBear.Field` and its inferred field
+instance. Their defining modules compiled with the body of Mathlib's `Polynomial.instAdd`
+hidden. Replay exposed that body, letting the kernel unfold large polynomial powers through
+`npowRec`. PR #396 supplied the carrier and instances used by the certificate lemmas.
+[Review and replay procedure](https://github.com/Verified-zkEVM/CompPoly/pull/396#pullrequestreview-5393333415)
+
+Mathlib 4.36 made `Polynomial R` an abbreviation for `AddMonoidAlgebra R ℕ` and removed
+`Polynomial.instAdd`. On Lean and Mathlib 4.36, the original and explicit proofs of both
+theorems passed replay with their dependencies in an empty kernel environment.
+[Mathlib refactor](https://github.com/leanprover-community/mathlib4/pull/41981)
 
 ### Choosing a general modulus
 
@@ -349,13 +422,15 @@ That is about 60 lines.
 1. Pick a monic irreducible `f` (confirm with `scripts/gen_rabin_certificate.py`, which
    exits nonzero if `f` is reducible).
 2. Generate the certificate module:
-   `python3 scripts/gen_rabin_certificate.py --p <p> --f=<coeffs> --lean <path> --namespace <NS>`.
+   `uv run --no-project --python 3.12 python scripts/gen_rabin_certificate.py --p <p> --f=<coeffs> --lean <path> --namespace <NS>`.
 3. Write the irreducibility wrapper: `toPoly p fL = f`, `natDegree`, `f ≠ 0`, then the
-   chain/Bézout `rfl` checks and the assembly through
+   chain checks (`decide +kernel`), the Bézout checks (`rfl`), and the assembly through
    `irreducible_of_rabin_prime_degree` (prime `d`, see
    `KoalaBear/Ext5/QuinticIrreducible.lean`) or `irreducible_of_rabin_degree_six`
-   (composite `d`, see `KoalaBear/Ext6/SexticIrreducible.lean`), passing
-   `hcard : Fintype.card Field = fieldSize := ZMod.card _`. At another composite `d`, use
+   (`d = 6`, see `KoalaBear/Ext6/SexticIrreducible.lean`). The KoalaBear examples supply the carrier
+   and instances used by the certificate lemmas, as in
+   `@irreducible_of_rabin_degree_six (ZMod fieldSize) (ZMod.instField fieldSize) (ZMod.fintype fieldSize) f fieldSize (ZMod.card _) …`.
+   For other composite degrees, use
    `irreducible_of_rabin_prime_power` when `d = ℓ ^ k` — as `BF64.basePoly_irreducible`
    does at `d = 64` — `irreducible_of_rabin_two_prime_factors` at two distinct prime
    factors, or `Polynomial.irreducible_of_rabin` beyond that. Each condition then applies
@@ -384,14 +459,12 @@ invariant to maintain — the bound is *structural*, a consequence of the length
 carried alongside the data. As a result this subtree is **independent of the `CPolynomial`
 stack**: nothing under `CompPoly/Fields/Extension/` imports `CompPoly/Univariate/`.
 
-The one place a degree bound is needed on the *polynomial* side — showing that the representative
-`Ext.toQuot` picks is the canonical degree-`< d` one — is proved directly in
-[`Extension/Bridge.lean`](../../CompPoly/Fields/Extension/Bridge.lean) as `degree_repr_lt`, from
-`Polynomial.degree_sum_le` and `Polynomial.degree_C_mul_X_pow_le`. If you want the
-`CPolynomial`-side theory instead (`degreeLT`, `degreeLTEquiv` in
-[`Univariate/Linear.lean`](../../CompPoly/Univariate/Linear.lean) and
-[`Univariate/ToPoly/Degree.lean`](../../CompPoly/Univariate/ToPoly/Degree.lean)), it exists but is
-**not** wired to this framework; connecting them would be new work.
+`Ext.toQuot` picks a canonical representative of degree below `d`. The theorem `degree_repr_lt`
+in [`Extension/Bridge.lean`](../../CompPoly/Fields/Extension/Bridge.lean) proves the degree bound
+from `Polynomial.degree_sum_le` and `Polynomial.degree_C_mul_X_pow_le`.
+The separate `CPolynomial` API defines `degreeLT` in
+[`Univariate/Linear.lean`](../../CompPoly/Univariate/Linear.lean) and `degreeLTEquiv` in
+[`Univariate/ToPoly/Degree.lean`](../../CompPoly/Univariate/ToPoly/Degree.lean).
 
 `ExtensionParams` carries `d`, the modulus's lower coefficients, and a proposed base cardinality
 `q` as a *type index*. With fixed operations on the coefficient type, different parameter
@@ -449,8 +522,8 @@ in. The current instantiation over `ZMod`, however, is **not** fast. Measured wi
 For scale, a hand-written Rust degree-4 BabyBear multiply is a few nanoseconds. Do not quote
 this framework as performance-ready until the items below are done.
 
-Those numbers are with the reduction table in place. The same benchmarks with `@[csimp]` removed
-from `mul_eq_mulTbl`, i.e. running the specification directly, on the same machine:
+Those numbers are with the reduction table in place. The same benchmarks on the same machine,
+with the `@[csimp]` swap removed so that they run the specification directly:
 
 | Operation | Spec (`mul`) | Table (`mulTbl`) | Speedup |
 |---|---|---|---|
@@ -471,9 +544,10 @@ The remaining causes, in order of size:
    *Asymptotics.* `mul` — the specification — expands each product monomial through
    `monomialMod (i + j) = shiftReduce^[i+j] 1`, recomputed for every `(m, i, j)`. That is what
    keeps the correctness proof one additive lemma, and what made the compiled code roughly
-   O(d⁵). `Ext.red` now holds `X^0 … X^(2d-2) mod f`, and `Ext.mulTbl` consults it instead;
-   `mul_eq_mulTbl` is registered `@[csimp]`, so compilation is swapped while every proof still
-   refers to `Ext.mul`. That is O(d³). The remaining step to O(d²) is a schoolbook convolution
+   O(d⁵). `Ext.red` now holds `X^0 … X^(2d-2) mod f`, and `Ext.mulTbl` consults it instead.
+   The `@[csimp]` lemma `mul_eq_mulFast` swaps compilation to `Ext.mulFast`. It runs `mulTbl`
+   at degree three and above and Karatsuba at degree two. Every proof still refers to
+   `Ext.mul`. That is O(d³). The remaining step to O(d²) is a schoolbook convolution
    to length `2d - 1` folded through `red`, rather than the current triple sum, plus hoisting
    `red` out of `mulTbl` so it is computed once per `P` rather than once per multiplication.
 
@@ -499,8 +573,16 @@ The remaining causes, in order of size:
 
    The cost hinges on Frobenius being sparse, which is exactly what the modulus choice above
    buys. For a binomial with `d ∣ q - 1` it is a coordinate-wise scaling by powers of
-   `W^((q-1)/d)`; for `Ext6` it is `θ ↦ θ^2` with all-`±1` entries, since `p ≡ 2 mod 9`. Neither
-   `Ext.frobenius` nor `Ext.norm` exists yet.
+   `W^((q-1)/d)`; for `Ext6` it is `θ ↦ θ^2` with all-`±1` entries, since `p ≡ 2 mod 9`.
+
+   Degree two already has the norm inverse. There the conjugate is explicit,
+   `conj(a + b·X) = (a - b·c₁) - b·X`, so no Frobenius map is needed.
+   [`Quadratic.lean`](../../CompPoly/Fields/Extension/Quadratic.lean) proves
+   `x⁻¹ = N(x)⁻¹ · conj(x)` for any monic quadratic. It costs six base multiplications and one
+   base inverse. `Field.lean` makes the field inverse `Ext.fieldInv` run it in compiled code
+   through a `@[csimp]` lemma. That lemma lives at the field level because it needs the
+   certificates, which the raw `Ext.inv` does not have. For `d ≥ 3` neither `Ext.frobenius`
+   nor a general `Ext.norm` exists yet.
 
 None of these is hidden behind an abstraction that makes replacing it awkward, and each is
 guarded by the `#guard` regressions in

@@ -19,12 +19,14 @@ index arithmetic modulo the circle order, and the coset/domain shapes used by
 canonical circle domains.
 
 Circle points form an additive commutative group, with binary scalar multiplication.
-The STWO generator has order `2^31`, and `CirclePointIndex.toPoint` respects addition.
+The STWO generator has order `2^31`, and `CirclePointIndex.toPoint` is injective and
+respects addition. Each subgroup step has the requested exact order.
 
-Cosets and domains currently describe indexing shapes, not certified sets of distinct
-points. A follow-up must specify validity conditions and prove point distinctness,
-disjointness of domain halves, and equality of the declared size with set cardinality.
-These properties do not hold for arbitrary values of the current structures.
+`Coset.Valid` requires the step order to equal the declared size. Standard constructors
+satisfy it; valid cosets enumerate distinct indices and points and have the declared
+range cardinality. A valid circle domain has disjoint halves and enumerates distinct
+points. The canonical domain enumerates the entire canonical coset: it lists the even
+coset positions in ascending order, then the odd positions in descending order.
 -/
 
 public section
@@ -121,6 +123,19 @@ theorem conjugate_x (p : Point) : (-p).x = p.x := by rfl
 /-- Conjugation negates the y-coordinate. -/
 @[simp]
 theorem conjugate_y (p : Point) : (-p).y = -p.y := by rfl
+
+/-- Circle points with the same x-coordinate are equal or conjugate. -/
+theorem eq_or_eq_neg_of_x_eq {p q : Point} (hx : p.x = q.x) : p = q ∨ p = -q := by
+  have hp := p.onCircle
+  have hq := q.onCircle
+  change p.x ^ 2 + p.y ^ 2 = 1 at hp
+  change q.x ^ 2 + q.y ^ 2 = 1 at hq
+  rw [hx] at hp
+  have hy : p.y ^ 2 = q.y ^ 2 := add_left_cancel (hp.trans hq.symm)
+  rcases sq_eq_sq_iff_eq_or_eq_neg.mp hy with h | h
+  · exact Or.inl (Point.ext hx h)
+  · exact Or.inr (Point.ext (hx.trans (Point.conjugate_x q).symm)
+      (h.trans (Point.conjugate_y q).symm))
 
 /-- The antipode negates the x-coordinate. -/
 @[simp]
@@ -229,7 +244,8 @@ private theorem checkDoublings_sound (qs : List (Field × Field)) (p : Point)
       exact h.2
     simpa only [List.length_cons, pow_succ, mul_smul, two_nsmul] using ih (p + p) hnext
 
--- Regenerate with `python3 scripts/gen_mersenne31_circle_certificate.py`.
+-- Regenerate with
+-- `uv run --no-project --python 3.12 python scripts/gen_mersenne31_circle_certificate.py`.
 private def generatorDoublings : List (Field × Field) :=
   [(7, 777079998), (97, 141701737), (18817, 1720333214),
    (708158977, 683185920), (334835419, 1444967316), (2042371533, 1362265296),
@@ -347,6 +363,42 @@ def toPointHom : CirclePointIndex →+ Point where
 @[simp]
 theorem toPointHom_apply (i : CirclePointIndex) : toPointHom i = toPoint i := by rfl
 
+/-- Different circle indices represent different points. -/
+theorem toPoint_injective : Function.Injective toPoint := by
+  intro i j hij
+  apply ZMod.val_injective
+  apply nsmul_injOn_Iio_addOrderOf (x := Circle.generator)
+    (by simpa only [Set.mem_Iio, addOrderOf_generator] using i.val_lt)
+    (by simpa only [Set.mem_Iio, addOrderOf_generator] using j.val_lt)
+  simpa only [toPoint_def] using hij
+
+/-- Equality of interpreted points is exactly equality of their indices. -/
+@[simp]
+theorem toPoint_inj {i j : CirclePointIndex} : toPoint i = toPoint j ↔ i = j :=
+  toPoint_injective.eq_iff
+
+/-- Interpreting an index preserves its additive order. -/
+theorem addOrderOf_toPoint (i : CirclePointIndex) :
+    addOrderOf (toPoint i) = addOrderOf i :=
+  addOrderOf_injective toPointHom toPoint_injective i
+
+/-- The subgroup step has the requested exact order, including log sizes zero and 31. -/
+theorem addOrderOf_subgroupGen (n : Nat) (h : n ≤ logOrder) :
+    addOrderOf (subgroupGen n h) = 2 ^ n := by
+  rw [subgroupGen_eq, ZMod.addOrderOf_coe _ (by decide : order ≠ 0)]
+  have hmul : order = 2 ^ n * 2 ^ (logOrder - n) := by
+    rw [← pow_add, Nat.add_sub_of_le h]
+  have hdvd : 2 ^ (logOrder - n) ∣ order := by
+    rw [hmul]
+    exact dvd_mul_left _ _
+  rw [Nat.gcd_eq_right hdvd, hmul, Nat.mul_div_cancel _ (pow_pos (by decide) _)]
+
+/-- The subgroup step for size `2^n` is twice the step for size `2^(n + 1)`. -/
+theorem subgroupGen_double (n : Nat) (h : n + 1 ≤ logOrder) :
+    subgroupGen n (Nat.le_of_succ_le h) = 2 * subgroupGen (n + 1) h := by
+  simp only [subgroupGen_eq, Nat.cast_pow, Nat.cast_ofNat]
+  rw [show logOrder - n = (logOrder - (n + 1)) + 1 by omega, pow_succ']
+
 /-- Negating an index conjugates its circle point. -/
 @[simp]
 theorem toPoint_neg (i : CirclePointIndex) : toPoint (-i) = -toPoint i :=
@@ -371,9 +423,9 @@ theorem subgroupGen_logOrder (h : logOrder ≤ logOrder) :
 
 end CirclePointIndex
 
-/-- An indexing shape with a fixed additive step, not a certified coset of distinct points.
+/-- An indexing shape with a fixed additive step.
 No relation between `stepSize` and `logSize` is required; a zero step is allowed.
-Validity conditions and distinctness/cardinality theorems are deferred to a follow-up. -/
+`Coset.Valid` supplies the exact-order condition for distinctness and cardinality. -/
 structure Coset where
   initialIndex : CirclePointIndex
   stepSize : CirclePointIndex
@@ -458,6 +510,62 @@ def pointAt (c : Coset) (i : Nat) : Point :=
 theorem pointAt_def (c : Coset) (i : Nat) :
     c.pointAt i = CirclePointIndex.toPoint (c.indexAt i) := by rfl
 
+/-- The step has exactly as many distinct multiples as the declared coset size. -/
+def Valid (c : Coset) : Prop := addOrderOf c.stepSize = c.size
+
+/-- Validity is an exact-order condition on the step, independent of the initial index. -/
+theorem valid_iff (c : Coset) : c.Valid ↔ addOrderOf c.stepSize = c.size := by rfl
+
+/-- The standard constructor uses a step of the requested order. -/
+theorem new_valid (i : CirclePointIndex) (n : Nat) (h : n ≤ logOrder) :
+    (new i n h).Valid := by
+  rw [valid_iff, new_stepSize, size_eq, new_logSize]
+  exact CirclePointIndex.addOrderOf_subgroupGen n h
+
+/-- The subgroup constructor has a step of the declared order. -/
+theorem subgroup_valid (n : Nat) (h : n ≤ logOrder) : (subgroup n h).Valid := by
+  rw [subgroup_eq]
+  exact new_valid _ _ _
+
+/-- The odds constructor has a step of the declared order. -/
+theorem odds_valid (n : Nat) (h : n + 1 ≤ logOrder) : (odds n h).Valid := by
+  rw [odds_eq]
+  exact new_valid _ _ _
+
+/-- The half-odds constructor has a step of the declared order. -/
+theorem halfOdds_valid (n : Nat) (h : n + 2 ≤ logOrder) : (halfOdds n h).Valid := by
+  rw [halfOdds_eq]
+  exact new_valid _ _ _
+
+/-- Valid cosets enumerate distinct indices within their declared size. -/
+theorem indexAt_injective (c : Coset) (hc : c.Valid) :
+    Function.Injective (fun i : Fin c.size => c.indexAt i.val) := by
+  intro i j hij
+  apply Fin.ext
+  have horder := (valid_iff c).mp hc
+  apply nsmul_injOn_Iio_addOrderOf (x := c.stepSize)
+    (by simpa only [Set.mem_Iio, horder] using i.isLt)
+    (by simpa only [Set.mem_Iio, horder] using j.isLt)
+  simpa only [indexAt_eq, add_right_inj, nsmul_eq_mul, mul_comm] using hij
+
+/-- Valid cosets enumerate distinct circle points within their declared size. -/
+theorem pointAt_injective (c : Coset) (hc : c.Valid) :
+    Function.Injective (fun i : Fin c.size => c.pointAt i.val) := by
+  intro i j hij
+  apply c.indexAt_injective hc
+  apply CirclePointIndex.toPoint_injective
+  simpa only [pointAt_def] using hij
+
+/-- The bounded index range of a valid coset has its declared cardinality. -/
+theorem card_range_indexAt (c : Coset) (hc : c.Valid) :
+    Nat.card (Set.range (fun i : Fin c.size => c.indexAt i.val)) = c.size := by
+  simpa only [Nat.card_fin] using Nat.card_range_of_injective (c.indexAt_injective hc)
+
+/-- The bounded point range of a valid coset has its declared cardinality. -/
+theorem card_range_pointAt (c : Coset) (hc : c.Valid) :
+    Nat.card (Set.range (fun i : Fin c.size => c.pointAt i.val)) = c.size := by
+  simpa only [Nat.card_fin] using Nat.card_range_of_injective (c.pointAt_injective hc)
+
 /-- The conjugate coset `-initial - <step>`. -/
 def conjugate (c : Coset) : Coset where
   initialIndex := -c.initialIndex
@@ -489,6 +597,11 @@ theorem conjugate_initialIndex (c : Coset) :
 @[simp]
 theorem conjugate_stepSize (c : Coset) : c.conjugate.stepSize = -c.stepSize := by rfl
 
+/-- Conjugation preserves the exact-order condition. -/
+@[simp]
+theorem conjugate_valid_iff (c : Coset) : c.conjugate.Valid ↔ c.Valid := by
+  simp only [valid_iff, conjugate_stepSize, addOrderOf_neg, size_eq, conjugate_logSize]
+
 /-- Each conjugate-coset index is the negation of the corresponding original index. -/
 @[simp]
 theorem conjugate_indexAt (c : Coset) (i : Nat) :
@@ -500,7 +613,7 @@ end Coset
 
 /-- A domain indexing shape: a half coset followed by its conjugate.
 The halves need not be disjoint, and either half may contain repeated points.
-A follow-up must impose validity conditions before identifying `size` with cardinality. -/
+`CircleDomain.Valid` gives the conditions for distinctness and cardinality. -/
 structure CircleDomain where
   halfCoset : Coset
 
@@ -573,6 +686,56 @@ theorem indexAt_right (D : CircleDomain) (i : Nat) :
     D.indexAt (D.halfCoset.size + i) = -D.halfCoset.indexAt i := by
   rw [indexAt_of_le D _ (Nat.le_add_right _ _), Nat.add_sub_cancel_left]
 
+/-- The half coset has exact step order and shares no bounded index with its conjugate. -/
+def Valid (D : CircleDomain) : Prop :=
+  D.halfCoset.Valid ∧ ∀ i j : Fin D.halfCoset.size,
+    D.halfCoset.indexAt i.val ≠ -D.halfCoset.indexAt j.val
+
+/-- Domain validity separates exact order within each half from disjointness across halves. -/
+theorem valid_iff (D : CircleDomain) : D.Valid ↔ D.halfCoset.Valid ∧
+    ∀ i j : Fin D.halfCoset.size, D.halfCoset.indexAt i.val ≠ -D.halfCoset.indexAt j.val :=
+  Iff.rfl
+
+/-- A valid domain visits each bounded index only once. -/
+theorem indexAt_injective (D : CircleDomain) (hD : D.Valid) :
+    Function.Injective (fun i : Fin D.size => D.indexAt i.val) := by
+  intro i j hij
+  have hi := i.isLt
+  have hj := j.isLt
+  have hs := size_eq_two_mul_halfSize D
+  change D.indexAt i.val = D.indexAt j.val at hij
+  have inj := D.halfCoset.indexAt_injective hD.1
+  apply Fin.ext
+  by_cases il : i.val < D.halfCoset.size <;> by_cases jl : j.val < D.halfCoset.size
+  · rw [indexAt_left _ _ il, indexAt_left _ _ jl] at hij
+    exact congrArg (Fin.val (n := D.halfCoset.size)) (inj (a₁ := ⟨_, il⟩) (a₂ := ⟨_, jl⟩) hij)
+  · rw [indexAt_left _ _ il, indexAt_of_le _ _ (by omega)] at hij
+    exact (hD.2 ⟨_, il⟩ ⟨_, by omega⟩ hij).elim
+  · rw [indexAt_of_le _ _ (by omega : D.halfCoset.size ≤ i.val), indexAt_left _ _ jl] at hij
+    exact (hD.2 ⟨_, jl⟩ ⟨_, by omega⟩ hij.symm).elim
+  · rw [indexAt_of_le _ _ (by omega : D.halfCoset.size ≤ i.val),
+      indexAt_of_le _ _ (by omega : D.halfCoset.size ≤ j.val), neg_inj] at hij
+    have he := congrArg Fin.val (inj
+      (a₁ := ⟨i.val - D.halfCoset.size, by omega⟩)
+      (a₂ := ⟨j.val - D.halfCoset.size, by omega⟩) hij)
+    change i.val - D.halfCoset.size = j.val - D.halfCoset.size at he
+    omega
+
+/-- A valid domain visits each bounded circle point only once. -/
+theorem pointAt_injective (D : CircleDomain) (hD : D.Valid) :
+    Function.Injective (fun i : Fin D.size => D.pointAt i.val) :=
+  CirclePointIndex.toPoint_injective.comp (D.indexAt_injective hD)
+
+/-- The bounded index range of a valid domain has its declared cardinality. -/
+theorem card_range_indexAt (D : CircleDomain) (hD : D.Valid) :
+    Nat.card (Set.range (fun i : Fin D.size => D.indexAt i.val)) = D.size := by
+  simpa only [Nat.card_fin] using Nat.card_range_of_injective (D.indexAt_injective hD)
+
+/-- The bounded point range of a valid domain has its declared cardinality. -/
+theorem card_range_pointAt (D : CircleDomain) (hD : D.Valid) :
+    Nat.card (Set.range (fun i : Fin D.size => D.pointAt i.val)) = D.size := by
+  simpa only [Nat.card_fin] using Nat.card_range_of_injective (D.pointAt_injective hD)
+
 end CircleDomain
 
 /-- A canonical STWO coset `G_{2n} + <G_n>` for `1 ≤ logSize < logOrder`. -/
@@ -607,6 +770,16 @@ theorem halfCoset_eq (c : CanonicCoset) :
       have hBound := c.logSize_succ_le_logOrder
       omega) := by rfl
 
+/-- The full canonical coset has a step of the declared order. -/
+theorem coset_valid (c : CanonicCoset) : c.coset.Valid := by
+  rw [coset_eq]
+  exact Coset.odds_valid _ _
+
+/-- The canonical half coset has a step of the declared order. -/
+theorem halfCoset_valid (c : CanonicCoset) : c.halfCoset.Valid := by
+  rw [halfCoset_eq]
+  exact Coset.halfOdds_valid _ _
+
 /-- The canonical circle domain with the same log size. -/
 def circleDomain (c : CanonicCoset) : CircleDomain :=
   CircleDomain.new c.halfCoset
@@ -627,6 +800,118 @@ theorem circleDomain_logSize (c : CanonicCoset) : c.circleDomain.logSize = c.log
 @[simp]
 theorem circleDomain_size (c : CanonicCoset) : c.circleDomain.size = 2 ^ c.logSize := by
   rw [CircleDomain.size_eq, circleDomain_logSize]
+
+/-- The full canonical coset advances by twice its initial index. -/
+private theorem step_eq (c : CanonicCoset) : c.coset.stepSize = 2 * c.coset.initialIndex :=
+  CirclePointIndex.subgroupGen_double c.logSize c.logSize_succ_le_logOrder
+
+/-- The half coset starts at the full coset’s initial index and takes double steps. -/
+private theorem half_parameters (c : CanonicCoset) :
+    c.halfCoset.initialIndex = c.coset.initialIndex ∧
+      c.halfCoset.stepSize = 2 * c.coset.stepSize := by
+  obtain ⟨n, hn, hb⟩ := c
+  cases n with
+  | zero => omega
+  | succ n => exact ⟨rfl, CirclePointIndex.subgroupGen_double n (by omega)⟩
+
+/-- The full canonical coset has twice as many positions as the half coset. -/
+theorem coset_size_eq_two_mul_halfSize (c : CanonicCoset) :
+    c.coset.size = 2 * c.halfCoset.size := by
+  calc
+    c.coset.size = c.circleDomain.size := (circleDomain_size c).symm
+    _ = _ := CircleDomain.size_eq_two_mul_halfSize _
+
+/-- Half-coset position `i` visits full-coset position `2 * i`. -/
+private theorem half_indexAt (c : CanonicCoset) (i : Nat) :
+    c.halfCoset.indexAt i = c.coset.indexAt (2 * i) := by
+  simp only [Coset.indexAt_eq, (half_parameters c).1, (half_parameters c).2,
+    Nat.cast_mul, Nat.cast_ofNat]
+  ring
+
+/-- Conjugating the half coset visits the odd full-coset positions in descending order. -/
+private theorem neg_half_indexAt (c : CanonicCoset) (i : Fin c.halfCoset.size) :
+    -c.halfCoset.indexAt i.val = c.coset.indexAt (c.coset.size - (2 * i.val + 1)) := by
+  have hi := i.isLt
+  have hs := coset_size_eq_two_mul_halfSize c
+  have hz := addOrderOf_nsmul_eq_zero c.coset.stepSize
+  rw [show addOrderOf c.coset.stepSize = c.coset.size from c.coset_valid, nsmul_eq_mul,
+    mul_comm] at hz
+  rw [half_indexAt, Coset.indexAt_eq, Coset.indexAt_eq, Nat.cast_sub (by omega)]
+  simp only [Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one]
+  rw [mul_sub, hz, step_eq]
+  ring
+
+/-- The first half of the canonical domain visits the even full-coset positions in
+ascending order. -/
+theorem circleDomain_indexAt_left (c : CanonicCoset) (i : Nat) (hi : i < c.halfCoset.size) :
+    c.circleDomain.indexAt i = c.coset.indexAt (2 * i) :=
+  (CircleDomain.indexAt_left _ _ hi).trans (half_indexAt c i)
+
+/-- The conjugate half of the canonical domain visits the odd full-coset positions in
+descending order. -/
+theorem circleDomain_indexAt_right (c : CanonicCoset) (i : Nat) (hi : i < c.halfCoset.size) :
+    c.circleDomain.indexAt (c.halfCoset.size + i) =
+      c.coset.indexAt (c.coset.size - (2 * i + 1)) :=
+  (CircleDomain.indexAt_right _ _).trans (neg_half_indexAt c ⟨i, hi⟩)
+
+/-- The canonical half coset and its conjugate occupy disjoint full-coset positions. -/
+theorem circleDomain_valid (c : CanonicCoset) : c.circleDomain.Valid := by
+  refine ⟨c.halfCoset_valid, ?_⟩
+  change ∀ i j : Fin c.halfCoset.size, c.halfCoset.indexAt i.val ≠ -c.halfCoset.indexAt j.val
+  intro i j hij
+  rw [half_indexAt, neg_half_indexAt] at hij
+  have hs := coset_size_eq_two_mul_halfSize c
+  have hi := i.isLt
+  have hj := j.isLt
+  have he := congrArg Fin.val (c.coset.indexAt_injective c.coset_valid
+    (a₁ := ⟨2 * i.val, by omega⟩) (a₂ := ⟨c.coset.size - (2 * j.val + 1), by omega⟩) hij)
+  change 2 * i.val = c.coset.size - (2 * j.val + 1) at he
+  omega
+
+/-- Traversing the canonical domain covers exactly the bounded full-coset indices. -/
+theorem range_circleDomain_indexAt (c : CanonicCoset) :
+    Set.range (fun i : Fin c.circleDomain.size => c.circleDomain.indexAt i.val) =
+      Set.range (fun i : Fin c.coset.size => c.coset.indexAt i.val) := by
+  have hs := coset_size_eq_two_mul_halfSize c
+  have hd : c.circleDomain.size = 2 * c.halfCoset.size := CircleDomain.size_eq_two_mul_halfSize _
+  ext x
+  constructor
+  · rintro ⟨i, rfl⟩
+    have hi := i.isLt
+    by_cases h : i.val < c.halfCoset.size
+    · exact ⟨⟨_, by omega⟩, (c.circleDomain_indexAt_left _ h).symm⟩
+    · let j : Fin c.halfCoset.size := ⟨i.val - c.halfCoset.size, by omega⟩
+      have he : c.halfCoset.size + j.val = i.val := by dsimp [j]; omega
+      exact ⟨⟨_, by have hj := j.isLt; omega⟩,
+        (c.circleDomain_indexAt_right _ j.isLt).symm.trans (congrArg _ he)⟩
+  · rintro ⟨i, rfl⟩
+    have hi := i.isLt
+    by_cases h : i.val % 2 = 0
+    · refine ⟨⟨i.val / 2, by omega⟩, ?_⟩
+      exact (c.circleDomain_indexAt_left (i.val / 2) (by omega)).trans
+        (congrArg c.coset.indexAt (by omega))
+    · let j : Fin c.halfCoset.size := ⟨(c.coset.size - 1 - i.val) / 2, by omega⟩
+      have he : c.coset.size - (2 * j.val + 1) = i.val := by dsimp [j]; omega
+      exact ⟨⟨_, by have hj := j.isLt; omega⟩,
+        (c.circleDomain_indexAt_right _ j.isLt).trans (congrArg _ he)⟩
+
+/-- The canonical domain and its full coset enumerate the same circle points. -/
+theorem range_circleDomain_pointAt (c : CanonicCoset) :
+    Set.range (fun i : Fin c.circleDomain.size => c.circleDomain.pointAt i.val) =
+      Set.range (fun i : Fin c.coset.size => c.coset.pointAt i.val) := by
+  simpa only [← Set.range_comp, Function.comp_def, CircleDomain.pointAt_def, Coset.pointAt_def]
+    using congrArg (Set.image CirclePointIndex.toPoint) c.range_circleDomain_indexAt
+
+/-- Each point of the full canonical coset occurs at a unique bounded domain position. -/
+theorem existsUnique_circleDomain_pointAt (c : CanonicCoset) (j : Fin c.coset.size) :
+    ∃! i : Fin c.circleDomain.size, c.circleDomain.pointAt i.val = c.coset.pointAt j.val := by
+  have hj : c.coset.pointAt j.val ∈ Set.range (fun i : Fin c.circleDomain.size =>
+      c.circleDomain.pointAt i.val) := by
+    rw [c.range_circleDomain_pointAt]
+    exact ⟨j, rfl⟩
+  obtain ⟨i, hi⟩ := hj
+  exact ⟨i, hi, fun _ hk =>
+    c.circleDomain.pointAt_injective c.circleDomain_valid (hk.trans hi.symm)⟩
 
 end CanonicCoset
 

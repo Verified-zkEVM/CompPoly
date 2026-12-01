@@ -194,18 +194,19 @@ its rows there.
 |---|---|---|---|---|
 | `Ext.mul`, O(d³) → O(d²) | `fields-extension-{koalabear-ext4,babybear-ext4,koalabear-ext5,koalabear-ext6}-mul` | `CompPoly/Fields/Extension/Arithmetic.lean` (`mulTbl`, `red`) | `mul_eq_mulTbl` (`@[csimp]`), `toQuot_mul` in `CompPoly/Fields/Extension/Bridge.lean` | first loop run (`docs/bench-audit-2026.md` §12.9): `Fin.foldl` sums and an O(d²) table kept, net ~2× at d=4; the O(d²) convolution lost to a constant that is not arithmetic, so the next step is the runtime instance construction on this path, then the convolution again. Single-row groups: the build and the cross-binary digest are the only gates |
 | Base-field arithmetic | `fields-{koalabear,babybear,mersenne31,goldilocks}-{mul,add,inv,pow}`, `fields-{bn254,bls12-381,bls12-377}-{mul,add}`, `fields-secp256k1-{scalar,base}-{mul,add}` | `CompPoly/Fields/Montgomery/Native32Field.lean`, `CompPoly/Fields/Goldilocks/Fast.lean`, `CompPoly/Fields/Mersenne31/Fast.lean`, `CompPoly/Fields/Montgomery/Native64x4Mul.lean` | `toField_*`, `ringEquiv`, `instField` | two to four digest-cross-checked rows per group; the best-behaved targets |
-| Four-limb inversion | `fields-mont64x8-{bn254,bls12-381,bls12-377,secp256k1-scalar,secp256k1-base}-inv` | `CompPoly/Fields/Montgomery/Native64x4InvDefs.lean` | `invGcdRaw_eq_inv` and its bounds chain in `CompPoly/Fields/Montgomery/Native64x4Inv.lean` | three algorithms in one group, one digest class |
+| Four-limb inversion | `fields-mont64x4-{bn254,bls12-381,bls12-377,secp256k1-scalar,secp256k1-base}-inv` | `CompPoly/Fields/Montgomery/Native64x4InvDefs.lean` | `invGcdRaw_eq_inv` and its bounds chain in `CompPoly/Fields/Montgomery/Native64x4Inv.lean` | three algorithms in one group, one digest class |
 | Many-polynomial evaluation | `univariate-many-one-point-koalabear`, `univariate-dense-*` | `CompPoly/Univariate/ManyEval/Basic.lean`, `CompPoly/Univariate/Raw/Ops.lean` | `evalManyHorner_eq_map_eval`, `evalManySharedPowers_eq_map_eval`, `eval₂_horner_eq_eval₂` | plain array loops with short refinement proofs |
-| Tower scalar arithmetic | `fields-tower-bt{8,64,128}-{mul,square,inv}` | `CompPoly/Fields/Binary/Tower/FastDefs.lean` | `mul64T_eq_mul64`, `inv64T_eq_inv64`, `toConcrete_*` in `CompPoly/Fields/Binary/Tower/Fast.lean` | matched scalar workloads against Binius; separate `mul32T`/`mul64T` inline trials at `1aa011e` produced no `faster` verdicts; `mul64T` made 64-bit multiplication latency 5.1% slower, so neither was retained |
+| Raw multiplication | `univariate-raw-mul-short-*`, `univariate-raw-mul-balanced-*`, `univariate-mul-crossover-*` | `CompPoly/Univariate/Raw/Ops.lean` (`mulRawFast`) | `mulRaw_eq_mulRawFast` (`@[csimp]`) | first loop run (#422, for #419): the loop computes each output entry as one sum and reads the inputs with proved indices. It does `p.size * q.size` multiplications and as many additions. With a short factor on either side, that count is linear in the stored length of the long factor. Next: the inner `Nat.fold` counts down, so every term recomputes its index from the remaining count. Each sum also starts from `0`, so every entry does one addition `0 + x`. Seed each sum with its first product to remove it |
+| Tower scalar arithmetic | `fields-tower-bt{8,64}-mul`, `fields-tower-bt64-inv-word`, `fields-tower-bt128-{mul,inv}` | `CompPoly/Fields/Binary/Tower/FastDefs.lean` | `mul64T_eq_mul64`, `inv64T_eq_inv64`, `toConcrete_*` in `CompPoly/Fields/Binary/Tower/Fast.lean` | table twins already close to optimal; low headroom |
 | Additive NTT | `additive-ntt-btf3-l2-r2`, `additive-ntt-btf3-l4-r2`, `additive-ntt-btf4-l7-r2` | `CompPoly/Fields/Binary/AdditiveNTT/Impl.lean` | `computableAdditiveNTTFast_eq_computableAdditiveNTT` | the `btf4` group is fast-only; rely on the build |
 | NTTFast stages | `ntt-{koalabear,babybear}-l{8,10,12,14,16}`, `ntt-plan-koalabear` | `CompPoly/Univariate/NTTFast/Plan.lean` | `CompPoly/Univariate/NTTFast/Correctness/Pipeline.lean` | largest surface and largest proof burden; last |
 
 Prerequisites rather than loop iterations, because a definition is missing
 before any optimisation applies: `Ext` over the Montgomery carrier (no
 `Fintype (FastField _)` instance), an Itoh-Tsujii inverse (no `Ext.frobenius` or
-`Ext.norm`), `clMul` from issue #129 (no group measures `carryLessMul`, and the
-`GF(2^64)` groups are blocked by the `Fintype BF64` hang described in
-[`benchmarking.md`](benchmarking.md)), and polynomial `pow` (no group).
+`Ext.norm`), `clMul` from issue #129 (no group measures `carryLessMul` directly; the
+`fields-bf64-*` groups time it only inside the `GF(2^64)` specification rows),
+and polynomial `pow` (no group).
 
 ## Stop condition
 

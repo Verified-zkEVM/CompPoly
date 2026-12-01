@@ -21,7 +21,7 @@ package CompPoly where
   -- prioritize it when resolving toolchains for downstream projects.
   fixedToolchain := true
 
-require "leanprover-community" / mathlib @ git "v4.35.0"
+require "leanprover-community" / mathlib @ git "v4.36.0"
 
 @[default_target]
 lean_lib CompPoly where
@@ -50,10 +50,18 @@ lean_exe CompPolyBench where
 lean_exe CompPolyFieldFixtures where
   srcDir := "bench"
 
-/-- Kernel-level axiom / `sorry` accounting with a committed regression baseline
-(`scripts/axiom_baseline.json`). Runtime-imports the built CompPoly oleans, so run it
-after `lake build`. See `scripts/AxiomSweep.lean`. -/
+/-- Kernel-level axiom / `sorry` accounting; `--check` fails on any `sorry` or non-standard
+axiom. Runtime-imports the built CompPoly oleans, so run it after `lake build`. See
+`scripts/AxiomSweep.lean`. -/
 lean_exe axiomsweep where
   srcDir := "scripts"
   root := `AxiomSweep
+  supportInterpreter := true
+
+/-- Re-checks every declaration under the CompPoly and CompPolyTests roots in the kernel, so
+one added without kernel checking fails. Run after `lake build` and `lake test`. See
+`scripts/KernelReplay.lean`. -/
+lean_exe kernelreplay where
+  srcDir := "scripts"
+  root := `KernelReplay
   supportInterpreter := true
