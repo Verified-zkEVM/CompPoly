@@ -79,10 +79,9 @@ CI mapping. Run the commands for each type of change in your PR:
 | Benchmark | `lake build CompPolyBench`, then `lake exe CompPolyBench --medium --validate-only` |
 | Documentation | `uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py` |
 
-If `CompPoly.lean` changes, commit the regenerated file with the source changes. If you
-intentionally add or close a `sorry`, refresh the axiom baseline with
-`lake exe axiomsweep --update-baseline` and commit the diff. The axiom sweep never accepts
-native-compiler trust in the baseline.
+If `CompPoly.lean` changes, commit the regenerated file with the source changes.
+`lake exe axiomsweep --check` fails on any `sorry` and on any axiom beyond `propext`,
+`Classical.choice` and `Quot.sound`, so a PR that merges leaves none behind.
 
 ## Performance Contributions
 
@@ -253,8 +252,7 @@ the contribution:
 * The problem, the change, and its purpose.
 * How the change differs from the previous behavior.
 * The headline declarations, with their hypotheses when a reader needs them to judge the claim.
-* The `sorry` admissions that the PR adds or closes, and any change to
-  `scripts/axiom_baseline.json`.
+* The `sorry` admissions that the PR closes.
 * The validation commands that you ran and their results. Identify checks that you did not run.
 * Renamed or removed declarations and the affected callers.
 * Related issues, such as `Closes #123`, and overlapping PRs.
