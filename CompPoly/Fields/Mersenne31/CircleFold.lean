@@ -20,6 +20,27 @@ public section
 
 namespace Mersenne31.Circle
 
+/-- Unnormalized inverse butterfly at a base-field coordinate, with the challenge on the left. -/
+def foldPair {R : Type*} [Ring R] [Algebra Field R] (α : R) (t : Field) (u v : R) : R :=
+  (u + v) + α * ((u - v) * algebraMap Field R t⁻¹)
+
+/-- The entrywise formula for arbitrary evaluations at opposite coordinates. -/
+theorem foldPair_def {R : Type*} [Ring R] [Algebra Field R] (α : R) (t : Field) (u v : R) :
+    foldPair α t u v = (u + v) + α * ((u - v) * algebraMap Field R t⁻¹) := by rfl
+
+/-- The butterfly recovers the even and odd components, both scaled by two. -/
+theorem foldPair_eval {R : Type*} [Ring R] [Algebra Field R] (α a b : R) (t : Field)
+    (ht : t ≠ 0) : foldPair α t (a + algebraMap Field R t * b) (a + algebraMap Field R (-t) * b) =
+      2 * (a + α * b) := by
+  have hinv : algebraMap Field R t * algebraMap Field R t⁻¹ = 1 := by
+    rw [← map_mul, mul_inv_cancel₀ ht, map_one]
+  have hcancel : (algebraMap Field R t * b) * algebraMap Field R t⁻¹ = b := by
+    rw [mul_assoc, ← Algebra.commutes t⁻¹ b, ← mul_assoc, hinv, one_mul]
+  simp only [foldPair, map_neg]
+  calc
+    _ = 2 * (a + α * ((algebraMap Field R t * b) * algebraMap Field R t⁻¹)) := by noncomm_ring
+    _ = _ := by rw [hcancel]
+
 namespace CircleDomain
 
 /-- The projected line domain, in first-half traversal order. -/
@@ -73,7 +94,7 @@ def foldCircleToLine {R : Type*} [Ring R] [Algebra Field R] (D : CircleDomain)
     let u := values[i.val]'(by omega)
     let v := values[D.halfCoset.size + i.val]'(by omega)
     let y := (D.halfCoset.pointAt i.val).y
-    (u + v) + α * ((u - v) * algebraMap Field R y⁻¹)
+    foldPair α y u v
 
 /-- Each folded value combines the first-half value at position `i` with its conjugate value
 at position `D.halfCoset.size + i`, dividing their difference by the first-half ordinate. -/
@@ -86,7 +107,7 @@ theorem getElem_foldCircleToLine {R : Type*} [Ring R] [Algebra Field R] (D : Cir
         α * ((values[i]'(by have := D.size_eq_two_mul_halfSize; omega) -
             values[D.halfCoset.size + i]'(by have := D.size_eq_two_mul_halfSize; omega)) *
           algebraMap Field R (D.halfCoset.pointAt i).y⁻¹) := by
-  simp only [foldCircleToLine, Vector.getElem_ofFn]
+  simp only [foldCircleToLine, foldPair, Vector.getElem_ofFn]
 
 /-- Folding evaluations of $A(x) + y B(x)$ gives evaluations of $2 (A(x) + \alpha B(x))$.
 Taking `A` and `B` to be polynomial evaluations gives the polynomial fold identity. -/
@@ -103,18 +124,9 @@ theorem foldCircleToLine_eval {R : Type*} [Ring R] [Algebra Field R] (D : Circle
     rw [pointAt_def, indexAt_left D k hk, ← Coset.pointAt_def]
   have hr : D.pointAt (D.halfCoset.size + k) = -p := by
     rw [pointAt_def, indexAt_right, CirclePointIndex.toPoint_neg, ← Coset.pointAt_def]
-  have hy := D.halfPoint_y_ne_zero hD ⟨k, hk⟩
-  have hinv : algebraMap Field R p.y * algebraMap Field R p.y⁻¹ = 1 := by
-    rw [← map_mul, mul_inv_cancel₀ hy, map_one]
-  simp only [foldCircleToLine, Vector.getElem_ofFn, hl, hr, Point.conjugate_x,
-    Point.conjugate_y, map_neg, linePointAt]
-  change (_ + _ + α * ((_ - _) * algebraMap Field R p.y⁻¹)) = 2 * (A p.x + α * B p.x)
-  have hcancel : (algebraMap Field R p.y * B p.x) * algebraMap Field R p.y⁻¹ = B p.x := by
-    rw [mul_assoc, ← Algebra.commutes p.y⁻¹ (B p.x), ← mul_assoc, hinv, one_mul]
-  calc
-    _ = 2 * (A p.x + α * ((algebraMap Field R p.y * B p.x) * algebraMap Field R p.y⁻¹)) := by
-      noncomm_ring
-    _ = _ := by rw [hcancel]
+  simpa only [foldCircleToLine, Vector.getElem_ofFn, hl, hr, Point.conjugate_x,
+    Point.conjugate_y, linePointAt] using
+    foldPair_eval α (A p.x) (B p.x) p.y (D.halfPoint_y_ne_zero hD ⟨k, hk⟩)
 
 end CircleDomain
 
