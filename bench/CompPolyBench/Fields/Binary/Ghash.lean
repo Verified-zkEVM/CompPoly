@@ -21,13 +21,12 @@ covers the whole pool, whatever the calibration chooses, and the row reports 64 
 per iteration. A median includes the pass loop, the operand lookups, the result array and the
 sink.
 
-Each group has two rows on the same pool: the specification `ConcreteBF128Ghash`, and the
-two-limb carrier `BF128Ghash.Fast.FastBF128Ghash`. Both checksums are the full
-polynomial-basis value of every result, so the group checksum cross-checks the two
-implementations. The timed sinks differ: the specification row reads the low 64 bits of a
-128-bit bignum, and the fast row reads `x.lo`. The difference is about 2 ns per operation:
-under 1% of a specification multiplication, squaring or inversion, and about 4% of a
-specification addition.
+Each group has two rows on the same pool: the field type `ConcreteBF128Ghash`, whose
+compiled operations run on the two-limb kernel, and the kernel
+`BF128Ghash.Fast.FastBF128Ghash` called directly. Both checksums are the full
+polynomial-basis value of every result, so the group checksum cross-checks the two. Both timed
+sinks read the low limb. Reading the field element through `toBitVec` instead would build a
+128-bit bignum, which costs more than an addition.
 -/
 
 public section
@@ -40,8 +39,8 @@ namespace CompPolyBench
 swapped limbs differ. -/
 private def checksumBF128Ghash (x : ConcreteBF128Ghash) : Nat := x.toBitVec.toNat
 
-/-- Timed sink of a GHASH element: its low 64 bits. -/
-private def sinkBF128Ghash (x : ConcreteBF128Ghash) : UInt64 := x.toBitVec.toNat.toUInt64
+/-- Timed sink of a GHASH element: its low limb, read without building a bignum. -/
+private def sinkBF128Ghash (x : ConcreteBF128Ghash) : UInt64 := x.toFast.lo
 
 /-- Checksum of a two-limb GHASH element: its full polynomial-basis value, as for
 `checksumBF128Ghash`. -/

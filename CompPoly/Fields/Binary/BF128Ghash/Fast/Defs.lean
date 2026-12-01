@@ -72,6 +72,10 @@ open BinaryField
 
 /-! ## The two-limb carrier -/
 
+-- The derived instances are exposed so that `decide +kernel` can compare concrete elements of
+-- `BF128Ghash.ConcreteBF128Ghash`, which stores this structure.
+@[expose] section
+
 /-- An element of `GF(2)[X] / (X^128 + X^7 + X^2 + X + 1)` in the polynomial basis, as two
 limbs: `lo` holds the coefficients of `X^0` to `X^63`, and `hi` those of `X^64` to
 `X^127`. -/
@@ -81,6 +85,8 @@ structure FastBF128Ghash where
   /-- The coefficients of `X^64` to `X^127`. -/
   hi : UInt64
   deriving DecidableEq, Inhabited, Repr
+
+end
 
 namespace FastBF128Ghash
 

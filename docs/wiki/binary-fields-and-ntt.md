@@ -131,9 +131,9 @@ The GHASH model lives under `Binary/BF128Ghash/`.
 Use this area when the task is specifically about `GF(2^128)`, GHASH, or the
 certificate-based proof strategy for binary-field arithmetic.
 
-`BF128Ghash.ConcreteBF128Ghash` is a nominal carrier. Use `BF128Ghash.ofBitVec` to construct
-elements and `.toBitVec` to recover polynomial-basis coordinates: bit `i` denotes the coefficient
-of `X^i`. These maps form `BF128Ghash.equivBitVec`; there is no implicit conversion to raw words
+`BF128Ghash.ConcreteBF128Ghash` is a nominal carrier that stores two `UInt64` limbs. Use
+`BF128Ghash.ofBitVec` to construct elements and `.toBitVec` to recover polynomial-basis
+coordinates: bit `i` denotes the coefficient of `X^i`. These maps form `BF128Ghash.equivBitVec`; there is no implicit conversion to raw words
 or the 128-bit binary tower. A field numeral such as `(2 : ConcreteBF128Ghash)` is zero, whereas
 `ofBitVec (2#128)` denotes `X`. This coordinate interface does not specify a byte or wire format.
 
@@ -202,36 +202,42 @@ The modules split runtime code from proofs:
 
 #### Compiled code
 
-`ConcreteBF128Ghash` keeps its bit-vector definitions for proofs, and compiled code runs the
-two-limb kernel. `Arithmetic` declares `mul_eq_mulFast`, `square_eq_squareFast` and
-`invItohTsujii_eq_invFast` as `@[csimp]` lemmas. Each replaces a specification operation
-by the kernel operation between `toFast` and `ofFast`. The compiler applies a `@[csimp]`
-lemma only to code compiled while the lemma is in scope, so a lemma declared in a downstream
-module would miss the definitions that `Arithmetic` has already compiled. In `Arithmetic`,
-`mul_eq_mulFast` precedes the `Mul` instance, `square_eq_squareFast` precedes `powTwoPow`,
-and `invItohTsujii_eq_invFast` precedes the `Inv` instance. Modules that import
-`Arithmetic`, including `Impl`, `Bytes` and `Aes.Ghash`, see the lemmas too.
+`ConcreteBF128Ghash` stores the two limbs of a `FastBF128Ghash`: `ofFast` is its constructor
+and `toFast` its projection. The compiler represents a structure with one field by that field.
+An element is therefore one object with two machine words, and `toFast` and `ofFast` cost
+nothing. `ConcreteBF128Ghash.toBitVec` and `ofBitVec` are definitions that convert to and from
+a `BitVec 128`, and `toBitVec_ofBitVec`, `ofBitVec_toBitVec`, `toNat_toBitVec`,
+`toFast_ofBitVec`, `toBitVec_add` and `toFast_mul` relate the two views.
 
-The conversions are bignum operations and cost more than the kernel. In a scratch benchmark on
-an Apple silicon Mac, over the 64-element pool of the GHASH benchmark groups, `toFast` took
-about 3.5 times and `ofFast` about 8 times as long as the kernel product. `toFast` reads
-the high limb `n >>> 64` with `BinaryField.lowWord`, which goes through `Nat.toUSize` when the value
-is below `2 ^ 64` on a 64-bit platform. With GMP, `Nat.toUInt64` on a natural number in
-`[2 ^ 63, 2 ^ 64)` builds temporary big integers, and `Nat.toUSize` reads the word directly.
-`lowWord` checks the bound because the runtime without GMP asserts it, so the low limb of a
-128-bit word still goes through `Nat.toUInt64`. `lowWord_eq` proves that `lowWord` is
-`Nat.toUInt64`. `ofFast` builds the word as `lo ^^^ hi <<< 64`. No other formulation improved
-its scratch timing by more than 2%.
+The specification operations stay on bit vectors, and compiled code runs the two-limb kernel
+on the stored limbs. Addition is limbwise exclusive-or. `Arithmetic` declares
+`mul_eq_mulFast`, `square_eq_squareFast`, `powTwoPow_eq_powTwoPowFast` and
+`invItohTsujii_eq_invFast` as `@[csimp]` lemmas, and `Impl` declares `npow_eq_npowFast`. Each
+replaces a specification operation by the kernel operation on `toFast`. The compiler applies a
+`@[csimp]` lemma only to code compiled while the lemma is in scope, so a lemma declared in a
+downstream module would miss the definitions that have already been compiled. In
+`Arithmetic`, `mul_eq_mulFast` precedes the `Mul` instance, `square_eq_squareFast` precedes
+`powTwoPow`, `powTwoPow_eq_powTwoPowFast` precedes `invItohTsujii`, and
+`invItohTsujii_eq_invFast` precedes the `Inv` instance. In `Impl`, natural powers are the
+named `BF128Ghash.npow` (still `npowBinRec`), `npow_eq_npowFast` precedes the `Ring` instance,
+and the `Field` instance sets `zpow := zpowRec` over `npow`. Modules that import `Arithmetic`,
+including `Impl`, `Bytes` and `Aes.Ghash`, see the lemmas too.
 
-Addition stays a single exclusive-or of the bit-vector words. Converting to limbs and back
-costs more than that exclusive-or.
+A `BitVec 128` is a heap bignum at runtime. A carrier that stored one would convert to limbs
+and back on every compiled operation, and those conversions cost more than the kernel.
+
+The `Field` instance proves `zpow_neg'` with `BF128Ghash.zpowRec_negSucc` rather than `rfl`.
+With `rfl`, the kernel check of that field did not finish in two minutes. The lemma states the
+equation for an arbitrary `Inv`, so its own `rfl` proof never meets `invItohTsujii`.
+`Fast.Defs` exposes the derived `DecidableEq` of `FastBF128Ghash`, so `decide +kernel`
+still compares concrete elements, as in `AesField.ghashRoot_relation`.
 
 [`Routing/Check`](../../tests/CompPolyTests/Fields/Binary/BF128Ghash/Routing/Check.lean)
 walks the compiled IR of the definitions in `Routing/Downstream`, a module that imports only
 `Impl`. They include generic `@[specialize]` folds instantiated at `ConcreteBF128Ghash`. The
-test fails if one of them reaches the specification's bit-vector kernels or misses its
-kernel (`squareFast` for squares), or if addition calls anything but `Nat.xor`. It covers
-those definitions only, not every call site.
+test fails if one of them reaches a specification operation, `toBitVec`, `ofBitVec` or any
+`BitVec` declaration, or misses its kernel (`squareFast` for squares and
+`FastBF128Ghash.npowGo` for powers). It covers those definitions only, not every call site.
 
 ## Polynomial-Basis GF(2^64) Surface
 
