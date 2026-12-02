@@ -36,6 +36,9 @@ def command(args, cwd=ROOT):
 
 
 BUILD_RECORD = ROOT / ".lake/build/field-bench-build.json"
+# Timed runs compile Lean's C output for the build CPU, like Rust's `-C target-cpu=native`
+# (see lakefile.lean). Validation keeps the default build CI already has.
+LAKE_NATIVE = ["-Knative=true"]
 EXECUTABLES = (".lake/build/bin/CompPolyBench", ".lake/build/bin/CompPolyFieldFixtures",
                "bench/rust/target/release/comppoly-field-bench")
 
@@ -44,7 +47,7 @@ def file_hash(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def build_context():
+def build_context(lake_options):
     # Include untracked sources and file contents: a dirty boolean is insufficient.
     paths = subprocess.check_output(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT
@@ -62,6 +65,7 @@ def build_context():
         "lean_version": command(["lake", "env", "lean", "--version"]),
         "rust_version": command(["rustc", "--version"], ROOT / "bench/rust"),
         "rustflags": os.environ.get("RUSTFLAGS", ""),
+        "lake_options": lake_options,
         "build_environment": {k: v for k, v in sorted(os.environ.items())
                               if k.startswith(("RUST", "CARGO", "LEAN", "LAKE"))
                               or k in ("CC", "CXX", "CFLAGS", "CXXFLAGS", "LDFLAGS", "PATH")},
@@ -79,8 +83,8 @@ def verify_build(record, context):
         raise ValueError("benchmark build does not match sources, toolchains, flags, CPU, or binaries")
 
 
-def prepare_build(skip):
-    context = build_context()
+def prepare_build(skip, lake_options):
+    context = build_context(lake_options)
     if skip:
         try:
             record = json.loads(BUILD_RECORD.read_text())
@@ -90,9 +94,9 @@ def prepare_build(skip):
         return record
     # A failed/interrupted build must not leave a valid-looking old record.
     BUILD_RECORD.unlink(missing_ok=True)
-    subprocess.run(["lake", "build", "CompPolyBench", "CompPolyFieldFixtures"], cwd=ROOT, check=True)
+    subprocess.run(["lake", "build", *lake_options, "CompPolyBench", "CompPolyFieldFixtures"], cwd=ROOT, check=True)
     subprocess.run(["cargo", "build", "--release", "--locked", "-j", "1"], cwd=ROOT / "bench/rust", check=True)
-    if build_context() != context:
+    if build_context(lake_options) != context:
         raise SystemExit("Sources or build settings changed during the build; rerun before measuring.")
     record = {"context": context, "executables": executable_hashes()}
     temporary = BUILD_RECORD.with_suffix(".tmp")
@@ -154,11 +158,11 @@ def report(out, measurements, manifest, fields, expected):
     lines += ["### Machine and method", "",
               f"- **CPU:** {manifest['cpu_model']}; {manifest['logical_cpus']} logical CPUs. Both runners pinned to logical CPU {manifest['cpu']}, sequentially, with one thread (SMT siblings: {manifest['smt_siblings']}).",
               f"- **Memory:** {manifest['memory_gib']:.1f} GiB. **OS:** {manifest['os']}; kernel {manifest['kernel']} ({manifest['architecture']}).",
-              f"- **Toolchains:** {manifest['lean_version']}; {manifest['rust_version']}; Plonky3 0.4.2, arkworks 0.5.0, and Binius 0.2.0 (revision `{manifest['binius_revision']}`). Rust release, LTO, one codegen unit; RUSTFLAGS={manifest['rustflags']!r}.",
+              f"- **Toolchains:** {manifest['lean_version']}; {manifest['rust_version']}; Plonky3 0.4.2, arkworks 0.5.0, and Binius 0.2.0 (revision `{manifest['binius_revision']}`). Rust release, LTO, one codegen unit; RUSTFLAGS={manifest['rustflags']!r}. Lean built with `lake build {' '.join(manifest['build']['context']['lake_options'])}`, which compiles its C output with `-march=native`.",
               f"- **Source:** `{manifest['commit']}`; tracked files dirty: {manifest['dirty']}. Fixture SHA-256: `{manifest['fixture_sha256']}`.",
               f"- **Sampling:** {len(measurements)} paired runs, alternating Lean/Rust order; each case uses 50 ms warmup and 20 samples targeting 1 ms each. All {len(expected)} untimed result digests agree with Lean; prime-field groups also check their reference implementations.",
               "- **Workloads:** small-prime add/mul use 1,280 operations per batch; BN254 add/mul use 320. Small-prime throughput uses a ten-lane ring and nine final combining operations; BN254 uses two independent chains, four rounds unrolled, with the same fixed operand as latency and one final combining operation. This configuration was selected manually on Rust and fixed identically in Lean. Combining operations are outside the batch divisor, matching Lean. Inv/exp use 64 dependent steps of `inv(x + b)` / `(x + b)^0x5A5A5A5A`, so their times include one add per step. Only the final batch result is consumed. BN254 inversion uses CompPoly’s checked binary-GCD implementation and arkworks’ inverse.",
-              "- **Binary workloads:** Fan–Paar tower coefficients in little-endian bytes, with the same basis on both sides. Multiplication uses 64 dependent steps or two independent 32-step chains plus one final multiply (excluded from the divisor). Squaring uses 63 dependent squares, unrolled seven at a time; 63 is not a whole Frobenius cycle at any selected size. Inversion uses 64 steps of `inv(x XOR b)`, including the XOR. Only the final batch result is consumed. Scalar Binius field types are used, with supported CPU instructions enabled; there is no explicit packed-SIMD workload.",
+              "- **Binary workloads:** Fan–Paar tower coefficients in little-endian bytes, with the same basis on both sides. Multiplication uses 64 dependent steps or two independent 32-step chains plus one final multiply (excluded from the divisor). Squaring uses 63 dependent squares, unrolled seven at a time; 63 is not a whole Frobenius cycle at any selected size. Inversion uses 64 steps of `inv(x XOR b)`, including the XOR. Only the final batch result is consumed. Scalar Binius field types are used; with GFNI available, Binius runs 64- and 128-bit multiplication, squaring and inversion through its GFNI AES-isomorphic kernels, while its 8-bit scalar path is a lookup table on every CPU. There is no explicit packed-SIMD workload on either side.",
               f"- **CPU instruction support:** {', '.join(manifest['cpu_features'])}. The archived Binius tower library is pinned because Binius64 uses different field representations.",
               "- **Shared host:** other jobs may contend for the CPU, SMT sibling, caches, or boost budget. These are observations under load, not isolated-machine speed claims.", ""]
     (out / "report.md").write_text("\n".join(lines))
@@ -186,7 +190,8 @@ def main():
     os.environ.setdefault("RUSTFLAGS", "-C target-cpu=native")
     out = (args.out_dir or ROOT / "bench/out" / time.strftime(f"fields-{args.suite}-%Y%m%d-%H%M%S")).resolve()
     out.mkdir(parents=True, exist_ok=False)
-    build = prepare_build(args.skip_build)
+    lake_options = [] if args.validate_only else LAKE_NATIVE
+    build = prepare_build(args.skip_build, lake_options)
     fixtures = out / "fixtures.jsonl"
     exported = [json.loads(line) for line in command(
         [str(ROOT / ".lake/build/bin/CompPolyFieldFixtures")]).splitlines()]
@@ -217,7 +222,7 @@ def main():
 
     compare(run("lean", "validation", True), run("rust", "validation", True))
     print(f"All {len(expected)} cases: Lean/Rust checksums and operation counts agree.", flush=True)
-    verify_build(build, build_context())
+    verify_build(build, build_context(lake_options))
     if args.validate_only:
         return
     lock = tomllib.loads((ROOT / "bench/rust/Cargo.lock").read_text())
@@ -225,7 +230,7 @@ def main():
     cpu_flags = next(line.split(":", 1)[1].split() for line in Path("/proc/cpuinfo").read_text().splitlines() if line.startswith("flags"))
     manifest = {
         "binius_revision": binius["source"].split("#")[1],
-        "cpu_features": [f for f in ("sse2", "ssse3", "sse4_1", "avx", "avx2", "pclmulqdq", "gfni", "avx512f") if f in cpu_flags],
+        "cpu_features": [f for f in ("sse4_1", "avx2", "bmi2", "adx", "pclmulqdq", "vpclmulqdq", "gfni", "avx512f", "avx512ifma") if f in cpu_flags],
         "suite": args.suite,
         "commit": build["context"]["commit"],
         "dirty": build["context"]["dirty"],
@@ -250,7 +255,7 @@ def main():
             pair[language] = run(language, f"run-{i+1}", False)
         compare(pair["lean"], pair["rust"])
         measurements.append(pair)
-    verify_build(build, build_context())
+    verify_build(build, build_context(lake_options))
     manifest["load_end"] = os.getloadavg()
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     report(out, measurements, manifest, fields, expected)

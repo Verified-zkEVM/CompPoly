@@ -20,6 +20,10 @@ package CompPoly where
   -- A CompPoly release only supports the toolchain it was built with, so let Lake
   -- prioritize it when resolving toolchains for downstream projects.
   fixedToolchain := true
+  -- `lake build -Knative=true` compiles Lean's C output for the build machine's CPU, as
+  -- `-C target-cpu=native` does for Rust. `scripts/bench-fields.py` builds this way for timed
+  -- runs, so both sides of the Lean/Rust field comparison use the same instruction set.
+  moreLeancArgs := if get_config? native == some "true" then #["-march=native"] else #[]
 
 require "leanprover-community" / mathlib @ git "v4.36.0"
 
