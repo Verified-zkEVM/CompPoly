@@ -277,7 +277,7 @@ A field operation is one or two nanoseconds and the harness floor is about
 combinators in `bench/CompPolyBench/Harness/Chain.lean` perform it `workUnits` times
 per iteration instead, and the report divides, giving the **per-unit** cost.
 Two chain shapes are reported, named as Plonky3 names them: *latency*, where
-each operation depends on the last, and *throughput*, with parallel accumulators (two for BN254, ten for other fields).
+each operation depends on the last, and *throughput*, with parallel accumulators (two for BN254 and the binary fields, ten for the others).
 
 Three properties of those combinators are load-bearing, and the obvious
 alternative is measurably wrong in each case:

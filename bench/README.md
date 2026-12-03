@@ -198,7 +198,7 @@ in different places, and named as Plonky3 names them:
 
 - **latency** — each operation depends on the last, so the pipeline cannot
   overlap two;
-- **throughput** — parallel accumulators: two for BN254, ten for other fields.
+- **throughput** — parallel accumulators: two for BN254 and the binary fields, ten for the others.
 
 Every row of a group must agree on `workUnits`, because the count describes the
 *problem* and not the implementation; a group whose rows disagree fails the
@@ -324,7 +324,7 @@ group is caught rather than silently dropped.
 
 ## Rust field comparison
 
-Run `python3 scripts/bench-fields.py --suite all --cpu 0` from the repository root on Linux. Choose an available logical CPU: the driver pins itself and both runners there, builds with one job, and runs Lean and Rust sequentially. It validates matching result digests and operation counts before five paired timing runs in alternating order. `--validate-only` skips timing; `--skip-build` requires a matching build record from a previous driver run.
+Run `python3 scripts/bench-fields.py --suite all --cpu 0` from the repository root on Linux. Choose an available logical CPU: the driver pins itself and both runners there, builds Rust with one job, and runs Lean and Rust sequentially. It validates matching result digests and operation counts before five paired timing runs in alternating order. `--validate-only` skips timing; `--skip-build` requires a matching build record from a previous driver run.
 
 | Suite | Selected fields and operations | Rust library |
 | --- | --- | --- |
@@ -341,7 +341,7 @@ Each run creates an ignored `bench/out/fields-*` directory containing exact fixt
 
 `CompPolyFieldFixtures` exports pools in `field-coordinates-le-v1` format with an explicit `basis`. Prime-field operands use `canonical-integer`: fixed-width little-endian integers in `[0, p)`, with the modulus supplied separately. Binary operands use `fan-paar-tower`: little-endian tower coefficients in 1, 8, or 16 bytes, or `ghash-polynomial`: the 16-byte little-endian polynomial-basis word, whose bit `i` is the coefficient of `X^i` modulo `X^128 + X^7 + X^2 + X + 1`. Both have an empty modulus array. These coordinates are not characteristic-two field numerals. Rust checks the encoding, basis, width, field identity, and workload parameters before decoding. The full coordinate word contributes to the untimed checksum, including both limbs at 128 bits.
 
-BN254 here means the **scalar** field with modulus `21888242871839275222246405745257275088548364400416034343698204186575808495617`, matching `ark_bn254::Fr`, not `Fq`. This common prime and canonical integer representation establish the correspondence. Future binary-field comparisons must additionally establish a basis mapping; equal bit patterns alone do not establish that correspondence.
+BN254 here means the **scalar** field with modulus `21888242871839275222246405745257275088548364400416034343698204186575808495617`, matching `ark_bn254::Fr`, not `Fq`. This common prime and canonical integer representation establish the correspondence. A binary field also needs the same basis on both sides, since equal bit patterns in different bases are different elements; matching digests over whole multiplication chains check it.
 
 ### Workloads
 

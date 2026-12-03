@@ -236,7 +236,7 @@ against recursive (`CompPoly/Fields/Binary/Tower/FastDefs.lean`).
 the recursive definitions' floor, so the documented headroom is low. *Peer:*
 Binius, packed off.
 
-The scalar rows below record the historical workloads at the listed commits. The matched Binius suite now uses different chains and fast-row names; these old times are not current baselines.
+The scalar rows below come from earlier workloads at the listed commits. The `fields-tower-bt{8,64,128}-{mul,square,inv}` groups time the chains matched with Binius under different row names, so these times are not baselines for them.
 
 | Group | Row | Shape | Median | Per unit | Spread | Best at |
 |---|---|---|---:|---:|---:|---|
