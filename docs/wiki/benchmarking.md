@@ -81,7 +81,7 @@ Three ways to get timings: **Actions → Benchmarks → Run workflow** with a pr
 and optional group list; a `/bench` comment on a PR from a repo member,
 optionally followed by a group list; or automatically on a PR touching
 `bench/**`, since a change to the harness itself should be measured. Results
-arrive as a PR comment and an artifact. Fork PR runs publish the report in the Actions summary and artifact without attempting a comment with their read-only token. Ordinary PR comments do not cancel active benchmark jobs; concurrency applies only after the benchmark job's comment filter.
+arrive as a PR comment and an artifact.
 
 One thing the canary needs: it compares timed totals, so under `--validate-only`
 it would pass vacuously against a zero floor. `runTimed` therefore takes a
@@ -367,13 +367,7 @@ Recorded so they are not rediscovered. The audit and plan live in
 
 ## Fields against Rust
 
-`python3 scripts/bench-fields.py --suite all --cpu 0` compares selected Lean groups with pinned Rust libraries; [the benchmark README](../../bench/README.md#rust-field-comparison) has the workloads, inputs and pinned versions. `--suite small-prime` covers KoalaBear, Mersenne31, and Goldilocks against Plonky3; `--suite large-prime` covers BN254 scalar add/mul latency and throughput, plus inv/exp latency, against arkworks. `--suite binary` covers 8-, 64-, and 128-bit Fan–Paar tower mul latency/throughput and square/inv latency against pinned Binius, and the same for the 128-bit GHASH field against pinned Binius64. `all` selects 40 cases. The default suite is `small-prime`. Choose an available logical CPU; both executables run sequentially on it.
-
-The driver exports fixed-width little-endian coordinate byte inputs with an explicit basis from Lean and checks cross-language result digests and operation counts before timing. BN254 is explicitly matched to arkworks `Fr` by its modulus. Input decoding and canonical result checks are outside timing.
-
-Five paired runs alternate executable order. The output directory under `bench/out/` contains two compact tables in `report.md`, raw samples, exact inputs, and machine/toolchain metadata. Tables report the median of run medians and the median absolute deviation between runs. These are same-machine library comparisons, not historical regression comparisons; other workloads on the host can affect them.
-
-`--validate-only` skips timing, and CI uses it with `--suite all` on every PR. `--skip-build` requires a matching build record from a previous driver run.
+`scripts/bench-fields.py` compares the fast Lean field kernels with pinned Rust libraries on matched inputs; [the benchmark README](../../bench/README.md#rust-field-comparison) has the command, suites, workloads and pinned versions. Its tables report the median of run medians and the median absolute deviation between runs. They are same-machine library comparisons, not regression baselines: measure a change to a Lean kernel with `./scripts/bench-ab.sh`, as [`autoresearch.md`](autoresearch.md) describes.
 
 ### Four-limb kernel layout
 

@@ -198,7 +198,7 @@ in different places, and named as Plonky3 names them:
 
 - **latency** — each operation depends on the last, so the pipeline cannot
   overlap two;
-- **throughput** — parallel accumulators: two for BN254 and the binary fields, ten for the others.
+- **throughput** — independent accumulators, so it can.
 
 Every row of a group must agree on `workUnits`, because the count describes the
 *problem* and not the implementation; a group whose rows disagree fails the
