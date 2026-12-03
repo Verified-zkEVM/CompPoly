@@ -43,7 +43,7 @@ fn square_chain<F: Copy>(square: impl Fn(F) -> F + Copy, mut x: F) -> F {
 
 /// One field's operations, passed as known functions so every chain inlines them.
 #[inline(always)]
-fn run_field<F: BenchValue>(
+fn run_field<F: BenchValue + Copy>(
     fixture: &Fixture,
     validate_only: bool,
     xs: Vec<F>,

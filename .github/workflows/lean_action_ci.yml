@@ -205,7 +205,7 @@ jobs:
         env:
           LEAN_NUM_THREADS: "1"
         run: |
-          ulimit -v 4194304
+          ulimit -v 8388608
           ulimit -c 0
           timeout --kill-after=5s 30s .lake/build/bin/CompPolyNativeSmoke
       - name: Axiom sweep
