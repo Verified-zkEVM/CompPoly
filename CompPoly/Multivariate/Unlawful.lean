@@ -169,6 +169,10 @@ instance [Add R] : Add (Unlawful n R) := ⟨add⟩
 protected lemma grind_add_skip [Add R] {p₁ p₂ : Unlawful n R} :
     p₁ + p₂ = p₁.mergeWith (fun _ c₁ c₂ ↦ c₁ + c₂) p₂ := rfl
 
+/-- Addition of `Unlawful` polynomials is commutative when coefficient addition is. -/
+protected lemma add_comm [AddCommMagma R] (p₁ p₂ : Unlawful n R) : p₁ + p₂ = p₂ + p₁ :=
+  ExtTreeMap.mergeWith_of_comm ⟨add_comm⟩
+
 /-- Add a single monomial-coefficient term to a polynomial. -/
 def addMonoR [Add R] (p : Unlawful n R) (term : MonoR n R) : Unlawful n R :=
   p + .ofList [term]
@@ -184,11 +188,14 @@ lemma mul₀_zero [Zero R] [BEq R] [LawfulBEq R] [Mul R] {t : MonoR n R} : mul�
   unfold mul₀
   grind
 
-/-- Polynomial multiplication using a nested fold (distributive law). -/
+/-- Polynomial multiplication using a nested fold (distributive law).
+
+`p₁ + p₂` iterates over the entries of `p₂`, so both additions keep the growing accumulator on
+the left and merge each per-term map into it. -/
 def mul [Mul R] [Add R] [Zero R] [BEq R] [LawfulBEq R] (p₁ p₂ : Unlawful n R) : Unlawful n R :=
   p₁.foldl (init := 0)
     fun p m₁ c₁ ↦
-      (p₂.foldl (init := 0) fun p' m₂ c₂ ↦ {(m₁ + m₂, c₁ * c₂)} + p') + p
+      p + (p₂.foldl (init := 0) fun p' m₂ c₂ ↦ p' + {(m₁ + m₂, c₁ * c₂)})
 
 instance [BEq R] [LawfulBEq R] [Mul R] [Add R] [Zero R] : Mul (Unlawful n R) := ⟨mul⟩
 

@@ -108,6 +108,7 @@ instance. Dumping the stored Montgomery word would be faster and wrong.
 | `Goldilocks.Fast.Field` | `CompPoly/Fields/Goldilocks/Bytes.lean` | `toBytes_ofField` |
 | `Mersenne31.Fast.Field` | `CompPoly/Fields/Mersenne31/Bytes.lean` | `toBytes_ofField` |
 | `FastBT128` against `ConcreteBTField 7` | `CompPoly/Fields/Binary/Tower/Bytes.lean` | `toByteArray_toConcrete` |
+| `FastBF128Ghash` against `ConcreteBF128Ghash` | `CompPoly/Fields/Binary/BF128Ghash/Fast/Bytes.lean` | `toByteArray_toConcrete` |
 
 Every `ZMod p` gets its instances from `CompPoly/Data/Bytes/CanonicalNat.lean` at once, so the
 spec fields need no per-field module.
@@ -116,9 +117,11 @@ spec fields need no per-field module.
 
 A binary field element is a bit pattern relative to a basis, and the basis is part of the type.
 `AesField` and level three of the binary tower both have 256 elements and different bases;
-`ConcreteBF128Ghash` and `FastBT128` likewise at 128 bits. Each instance encodes the bit pattern
+`ConcreteBF128Ghash` and `FastBT128` likewise at 128 bits. `FastBF128Ghash` shares the basis of
+`ConcreteBF128Ghash`, so the two encode the same element identically. Each instance encodes the bit pattern
 of its own declared basis, little-endian, and documents the modulus polynomial
 (`CompPoly/Fields/Binary/BF64/Bytes.lean`, `CompPoly/Fields/Binary/BF128Ghash/Bytes.lean`,
+`CompPoly/Fields/Binary/BF128Ghash/Fast/Bytes.lean`,
 `CompPoly/Fields/Binary/Aes/Bytes.lean`, `CompPoly/Fields/Binary/Tower/Bytes.lean`). There is
 no cross-presentation conversion in the serialization layer; the explicit ring homomorphisms
 such as `AesField.toGhash` remain the only sanctioned path. GCM's big-endian, bit-reflected

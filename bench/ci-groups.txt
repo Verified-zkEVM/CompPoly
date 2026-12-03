@@ -38,6 +38,7 @@ multivariate-dense-koalabear
 multivariate-sparse-koalabear
 multilinear-coeff-koalabear
 multilinear-hypercube-koalabear
+multilinear-lagrange-basis-koalabear
 multilinear-many-mle-koalabear
 bivariate-full-koalabear
 bivariate-divlinear-koalabear-y32
@@ -48,6 +49,15 @@ guruswami-sudan-filtered-core-small-koalabear
 additive-ntt-btf3-l2-r2
 additive-ntt-btf3-l4-r2
 additive-ntt-btf4-l7-r2
+fields-ghash-bf128-mul
+fields-ghash-bf128-inv
+fields-ghash-bf128-square
+fields-ghash-bf128-add
+fields-bf64-mul
+fields-bf64-add
+fields-bf64-square
+fields-bf64-inv
+fields-bf64-pow
 fields-tower-bt128-mul
 fields-tower-bt128-inv
 fields-tower-bt128-coeff-eval
@@ -55,11 +65,14 @@ fields-extension-koalabear-ext4-mul
 fields-extension-koalabear-ext4-inv
 fields-extension-babybear-ext4-mul
 fields-extension-babybear-ext4-inv
-fields-mont64x8-bn254-inv
-fields-mont64x8-bls12-381-inv
-fields-mont64x8-bls12-377-inv
-fields-mont64x8-secp256k1-scalar-inv
-fields-mont64x8-secp256k1-base-inv
+fields-extension-bf64-ext2-mul
+fields-extension-bf64-ext2-sq
+fields-extension-bf64-ext2-inv
+fields-mont64x4-bn254-inv
+fields-mont64x4-bls12-381-inv
+fields-mont64x4-bls12-377-inv
+fields-mont64x4-secp256k1-scalar-inv
+fields-mont64x4-secp256k1-base-inv
 fields-goldilocks-mul
 fields-goldilocks-inv
 fields-koalabear-mul
@@ -70,11 +83,17 @@ fields-babybear-mul
 fields-mersenne31-mul
 fields-bn254-mul
 fields-bn254-add
+fields-bn254-inv
+fields-bn254-pow
 fields-secp256k1-scalar-mul
 fields-secp256k1-base-mul
 fields-tower-bt8-mul
+fields-tower-bt8-square
+fields-tower-bt8-inv
 fields-tower-bt64-mul
+fields-tower-bt64-square
 fields-tower-bt64-inv
+fields-tower-bt128-square
 ntt-koalabear-l12
 ntt-babybear-l12
 ntt-plan-koalabear
@@ -85,11 +104,12 @@ univariate-interp-coset-koalabear-l12
 univariate-barycentric-koalabear-l8
 univariate-mul-crossover-64
 univariate-mul-crossover-256
-fields-bn254-add
-fields-bn254-inv
-fields-bn254-pow
-
-fields-tower-bt8-square
-fields-tower-bt8-inv
-fields-tower-bt64-square
-fields-tower-bt128-square
+# Raw multiplication. 64 is the middle of the short-factor sweep, and 1024 is
+# its largest size. At 1024, a quadratic-time product with a short right factor
+# is more than 100 times slower than the same product with the factor on the
+# left, so the timing report shows such a regression. The balanced groups run
+# the `ZMod` and `Int` coefficient types.
+univariate-raw-mul-short-koalabear-64
+univariate-raw-mul-short-koalabear-1024
+univariate-raw-mul-balanced-bn254-64
+univariate-raw-mul-balanced-int-64

@@ -18,9 +18,9 @@ impl BenchValue for Fr {
     }
 
     fn sink(self) -> u64 {
-        // Same low/high 32-bit Montgomery words as Lean's eight-limb sink.
+        // Same low and high Montgomery words as Lean's four-limb sink.
         // No conversion out of Montgomery form or serialization during timing.
-        (self.0 .0[0] & 0xffff_ffff) ^ (self.0 .0[3] >> 32)
+        self.0 .0[0] ^ self.0 .0[3]
     }
 }
 
