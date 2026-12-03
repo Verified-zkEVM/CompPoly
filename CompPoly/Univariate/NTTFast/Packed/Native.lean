@@ -6,7 +6,7 @@ Authors: Gregor Mitscha-Baude
 module
 public import CompPoly.Univariate.NTTFast.Packed.Arithmetic
 public import CompPoly.Data.ByteArray.Packed
-public import CompPoly.Univariate.NTTFast.Natural
+public import CompPoly.Univariate.NTTFast.Packed.Arrays
 public import CompPoly.Univariate.NTTFast.Reverse32
 import CompPoly.Univariate.NTTFast.Packed.Unrolled
 /-! # Packed native-storage FFT kernels over 32-bit Montgomery fields

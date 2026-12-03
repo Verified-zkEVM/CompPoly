@@ -62,7 +62,6 @@ public import CompPoly.Bivariate.GuruswamiSudan.Root.ShiftedSubstitution.Lemmas
 public import CompPoly.Bivariate.GuruswamiSudan.Util
 public import CompPoly.Bivariate.Kronecker
 public import CompPoly.Bivariate.ToPoly
-public import CompPoly.Data.Array.Involution
 public import CompPoly.Data.Array.Lemmas
 public import CompPoly.Data.ByteArray.Pack
 public import CompPoly.Data.ByteArray.Packed
@@ -357,7 +356,6 @@ public import CompPoly.Univariate.NTT.Kernel
 public import CompPoly.Univariate.NTT.KoalaBear
 public import CompPoly.Univariate.NTT.Transform
 public import CompPoly.Univariate.NTTFast.Butterfly
-public import CompPoly.Univariate.NTTFast.ButterflyDIT
 public import CompPoly.Univariate.NTTFast.Columns
 public import CompPoly.Univariate.NTTFast.ColumnsCorrectness
 public import CompPoly.Univariate.NTTFast.Correctness
@@ -372,8 +370,6 @@ public import CompPoly.Univariate.NTTFast.Evaluation
 public import CompPoly.Univariate.NTTFast.FastMul
 public import CompPoly.Univariate.NTTFast.FastMulLow
 public import CompPoly.Univariate.NTTFast.Interpolation
-public import CompPoly.Univariate.NTTFast.Natural
-public import CompPoly.Univariate.NTTFast.NaturalParallel
 public import CompPoly.Univariate.NTTFast.Packed.Arithmetic
 public import CompPoly.Univariate.NTTFast.Packed.ArrayLemmas
 public import CompPoly.Univariate.NTTFast.Packed.Arrays

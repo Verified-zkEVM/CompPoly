@@ -5,12 +5,36 @@ Authors: Gregor Mitscha-Baude
 -/
 module
 
-public import CompPoly.Univariate.NTTFast.Natural
+import all Init.Data.Array.Basic
+public import CompPoly.Univariate.NTTFast.Correctness
+public import CompPoly.Univariate.NTTFast.Butterfly
+public import CompPoly.Univariate.NTTFast.Permutation
 
-/-! # Array slices used in packed-kernel refinements -/
+/-! # Array builders and slices used by the packed kernels and their refinements -/
 
 @[expose] public section
 namespace CompPoly.CPolynomial.NTTFast.Packed
+
+/-- Specializable array builder: callbacks stay inside the worker's scalar loop. -/
+@[specialize] def tabulateGo {n : Nat} (f : Fin n → α) (acc : Array α) :
+    (i : Nat) → i ≤ n → Array α
+  | i + 1, h =>
+    tabulateGo f (acc.push (f ⟨n - i - 1, by omega⟩)) i (by omega)
+  | 0, _ => acc
+
+/-- Construct an array without a generic callback in its element loop. -/
+@[inline, specialize] def tabulate {n : Nat} (f : Fin n → α) : Array α :=
+  tabulateGo f (Array.emptyWithCapacity n) n (Nat.le_refl n)
+
+private theorem tabulateGo_eq {n : Nat} (f : Fin n → α) (i : Nat) (h : i ≤ n)
+    (acc : Array α) : tabulateGo f acc i h = Array.ofFn.go f acc i h := by
+  induction i generalizing acc with
+  | zero => rfl
+  | succ i ih => exact ih _ _
+
+/-- The specialized builder has exactly the standard array semantics. -/
+theorem tabulate_eq {n : Nat} (f : Fin n → α) : tabulate f = Array.ofFn f :=
+  tabulateGo_eq f n (Nat.le_refl n) _
 
 /-- Replace consecutive entries by a complete array segment. -/
 def splice (a : Array α) (index : Nat) (values : Array α) : Array α :=

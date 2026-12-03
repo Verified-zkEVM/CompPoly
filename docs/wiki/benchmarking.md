@@ -412,15 +412,15 @@ def repeatedSquare (q : Limbs4) (negInv : UInt64) (n : Nat) (x : Limbs4) : Limbs
 
 ## NTTs against Plonky3
 
-`python3 scripts/bench-fields.py --suite ntt` compares the two proved parallel KoalaBear NTT plans with Plonky3's parallel, SIMD `dft`/`idft`; [the benchmark README](../../bench/README.md#koalabear-ntt-against-optimized-plonky3) has the command, workloads, timing boundaries and the plans' APIs. Both sides get the same CPUs, one worker per physical core by default: SMT siblings measure how an implementation shares a core, not how it scales.
+`python3 scripts/bench-fields.py --suite ntt` compares the proved parallel KoalaBear NTT plan with Plonky3's parallel, SIMD `dft`/`idft`; [the benchmark README](../../bench/README.md#koalabear-ntt-against-optimized-plonky3) has the command, workloads, timing boundaries and the plan's API. Both sides get the same CPUs, one worker per physical core by default: SMT siblings measure how an implementation shares a core, not how it scales.
 
 ### Pipeline
 
-Both plans, `NTTFast.Packed.Plan` and `NTTFast.NaturalPlan`, run one pipeline on packed 32-bit Montgomery words. The packed plan computes on the words with vectorized kernels; the natural plan computes on field arrays and packs only what crosses a task boundary.
+`NTTFast.Packed.Plan` computes on packed 32-bit Montgomery words with vectorized kernels.
 
 - **Columns, then leaves.** From 2^15 elements with `parallel`, the input is a `16 × n/16` matrix. `Columns.columnCount` column tasks (sixteen from 2^16) each copy a column range and run the top two radix-four passes, so a task's rows and twiddles stay in L2. Sixteen leaf tasks then run the remaining layers on one row each. Smaller transforms and a single worker run one leaf on the calling thread.
-- **Fused last layers.** The packed leaves end in `lastHalf`, which runs the last four layers on eight sixteen-word blocks at once, one block per vector lane with broadcast twiddles, and writes natural-order lines, so the leaf's bit reversal costs no separate pass. An odd leaf runs its radix-two layer first (`pair16`) and then takes the same path.
-- **Natural order.** Sixteen tasks interleave the leaves into natural order, each storing a contiguous range: the packed plan's `naturalLeaves` with `16 × 16` transposes, the natural plan's packed API row by row. The inverse is the forward pipeline with the inverse twiddles; the leaves scale.
+- **Fused last layers.** The leaves end in `lastHalf`, which runs the last four layers on eight sixteen-word blocks at once, one block per vector lane with broadcast twiddles, and writes natural-order lines, so the leaf's bit reversal costs no separate pass. An odd leaf runs its radix-two layer first (`pair16`) and then takes the same path.
+- **Natural order.** Sixteen tasks interleave the leaves into natural order, each storing a contiguous range with `16 × 16` transposes (`naturalLeaves`). The inverse is the forward pipeline with the inverse twiddles; the leaves scale.
 - **Tasks.** `CompPoly/Data/Tasks.lean` provides `spawnAll`, `spawnAfter` and `join`, whose `map_get_*` theorems state results as plain maps. Task results are `ByteArray`s, so a join is a byte copy.
 - **Outputs in place.** Kernels store sixteen-word batches at a cursor into an output buffer pre-sized with zeros, rather than appending.
 
@@ -428,9 +428,9 @@ Both plans, `NTTFast.Packed.Plan` and `NTTFast.NaturalPlan`, run one pipeline on
 
 ### Proofs
 
-`Packed.Plan.forwardPacked_correct` and `inversePacked_correct` state that the packed plan equals `NTT.Forward.forwardSpec` and the normalized `NTT.Inverse.inverseSpec` for every domain-sized input, parallel or not; review them from `CompPoly/Univariate/NTTFast/Packed/Plan.lean` and `CompPoly/Univariate/NTTFast/Packed/ColumnsCorrectness.lean`, which proves the whole pipeline stage by stage against the field-level column transform. `NaturalPlan.forwardPacked_eq` and `inversePacked_eq` relate the natural plan's packed API to its proved sequential transforms. Kernel models keep the concrete and generic expression graphs apart, so butterfly algebra never unfolds the concrete field dictionary.
+`Packed.Plan.forwardPacked_correct` and `inversePacked_correct` state that the packed plan equals `NTT.Forward.forwardSpec` and the normalized `NTT.Inverse.inverseSpec` for every domain-sized input, parallel or not; review them from `CompPoly/Univariate/NTTFast/Packed/Plan.lean` and `CompPoly/Univariate/NTTFast/Packed/ColumnsCorrectness.lean`, which proves the whole pipeline stage by stage against the field-level column transform. Kernel models keep the concrete and generic expression graphs apart, so butterfly algebra never unfolds the concrete field dictionary.
 
-The packed path's only trusted code is the `ByteArray` word accessors backported from lean4#14053 in `CompPoly/Data/ByteArray/Pack.lean`; their Lean definitions are the specification, and `CompPolyNativeSmoke` checks the C against them. `PackedRepr` in `CompPoly/Data/ByteArray/Packed.lean` is the storage layer both plans share.
+The packed path's only trusted code is the `ByteArray` word accessors backported from lean4#14053 in `CompPoly/Data/ByteArray/Pack.lean`; their Lean definitions are the specification, and `CompPolyNativeSmoke` checks the C against them. `PackedRepr` in `CompPoly/Data/ByteArray/Packed.lean` specifies the packed storage.
 
 ### Code-generation rules
 
@@ -439,7 +439,7 @@ These held for the kernels above; check the generated C or disassembly when a ch
 - **Machine indices in hot loops.** A `Nat` index converted to `USize` keeps a cold runtime call, around which LLVM spills every live vector register. Store at `USize` indices (`write16U`) and check a loop's whole range once (`inner16Loop`), not per batch.
 - **Vectorize across blocks.** Kernels whose butterflies stay inside one sixteen-word block, and kernels written over record-valued helpers, compile to scalar code. Lanes must be independent blocks.
 - **No boxed arrays across tasks.** The runtime marks a task's result as multithreaded element by element, under the task manager's lock, and an update to a multithreaded array copies it. Return `ByteArray`s.
-- **Avoid power-of-two strided streams.** Sixteen equally aligned streams map to the same L1 sets. The natural plan's leaf `l` starts after `16 l` padding words; fused radix-sixteen passes and direct bit-reversed gathers lose for the same reason.
+- **Avoid power-of-two strided streams.** Sixteen equally aligned streams map to the same L1 sets; fused radix-sixteen passes and direct bit-reversed gathers lose for this reason.
 - **Preallocate.** `Array.push` is an out-of-line call per element; write into a sized array with bounds-proved `uset`.
 - **Fill zeros from a separate block.** Copying a buffer into itself makes the destination shared, so `PackedRepr.fillZeros` copies `zeroBlock`.
 - **Realign the stack.** Without `-mstackrealign`, the kernels' 32-byte spills followed the inherited stack alignment, and identical kernels differed by 20% between builds.

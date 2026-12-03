@@ -9,7 +9,7 @@ import all CompPoly.Univariate.NTTFast.Packed.Columns
 public import CompPoly.Univariate.NTTFast.Packed.Columns
 public import CompPoly.Univariate.NTTFast.Packed.NativeLastCorrectness
 public import CompPoly.Univariate.NTTFast.Packed.DifSpec
-public import CompPoly.Univariate.NTTFast.NaturalParallel
+public import CompPoly.Univariate.NTTFast.ColumnsCorrectness
 import all CompPoly.Univariate.NTTFast.Columns
 import Mathlib.Tactic.Ring
 
@@ -198,7 +198,7 @@ theorem leafStages_eq_leafPasses (D : NTT.Domain F) (h4 : 4 ≤ D.logN) (tw : Ar
   have hl : D4.logN = D.logN - 4 := rfl
   by_cases ho : D.logN % 2 = 1
   · simp only [hl, show (D.logN - 4) % 2 = 1 by omega, ho, beq_self_eq_true, ↓reduceIte]
-    rw [NaturalPlan.lastPair_eq D4 _ _ (by rw [Parallel.size_runPasses, hX4])]
+    rw [Columns.lastPair_eq D4 _ _ (by rw [Parallel.size_runPasses, hX4])]
   · simp only [hl, show ¬(D.logN - 4) % 2 = 1 by omega, ho, beq_iff_eq, ↓reduceIte]
 
 /-- The packed column transform packs the natural-order read of the DIF transform. -/
@@ -277,8 +277,8 @@ theorem runColumns_encode (D : NTT.Domain F) (S : Nat) (factor : F) (a : Array F
     simp only [X]
     rw [show l * M + M = (l + 1) * M by ring,
       Columns.leafPasses_extract tw _ _ T M 16 l hT hl hM2
-        (NaturalPlan.dvd_of_mem_forwardPasses_drop D),
-      NaturalPlan.leafPasses_topPasses D tw a hs (by omega), Plan.checkedStages_eq,
+        (Columns.dvd_of_mem_forwardPasses_drop D),
+      Columns.leafPasses_topPasses D tw a hs (by omega), Plan.checkedStages_eq,
       planStages_eq_difSpec D a hs]
     rfl
   have hcols : ((Array.range S).map fun s ↦
