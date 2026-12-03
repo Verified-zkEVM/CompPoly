@@ -1,4 +1,4 @@
-//! Matched CompPoly field workloads using Plonky3 and arkworks.
+//! Matched CompPoly field workloads using Plonky3, arkworks, Binius and Binius64.
 mod binary;
 mod harness;
 mod large_prime;
@@ -54,7 +54,9 @@ fn main() {
                 small_prime::run::<p3_goldilocks::Goldilocks>(&fixture, args.len() == 2)
             }
             "bn254-scalar" => large_prime::run(&fixture, args.len() == 2),
-            "tower-bt8" | "tower-bt64" | "tower-bt128" => binary::run(&fixture, args.len() == 2),
+            "tower-bt8" | "tower-bt64" | "tower-bt128" | "ghash-bf128" => {
+                binary::run(&fixture, args.len() == 2)
+            }
             _ => panic!("unsupported field"),
         }
     }
