@@ -330,42 +330,7 @@ theorem write_encode (a : Array R) (off : USize) (i : Nat) (x : R)
     simp only [decode, Array.getElem_ofFn]
     rw [bytesAt_encode a i h2, ofBytes_toBytes]
 
-/-- Element `j` of a byte array: the decoding of slot `j`, zero-padded past the end. -/
-def get (b : ByteArray) (j : Nat) : R := ofBytes (b.bytesAt (width R * j) (width R))
-
-theorem get!_replaceAt (b v : ByteArray) (off i : Nat) (h : off + v.size ≤ b.size) :
-    (b.replaceAt off v).get! i = if off ≤ i ∧ i < off + v.size then v.get! (i - off)
-      else b.get! i := by
-  simp only [ByteArray.get!, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, ByteArray.size]
-  simp only [ByteArray.size] at h
-  by_cases hi : i < b.data.size
-  · have hr : i < (b.replaceAt off v).data.size := by
-      simp only [ByteArray.replaceAt, Array.size_append, Array.size_extract, ByteArray.size]
-      omega
-    rw [Array.getElem?_eq_getElem hr, Option.getD_some]
-    simp only [ByteArray.replaceAt, Array.getElem_append, Array.getElem_extract,
-      Array.size_append, Array.size_extract, ByteArray.size]
-    split_ifs <;> first
-      | omega
-      | (rw [Array.getElem?_eq_getElem (by omega), Option.getD_some]; congr 1; omega)
-  · have hr : ¬ i < (b.replaceAt off v).data.size := by
-      simp only [ByteArray.replaceAt, Array.size_append, Array.size_extract, ByteArray.size]
-      omega
-    rw [Array.getElem?_eq_none (show (b.replaceAt off v).data.size ≤ i by omega)]
-    split_ifs
-    · omega
-    · rw [Array.getElem?_eq_none (show b.data.size ≤ i by omega)]
-
-/-- `n` copies of `block` appended to `acc`, by binary doubling. -/
-def replicateGo (n : Nat) (block acc : ByteArray) : ByteArray :=
-  if n = 0 then acc
-  else replicateGo (n / 2) (block ++ block) (if n % 2 = 1 then acc ++ block else acc)
-termination_by n
-decreasing_by omega
-
-/-- `n` packed copies of `x`, filled by doubling copies of its bytes. -/
-def replicate (n : Nat) (x : R) : ByteArray :=
-  replicateGo n ⟨(toBytes x).toArray⟩ (ByteArray.emptyWithCapacity (width R * n))
+/-! ### Four-byte words -/
 
 /-- The little-endian bytes of a word. -/
 def wordBytes (v : UInt32) : Vector UInt8 4 := Bytes.toVecLE 4 v.toNat

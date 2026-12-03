@@ -393,8 +393,7 @@ def pairs (p : ℕ) [Mont32Field p] (w : @& ByteArray) (q j i0 i1 : Nat)
       (pair16Loop p w n (USize.ofNatLT j (by omega)) (USize.ofNatLT i0 (by omega))
         (USize.ofNatLT i1 (by omega)) b (by simp only [USize.toNat_ofNatLT]; exact h))
   else pairInner p w q j i0 i1 b
-@[inline] def readWord (b : @& ByteArray) (i : USize) : UInt32 :=
-  readAt b i 0
+
 @[specialize] def decode (p : ℕ) [Mont32Field p] (logN : Nat) (b : ByteArray) (nInv : UInt32)
     (inverse : Bool) : Array (FastField p) :=
   let shift := (32 - logN).toUInt32

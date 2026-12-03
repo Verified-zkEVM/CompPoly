@@ -481,11 +481,6 @@ theorem runPasses_extract [Field R] [DecidableEq R] (tw : Array (Array R)) (rest
 theorem getD_of_size_le [Zero α] (a : Array α) (k : Nat) (hk : a.size ≤ k) : a.getD k 0 = 0 := by
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none hk, Option.getD_none]
 
-theorem getD_map_range (F : Nat → α) (n k : Nat) (hk : k < n) (d : α) :
-    ((Array.range n).map F).getD k d = F k := by
-  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, hk,
-    ↓reduceIte, Option.map_some, Option.getD_some]
-
 /-! ### The radix-two layer of odd sizes -/
 
 /-- The value of entry `k` after the pair butterflies of `a`. -/

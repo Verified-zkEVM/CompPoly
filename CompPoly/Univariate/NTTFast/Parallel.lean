@@ -9,10 +9,12 @@ import all CompPoly.Univariate.NTTFast.Correctness.Basic
 import all CompPoly.Univariate.NTTFast.Plan
 public import CompPoly.Univariate.NTTFast.Butterfly
 
-/-! # Parallel natural-order transforms with independent array segments
+/-! # The forward transform as radix-four passes on aligned segments
 
-Large transforms split the stages into a sequential prefix/suffix and independent
-segments. Tasks own separate arrays; the refinement proofs use butterfly locality.
+`runPasses` runs the forward transform's fused radix-four passes (`forwardPasses`), and
+`forwardStages_eq` equates them with the checked stage loop. A pass acts independently on aligned
+segments (`runPasses_append`), which the column-parallel model uses to run the leaf layers on
+one row at a time.
 -/
 
 @[expose] public section
