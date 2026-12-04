@@ -5,16 +5,18 @@ Authors: Chung Thai Nguyen, Quang Dao, Dimitris Mitsios
 -/
 module
 
+import all CompPoly.Fields.Binary.BF128Ghash.Fast.Defs
 public import CompPoly.Fields.Binary.BF128Ghash.Arithmetic
 public import CompPoly.Fields.Binary.BF128Ghash.Basic
 
 /-! # GHASH Polynomial-Basis Field
 
-The nominal carrier stores polynomial-basis `BitVec 128` coordinates: bit `i` is the
-coefficient of `X^i`. Explicit coordinate maps separate this presentation from raw machine
-words and other binary fields. Addition, multiplication, and the named inversion algorithm
-are executable, with an injective interpretation in
-`GF(2)[X] / (X^128 + X^7 + X^2 + X + 1)` proving their algebraic laws.
+The nominal carrier stores polynomial-basis coordinates as the two `UInt64` limbs of
+`BF128Ghash.Fast.FastBF128Ghash`: bit `i` of the 128-bit coordinate word `toBitVec` is the
+coefficient of `X^i`. Explicit coordinate maps separate this presentation from other binary
+fields. Addition, multiplication, and the named inversion algorithm are executable, with an
+injective interpretation in `GF(2)[X] / (X^128 + X^7 + X^2 + X + 1)` proving their algebraic
+laws.
 The `Field` instance uses the same executable operations, with binary exponentiation for
 natural and integer powers. These coordinates describe polynomial coefficients; they do not
 introduce a byte or wire-format conversion. Import
@@ -23,8 +25,9 @@ operations without the quotient or irreducibility certificates.
 
 ## Main Definitions
 
-- `ConcreteBF128Ghash`: Nominal elements with `BitVec 128` polynomial coordinates
+- `ConcreteBF128Ghash`: Nominal elements with two-limb polynomial coordinates
 - `ofBitVec`, `ConcreteBF128Ghash.toBitVec`: Explicit inverse coordinate maps
+- `npow`: Binary exponentiation; compiled code runs `npowFast` on the limbs
 - `instFieldConcreteBF128Ghash`: The field instance for `ConcreteBF128Ghash`
 - `toQuot`: The canonical map from `ConcreteBF128Ghash` to `AdjoinRoot ghashPoly`
 - `reduce_clMul`: The reduction of the carry-less multiplication
@@ -52,8 +55,8 @@ instance : Finite ConcreteBF128Ghash :=
   Finite.of_equiv (Fin (2 ^ 128))
     { toFun := fun a => ofBitVec (BitVec.ofFin a)
       invFun := fun a => a.toBitVec.toFin
-      left_inv := fun _ => rfl
-      right_inv := fun _ => rfl }
+      left_inv := fun x => congrArg BitVec.toFin (toBitVec_ofBitVec (BitVec.ofFin x))
+      right_inv := ofBitVec_toBitVec }
 
 section CarryLessMultiplicationReduction
 
@@ -410,9 +413,7 @@ lemma toQuot_mul (a b : ConcreteBF128Ghash) : toQuot (a * b) = toQuot a * toQuot
   have h_reduce : toPoly (reduce_clMul (clMul a.toBitVec b.toBitVec)) =
                   toPoly (clMul a.toBitVec b.toBitVec) % ghashPoly := by
     apply reduce_clMul_correct
-  change AdjoinRoot.mk ghashPoly (toPoly (reduce_clMul (clMul a.toBitVec b.toBitVec))) =
-         AdjoinRoot.mk ghashPoly (toPoly a.toBitVec) * AdjoinRoot.mk ghashPoly (toPoly b.toBitVec)
-  rw [h_reduce, h_clMul, ← map_mul (AdjoinRoot.mk ghashPoly), AdjoinRoot.mk_eq_mk]
+  rw [toBitVec_mul, h_reduce, h_clMul, ← map_mul (AdjoinRoot.mk ghashPoly), AdjoinRoot.mk_eq_mk]
   apply dvd_sub_comm.mp
   exact CanonicalEuclideanDomain.dvd_sub_mod
     (a := toPoly a.toBitVec * toPoly b.toBitVec) (b := ghashPoly)
@@ -455,6 +456,53 @@ lemma mul_zero (a : ConcreteBF128Ghash) : a * 0 = 0 := by
 instance instSemigroupConcreteBF128Ghash : Semigroup ConcreteBF128Ghash where
   mul_assoc := mul_assoc
 
+/-- Binary exponentiation, `a ^ n`. Compiled code runs `npowFast` instead. -/
+def npow (a : ConcreteBF128Ghash) (n : ℕ) : ConcreteBF128Ghash := npowBinRec n a
+
+private theorem npow_eq_npowRec (a : ConcreteBF128Ghash) (n : ℕ) : npow a n = npowRec n a := by
+  rw [npow, ← npowBinRecAuto, ← npowRec_eq_npowBinRec]
+
+private theorem toQuot_npow' (a : ConcreteBF128Ghash) (n : ℕ) :
+    toQuot (npow a n) = toQuot a ^ n := by
+  rw [npow_eq_npowRec]
+  induction n with
+  | zero => rw [npowRec, pow_zero, toQuot_one]
+  | succ k ih => rw [npowRec, toQuot_mul, ih, pow_succ]
+
+/-- The kernel's binary exponentiation computes `acc * base ^ n`. -/
+theorem toQuot_npowGo (acc base : Fast.FastBF128Ghash) (n : ℕ) :
+    toQuot (ofFast (Fast.FastBF128Ghash.npowGo acc base n)) =
+      toQuot (ofFast acc) * toQuot (ofFast base) ^ n := by
+  have hmul (u w : Fast.FastBF128Ghash) :
+      ofFast (Fast.FastBF128Ghash.mul u w) = ofFast u * ofFast w :=
+    ofFast_mul u w
+  induction n using Nat.strong_induction_on generalizing acc base with
+  | _ n ih =>
+    rw [Fast.FastBF128Ghash.npowGo]
+    by_cases h0 : n = 0
+    · simp [h0]
+    · by_cases h1 : n = 1
+      · simp [h1, hmul, toQuot_mul]
+      · simp only [h0, h1, ↓reduceIte]
+        rw [ih (n / 2) (by omega), Fast.FastBF128Ghash.square_eq_mul, hmul, toQuot_mul,
+          ← pow_two, ← pow_mul]
+        conv_rhs => rw [← Nat.div_add_mod n 2]
+        rcases Nat.mod_two_eq_zero_or_one n with h | h
+        · simp [h]
+        · simp only [h, ↓reduceIte, hmul, toQuot_mul, pow_succ]
+          ring
+
+/-- Binary exponentiation on the two-limb kernel. Compiled code runs this in place of
+`npow`. -/
+def npowFast (a : ConcreteBF128Ghash) (n : ℕ) : ConcreteBF128Ghash :=
+  ofFast (Fast.FastBF128Ghash.npow (toFast a) n)
+
+@[csimp] theorem npow_eq_npowFast : @npow = @npowFast := by
+  funext a n
+  refine toQuot_injective ?_
+  rw [toQuot_npow', npowFast, Fast.FastBF128Ghash.npow, toQuot_npowGo, ofFast_toFast]
+  rw [show ofFast Fast.FastBF128Ghash.one = 1 from rfl, toQuot_one, _root_.one_mul]
+
 instance instRingConcreteBF128Ghash : Ring ConcreteBF128Ghash where
   mul_assoc := mul_assoc
   one_mul := one_mul
@@ -463,7 +511,7 @@ instance instRingConcreteBF128Ghash : Ring ConcreteBF128Ghash where
   right_distrib := right_distrib
   zero_mul := zero_mul
   mul_zero := mul_zero
-  npow := npowBinRecAuto
+  npow n a := npow a n
   npow_zero := npowBinRec_zero
   npow_succ := npowBinRec_succ
   natCast := natCast
@@ -633,7 +681,7 @@ lemma mul_inv_cancel (a : ConcreteBF128Ghash) (h : a ≠ 0) : a * a⁻¹ = 1 := 
     rw [pow_one]
   rw [h_pow_pred_eq, toQuot_pow_card]
   have h_quot_ne_zero : toQuot a ≠ 0 := by
-    contrapose! h
+    contrapose h
     rw [← toQuot_zero] at h
     exact toQuot_injective h
   exact _root_.mul_inv_cancel₀ h_quot_ne_zero
@@ -654,6 +702,12 @@ theorem isField_concrete : IsField ConcreteBF128Ghash where
   mul_comm := mul_comm
   mul_inv_cancel := fun {_} h => ⟨Inv.inv _, mul_inv_cancel _ h⟩
 
+/-- `zpowRec` at a negative exponent, for any `Inv`. The field instance proves `zpow_neg'` with
+this lemma: with `rfl`, the kernel check of that field does not finish in reasonable time. This
+lemma's own `rfl` proof never meets `invItohTsujii`. -/
+theorem zpowRec_negSucc {G : Type*} [One G] [Mul G] [Inv G] (f : ℕ → G → G) (n : ℕ)
+    (a : G) : zpowRec f (Int.negSucc n) a = (f n.succ a)⁻¹ := rfl
+
 /-- The GHASH field with executable inversion, division, and binary exponentiation. -/
 instance instFieldConcreteBF128Ghash : Field ConcreteBF128Ghash where
   mul_comm := mul_comm
@@ -663,10 +717,10 @@ instance instFieldConcreteBF128Ghash : Field ConcreteBF128Ghash where
   exists_pair_ne := exists_pair_ne
   mul_inv_cancel := mul_inv_cancel
   inv_zero := inv_zero
-  zpow := zpowRec npowBinRecAuto
+  zpow := zpowRec fun n a ↦ npow a n
   zpow_zero' _ := rfl
   zpow_succ' := npowBinRec_succ
-  zpow_neg' _ _ := rfl
+  zpow_neg' := zpowRec_negSucc _
   qsmul := (Rat.castRec · * ·)
   nnqsmul := (NNRat.castRec · * ·)
 

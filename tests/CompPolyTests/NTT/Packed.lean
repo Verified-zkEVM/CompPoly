@@ -12,7 +12,7 @@ public import CompPoly.Univariate.NTT.KoalaBear
 
 /-! # Packed transforms over KoalaBear and BabyBear
 
-The packed plan is generic over `Mont32Field p`; these checks run its compiled KoalaBear and
+The packed transform is generic over `Mont32Field p`; these checks run its compiled KoalaBear and
 BabyBear instances. Small sizes are compared with the DFT specification, covering the scalar
 leaf and the fused final layers; `2 ^ 15` points exercise the column-parallel path, against the
 sequential leaf and through a round trip. The batched coset LDE of a `2 ^ 5 × 3` matrix with

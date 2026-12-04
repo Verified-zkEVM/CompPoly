@@ -6,6 +6,7 @@ Authors: Gregor Mitscha-Baude
 module
 
 public import CompPolyBench.Fields.Binary.Tower.Scalar
+public import Lean.Data.Json.FromToJson.Basic
 
 /-!
 # Field comparison inputs
@@ -45,14 +46,15 @@ def main : IO Unit := do
         ("throughput_rounds", toJson
           (if tag == "bn254" then 160 else throughputRounds))]
       IO.println json.compress
-  for bits in [8, 64, 128] do
+  for (field, basis, bits) in [("tower-bt8", "fan-paar-tower", 8),
+      ("tower-bt64", "fan-paar-tower", 64), ("tower-bt128", "fan-paar-tower", 128),
+      ("ghash-bf128", "ghash-polynomial", 128)] do
     for operation in ["mul", "square", "inv"] do
-      let field := s!"tower-bt{bits}"
       let key := s!"fields-{field}-{operation}"
-      let (values, _) := towerBenchPool bits (genFor key)
+      let (values, _) := binaryBenchPool bits (genFor key)
       IO.println <| (Lean.Json.mkObj [
         ("encoding", toJson "field-coordinates-le-v1"),
-        ("basis", toJson "fan-paar-tower"),
+        ("basis", toJson basis),
         ("group_key", toJson key), ("field", toJson field),
         ("operation", toJson operation), ("modulus", toJson (#[] : Array Nat)),
         ("inputs", toJson (values.map (canonicalBytes (bits / 8)))),

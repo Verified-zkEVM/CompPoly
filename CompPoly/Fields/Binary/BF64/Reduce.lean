@@ -6,6 +6,7 @@ Authors: Nicolas Schleicher
 module
 
 public import CompPoly.Fields.Binary.BF64.Basic
+public import CompPoly.Fields.Binary.BF64.Fast.Kernel
 public import CompPoly.Fields.Binary.Common
 
 /-!
@@ -32,6 +33,8 @@ at the 64-bit width and with this modulus.
 * `foldStep_mod` — a fold preserves the residue modulo the modulus.
 * `foldStep_lt` — a fold shrinks the value.
 * `toPoly_reduce` — `reduce` computes the remainder modulo the modulus.
+* `toNat_reduce` — `reduce` is `BF64.Fast.bf64ReduceNat` on natural numbers, the reduction
+  that the word kernel `BF64.Fast.reduce` computes.
 -/
 
 @[expose] public section
@@ -193,5 +196,28 @@ theorem toPoly_reduce (x : BitVec 128) :
   refine ((Polynomial.mod_eq_self_iff basePoly_ne_zero).mpr ?_).symm
   refine lt_of_lt_of_le (toPoly_degree_of_lt_two_pow _ (foldStep_foldStep_lt x)) ?_
   rw [basePoly_degree]
+
+/-! ## The reduction on natural numbers -/
+
+/-- One fold is `Fast.bf64FoldNat` of the high half, added to the low half. -/
+theorem toNat_foldStep (x : BitVec 128) :
+    (foldStep x).toNat = Fast.bf64FoldNat (x.toNat >>> 64) ^^^ x.toNat % 2 ^ 64 := by
+  have hx : x.toNat >>> 64 < 2 ^ 64 := by
+    rw [Nat.shiftRight_eq_div_pow]
+    exact Nat.div_lt_of_lt_mul (by rw [← Nat.pow_add]; exact x.isLt)
+  have hF : Fast.bf64FoldNat (x.toNat >>> 64) < 2 ^ 128 :=
+    Nat.lt_of_lt_of_le (Fast.bf64FoldNat_lt hx) (Nat.pow_le_pow_right (by omega) (by omega))
+  have hR : reductionConstant.toNat = 0x1B := rfl
+  have hH : (highHalf x).toNat = x.toNat >>> 64 := by
+    rw [highHalf, BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, Nat.mod_eq_of_lt hx]
+  have hL : (lowHalf x).toNat = x.toNat % 2 ^ 64 := by
+    rw [lowHalf, BitVec.toNat_setWidth]
+  rw [foldStep, BitVec.toNat_xor, toNat_carryLessMul _ _ (by omega),
+    toNat_zeroExtendTo _ (by omega), hH, hL, hR, Fast.carryLessMulNat_0x1B hx, Nat.mod_eq_of_lt hF]
+
+/-- `reduce` is `Fast.bf64ReduceNat` on the word's natural number. -/
+theorem toNat_reduce (x : BitVec 128) : (reduce x).toNat = Fast.bf64ReduceNat x.toNat := by
+  rw [reduce, lowHalf, BitVec.toNat_setWidth, toNat_foldStep, toNat_foldStep]
+  rfl
 
 end BF64

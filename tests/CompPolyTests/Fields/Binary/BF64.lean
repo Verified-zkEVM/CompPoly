@@ -20,11 +20,15 @@ are what distinguishes a correct port from a plausible one: a wrong modulus, a w
 reduction constant, or a wrong extension coefficient vector all compile cleanly and
 silently give a *different* field, but fail these.
 
-Base-field vectors are checked with `decide +kernel`, so the kernel evaluates the
-carry-less product and the reduction. Extension vectors use `#guard`, which runs the
-*compiled* arithmetic at elaboration time, following `CompPolyTests.Fields.Extension`:
-that is deliberate, since a `Field` instance that regressed to noncomputable would fail
-the build rather than pass silently.
+Base-field vectors are checked twice. `decide +kernel` makes the kernel evaluate the
+specification's carry-less product and reduction. `#guard` runs the *compiled* arithmetic at
+elaboration time, which the `@[csimp]` lemmas of `CompPoly.Fields.Binary.BF64.Impl` route
+through the word kernel `BF64.Fast`. The compiled checks cover products, squares, inverses
+and powers on fixed vectors, operands at and above `2 ^ 63`, the reduction boundary, and
+pseudo-random operands compared with the specification. The vectors come from an independent
+bitwise carry-less multiplication and reduction. Extension vectors also use `#guard`,
+following `CompPolyTests.Fields.Extension`: a `Field` instance that regressed to
+noncomputable would fail the build rather than pass silently.
 -/
 
 public meta section
@@ -49,6 +53,113 @@ theorem multiplication_matches_reference :
     multiplicationVectors.all
       (fun v => reduce (BinaryField.carryLessMul (w := 128) v.1 v.2.1) == v.2.2) = true := by
   decide +kernel
+
+/-! ## Compiled base-field arithmetic
+
+These `#guard`s run the compiled instances, which call the word kernel `BF64.Fast`.
+-/
+
+section Compiled
+
+/-- An element from its polynomial-basis word. -/
+private def w (u : UInt64) : _root_.BF64 := ofUInt64 u
+
+/-- The specification product on words: `BF64.reduce` of the bit-vector carry-less product.
+No `@[csimp]` lemma replaces `reduce` or `carryLessMul`, so this runs the specification. -/
+private def specMul (a b : UInt64) : UInt64 :=
+  UInt64.ofBitVec (reduce (BinaryField.carryLessMul (w := 128) a.toBitVec b.toBitVec))
+
+/-- `acc * base ^ e` by a binary ladder of `specMul`, reading `fuel` bits of `e`. -/
+private def specPowGo (acc base : UInt64) (e : ℕ) : ℕ → UInt64
+  | 0 => acc
+  | fuel + 1 =>
+    specPowGo (if e % 2 = 1 then specMul acc base else acc) (specMul base base) (e / 2) fuel
+
+/-- Specification inversion: `a ^ (2 ^ 64 - 2)`, which is zero at zero. -/
+private def specInv (a : UInt64) : UInt64 := specPowGo 1 a (2 ^ 64 - 2) 64
+
+-- The reference products agree with the compiled product.
+#guard multiplicationVectors.all fun v ↦
+  (w (UInt64.ofBitVec v.1) * w (UInt64.ofBitVec v.2.1)).toBitVec == v.2.2
+
+-- Products: the reduction boundary `X^63 * X = X^4 + X^3 + X + 1`, and operands at and above
+-- `2 ^ 63`, where the carry-less product reaches bit 126
+#guard w 0x8000000000000000 * w 2 == w 0x1B
+#guard w 2 * w 0x8000000000000000 == w 0x1B
+#guard w 0xFFFFFFFFFFFFFFFF * w 0xFFFFFFFFFFFFFFFF == w 0x5555555555555513
+#guard w 0x8000000000000000 * w 0x8000000000000000 == w 0xc00000000000005a
+#guard w 0xDEADBEEFCAFEBABE * w 0xFEDCBA9876543210 == w 0x9a12ad1449a393f2
+#guard w 0xF000000000000000 * w 0xF000000000000001 == w 0xf700000000000041
+#guard w 0x8000000000000001 * w 0xC000000000000003 == w 0xe00000000000006f
+#guard w 0xDEADBEEFCAFEBABE * 0 == 0
+#guard w 0xDEADBEEFCAFEBABE * 1 == w 0xDEADBEEFCAFEBABE
+
+-- The word reduction on the boundary words, against the specification's reduction
+#guard [(0, 0x8000000000000000), (0, 0xF000000000000000), (0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF),
+    (0x123456789ABCDEF0, 1), (0xFFFFFFFFFFFFFFFF, 0)].all fun (lo, hi) ↦
+  (Fast.reduce lo hi).toBitVec == reduce (BitVec.ofNat 128 (lo.toNat + hi.toNat * 2 ^ 64))
+
+-- Squares, through the named repeated squaring
+#guard powTwoPow (w 0xFFFFFFFFFFFFFFFF) 1 == w 0x5555555555555513
+#guard powTwoPow (w 0x8000000000000000) 1 == w 0xc00000000000005a
+#guard powTwoPow (w 0xDEADBEEFCAFEBABE) 1 == w 0x3c5efe39f55f5e12
+#guard powTwoPow (w 0xF0F0F0F0F0F0F0F0) 1 == w 0x5207520752075241
+-- `X ^ (2 ^ 6) = X ^ 64 = X^4 + X^3 + X + 1`
+#guard powTwoPow (w 2) 6 == w 0x1B
+-- Raising to `2 ^ 64` is the identity on `GF(2^64)`
+#guard powTwoPow (w 0xDEADBEEFCAFEBABE) 64 == w 0xDEADBEEFCAFEBABE
+
+-- Inverses, including zero and one
+#guard (w 2)⁻¹ == w 0x800000000000000d
+#guard (w 0x8000000000000000)⁻¹ == w 0xe38e38e38e38e386
+#guard (w 0xFFFFFFFFFFFFFFFF)⁻¹ == w 0x1d3a74e9d3a74e9c
+#guard (w 0xDEADBEEFCAFEBABE)⁻¹ == w 0x83958a61cc075a9f
+#guard (w 0x1B)⁻¹ == w 0x71c71c71c71c71c3
+#guard (0 : _root_.BF64)⁻¹ == 0
+#guard (1 : _root_.BF64)⁻¹ == 1
+#guard w 0x1B / w 0x1B == 1
+
+-- Powers
+#guard w 0xDEADBEEFCAFEBABE ^ 0x123456789 == w 0xdf1252e4a3ba80b7
+#guard w 2 ^ 64 == w 0x1B
+#guard w 0xDEADBEEFCAFEBABE ^ 0 == 1
+#guard w 0xDEADBEEFCAFEBABE ^ 1 == w 0xDEADBEEFCAFEBABE
+#guard w 0xDEADBEEFCAFEBABE ^ (2 ^ 64 - 1) == 1
+#guard w 0xDEADBEEFCAFEBABE ^ (2 ^ 64 - 2) == (w 0xDEADBEEFCAFEBABE)⁻¹
+#guard w 2 ^ (64 : ℤ) == w 0x1B
+#guard w 0xDEADBEEFCAFEBABE ^ (-1 : ℤ) == (w 0xDEADBEEFCAFEBABE)⁻¹
+#guard w 0xDEADBEEFCAFEBABE ^ (-(2 ^ 64 - 1) : ℤ) == 1
+
+-- Addition
+#guard w 0xDEADBEEFCAFEBABE + w 0xDEADBEEFCAFEBABE == 0
+#guard w 0xF0F0F0F0F0F0F0F0 + w 0x0F0F0F0F0F0F0F0F == w 0xFFFFFFFFFFFFFFFF
+
+/-- `n` pseudo-random words from an xorshift generator. -/
+private def randomWords (seed : UInt64) (n : ℕ) : Array UInt64 := Id.run do
+  let mut x := seed
+  let mut out := #[]
+  for _ in [0:n] do
+    x := x ^^^ (x <<< 13)
+    x := x ^^^ (x >>> 7)
+    x := x ^^^ (x <<< 17)
+    out := out.push x
+  return out
+
+/-- Pseudo-random operands, about half of them at or above `2 ^ 63`. -/
+private def randomOperands : Array UInt64 := randomWords 0x9E3779B97F4A7C15 256
+
+-- The compiled product and square agree with the specification on random operands.
+#guard (randomOperands.zip randomOperands.reverse).all fun (a, b) ↦
+  (w a * w b).toUInt64 == specMul a b
+#guard randomOperands.all fun a ↦ (powTwoPow (w a) 1).toUInt64 == specMul a a
+#guard randomOperands.all fun a ↦ Fast.square a == Fast.mul a a
+
+-- Inverses and powers agree with the specification on a few random operands.
+#guard (randomOperands.extract 0 8).all fun a ↦ (w a)⁻¹.toUInt64 == specInv a
+#guard (randomOperands.extract 8 16).all fun a ↦
+  (w a ^ 0xABCDEF12345).toUInt64 == specPowGo 1 a 0xABCDEF12345 44
+
+end Compiled
 
 /-! ## Finiteness without runtime enumeration -/
 

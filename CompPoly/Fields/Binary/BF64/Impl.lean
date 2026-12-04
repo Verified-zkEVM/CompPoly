@@ -5,13 +5,14 @@ Authors: Nicolas Schleicher
 -/
 module
 
+import all CompPoly.Fields.Binary.BF64.Fast.Defs
 public import CompPoly.Fields.Binary.BF64.Reduce
 public import Mathlib.RingTheory.AdjoinRoot
 
 /-!
 # The computable `GF(2^64)` carrier
 
-An element stores a 64-bit word whose bit `i` is the coefficient of `x^i`. Addition is `xor`,
+An element stores a `UInt64` word whose bit `i` is the coefficient of `x^i`. Addition is `xor`,
 multiplication is a carry-less product followed by `reduce`, and inversion is the
 Itoh-Tsujii addition chain. The carrier maps into `AdjoinRoot basePoly` through
 `BF64.toQuot`, so Mathlib's field theory applies while the operations stay executable.
@@ -24,6 +25,7 @@ is an explicit proof-side choice and is never constructed during native module s
 
 * `BF64` — the nominal carrier with `Add`, `Mul`, `Inv`, `CommRing` and `Field`.
 * `BF64.ofBitVec`, `BF64.toBitVec` — explicit maps to and from its 64-bit coordinates.
+* `BF64.ofUInt64`, `BF64.toUInt64` — the constructor and the stored machine word.
 * `BF64.toQuot` — the bridge into `BF64Quot`.
 * `BF64.powTwoPow` — repeated squaring, `a ^ (2 ^ k)`.
 * `BF64.invItohTsujii` — inversion by the Itoh-Tsujii addition chain.
@@ -34,6 +36,8 @@ is an explicit proof-side choice and is never constructed during native module s
 * `BF64.toQuot_injective`, `BF64.toQuot_surjective` — it is a bijection.
 * `BF64.mul_invItohTsujii` — the addition chain really inverts.
 * `BF64.nat_card_bf64` — `Nat.card BF64 = 2 ^ 64`.
+* `BF64.mul_eq_mulFast`, `BF64.powTwoPow_eq_powTwoPowFast`, `BF64.invItohTsujii_eq_invFast`,
+  `BF64.npow_eq_npowFast` — the `@[csimp]` lemmas that route compiled code to the word kernel.
 
 ## Implementation notes
 
@@ -45,9 +49,17 @@ noncomputable base field would take the extension in `BF64/Ext3.lean` down with 
 The `#guard` checks in `tests/CompPolyTests/Fields/Binary/BF64.lean` run the compiled
 arithmetic and so fail the build if this ever regresses.
 
-`Pow` is `npowBinRec`, binary exponentiation, matching
+`Pow` is `BF64.npow`, which is `npowBinRec`, binary exponentiation, matching
 `CompPoly.Extension.Ext.instPowNat`. The linear `npowRec` would need `2 ^ 64`
-multiplications for a full-order exponent and is unusable in the kernel.
+multiplications for a full-order exponent and is unusable in the kernel. Integer powers use
+`zpowRec` over `BF64.npow` for the same reason.
+
+The operations above are the specification, stated on bit vectors. Compiled code runs the
+word kernel of `CompPoly.Fields.Binary.BF64.Fast.Defs` instead. Each `@[csimp]` lemma
+replaces a specification operation by its kernel version. Each one precedes the first
+definition or instance that calls the operation, so the instances, `Ext2`, `Ext3` and every
+caller compile to the kernel. `CompPoly.Fields.Binary.BF64.Fast.Kernel` proves the kernel
+correct on natural numbers, and `BF64.toNat_reduce` connects that statement to `reduce`.
 -/
 
 @[expose] public section
@@ -56,14 +68,19 @@ open Polynomial BinaryField
 
 /-- An element of `GF(2)[X] / (X^64 + X^4 + X^3 + X + 1)`, stored in a polynomial basis. -/
 structure BF64 where
-  /-- Bit `i` is the coefficient of `X^i`. -/
-  toBitVec : BitVec 64
+  /-- Construct a field element from its polynomial-basis word. -/
+  ofUInt64 ::
+  /-- The polynomial-basis word: bit `i` is the coefficient of `X^i`. -/
+  toUInt64 : UInt64
   deriving DecidableEq, BEq
 
 namespace BF64
 
+/-- The polynomial-basis coordinates: bit `i` is the coefficient of `X^i`. -/
+@[inline] def toBitVec (a : BF64) : BitVec 64 := a.toUInt64.toBitVec
+
 /-- Construct a field element from its polynomial-basis bits. -/
-@[inline] def ofBitVec (a : BitVec 64) : BF64 := ⟨a⟩
+@[inline] def ofBitVec (a : BitVec 64) : BF64 := ofUInt64 (UInt64.ofBitVec a)
 
 /-- Reading the coordinates of a constructed element recovers the input word. -/
 @[simp] theorem toBitVec_ofBitVec (a : BitVec 64) : (ofBitVec a).toBitVec = a := rfl
@@ -71,13 +88,30 @@ namespace BF64
 /-- Reconstructing an element from its coordinates recovers that element. -/
 @[simp] theorem ofBitVec_toBitVec (a : BF64) : ofBitVec a.toBitVec = a := rfl
 
-/-- Polynomial-basis bits uniquely determine a field element. -/
-theorem toBitVec_injective : Function.Injective toBitVec := by
+/-- The coordinates of an element built from a word are the bits of that word. -/
+@[simp] theorem toBitVec_ofUInt64 (u : UInt64) : (ofUInt64 u).toBitVec = u.toBitVec := rfl
+
+/-- The word of an element built from its coordinates. -/
+@[simp] theorem toUInt64_ofBitVec (a : BitVec 64) :
+    (ofBitVec a).toUInt64 = UInt64.ofBitVec a := rfl
+
+/-- The coordinates are the bits of the stored word. -/
+theorem toBitVec_eq (a : BF64) : a.toBitVec = a.toUInt64.toBitVec := rfl
+
+/-- The coordinates and the stored word denote the same natural number. -/
+@[simp] theorem toNat_toBitVec (a : BF64) : a.toBitVec.toNat = a.toUInt64.toNat := rfl
+
+/-- The stored word uniquely determines a field element. -/
+theorem toUInt64_injective : Function.Injective toUInt64 := by
   intro a b h
   cases a
   cases b
   cases h
   rfl
+
+/-- Polynomial-basis bits uniquely determine a field element. -/
+theorem toBitVec_injective : Function.Injective toBitVec := fun _ _ h ↦
+  toUInt64_injective (UInt64.toBitVec_inj.mp h)
 
 /-- Elements with equal polynomial-basis coordinates are equal. -/
 @[ext] theorem ext {a b : BF64} (h : a.toBitVec = b.toBitVec) : a = b :=
@@ -91,15 +125,15 @@ def equivBitVec : BF64 ≃ BitVec 64 where
   right_inv := toBitVec_ofBitVec
 
 instance : LawfulBEq BF64 where
-  eq_of_beq {a b} h := toBitVec_injective (eq_of_beq h)
+  eq_of_beq {a b} h := toUInt64_injective (eq_of_beq h)
   rfl {a} := by
-    change (a.toBitVec == a.toBitVec) = true
+    change (a.toUInt64 == a.toUInt64) = true
     exact BEq.rfl
 
 instance : Repr BF64 := ⟨fun a prec => reprPrec a.toBitVec prec⟩
 
-instance : Zero BF64 := ⟨ofBitVec 0⟩
-instance : One BF64 := ⟨ofBitVec 1⟩
+instance : Zero BF64 := ⟨ofUInt64 0⟩
+instance : One BF64 := ⟨ofUInt64 1⟩
 instance : Inhabited BF64 := ⟨0⟩
 
 /-- Zero has every polynomial-basis coefficient equal to zero. -/
@@ -109,16 +143,35 @@ instance : Inhabited BF64 := ⟨0⟩
 @[simp] theorem toBitVec_one : (1 : BF64).toBitVec = 1#64 := rfl
 
 /-- Addition in characteristic two is coefficientwise `xor`. -/
-instance : Add BF64 := ⟨fun a b => ofBitVec (a.toBitVec ^^^ b.toBitVec)⟩
+instance : Add BF64 := ⟨fun a b => ofUInt64 (a.toUInt64 ^^^ b.toUInt64)⟩
 
 /-- Negation is the identity in characteristic two. -/
 instance : Neg BF64 := ⟨fun a => a⟩
 
-instance : Sub BF64 := ⟨fun a b => ofBitVec (a.toBitVec ^^^ b.toBitVec)⟩
+instance : Sub BF64 := ⟨fun a b => ofUInt64 (a.toUInt64 ^^^ b.toUInt64)⟩
+
+/-- The stored word of a sum is the exclusive-or of the stored words. -/
+@[simp] theorem toUInt64_add (a b : BF64) : (a + b).toUInt64 = a.toUInt64 ^^^ b.toUInt64 := rfl
 
 /-- Multiply by reducing the carry-less product of the polynomial-basis words. -/
 def mul (a b : BF64) : BF64 :=
   ofBitVec (reduce (carryLessMul (w := 128) a.toBitVec b.toBitVec))
+
+/-- Multiplication on the word kernel `BF64.Fast.mul`. Compiled code runs this in place of
+`mul`. -/
+def mulFast (a b : BF64) : BF64 := ofUInt64 (Fast.mul a.toUInt64 b.toUInt64)
+
+/-- The word kernel multiplies as the specification does. -/
+theorem ofUInt64_mul (u v : UInt64) :
+    ofUInt64 (Fast.mul u v) = mul (ofUInt64 u) (ofUInt64 v) := by
+  refine toBitVec_injective (BitVec.eq_of_toNat_eq ?_)
+  have hlt : carryLessMulNat u.toNat v.toNat 64 < 2 ^ 128 := carryLessMulNat_lt _ _ v.toNat_lt
+  rw [mul, toBitVec_ofBitVec, toNat_reduce, toNat_carryLessMul _ _ (by omega), toNat_toBitVec,
+    Fast.toNat_mul, toNat_toBitVec, toNat_toBitVec, Nat.mod_eq_of_lt hlt]
+
+@[csimp] theorem mul_eq_mulFast : @mul = @mulFast := by
+  funext a b
+  rw [mulFast, ofUInt64_mul]
 
 instance : Mul BF64 := ⟨mul⟩
 
@@ -141,6 +194,10 @@ theorem mul_def (a b : BF64) : a * b = mul a b := rfl
 /-- The product word is the reduced carry-less product of the input words. -/
 @[simp] theorem toBitVec_mul (a b : BF64) :
     (a * b).toBitVec = reduce (carryLessMul (w := 128) a.toBitVec b.toBitVec) := rfl
+
+/-- The stored word of a product is the word kernel's product. -/
+@[simp] theorem toUInt64_mul (a b : BF64) : (a * b).toUInt64 = Fast.mul a.toUInt64 b.toUInt64 := by
+  rw [mul_def, mul_eq_mulFast, mulFast]
 
 /-! ## The bridge is a ring homomorphism -/
 
@@ -233,7 +290,56 @@ theorem natCast_succ (n : ℕ) : natCast (n + 1) = natCast n + 1 := by
     simp [natCast, Nat.add_mod, h, add_def]
 
 instance : IntCast BF64 := ⟨Int.castDef⟩
-instance : Pow BF64 ℕ := ⟨fun a n => npowBinRec n a⟩
+
+/-- Binary exponentiation, `a ^ n`. Compiled code runs `npowFast` instead. -/
+def npow (a : BF64) (n : ℕ) : BF64 := npowBinRec n a
+
+/-- `npow` agrees with the linear `npowRec`. Mathlib's `npowRec_eq_npowBinRec` needs a
+`Monoid`, which is not available until `mul_assoc` below, so a local semigroup supplies
+associativity from the quotient. -/
+private theorem npow_eq_npowRec' (a : BF64) (n : ℕ) : npow a n = npowRec n a := by
+  have hassoc : ∀ x y z : BF64, x * y * z = x * (y * z) := fun x y z =>
+    toQuot_injective (by simp only [toQuot_mul, mul_assoc])
+  let _ : Semigroup BF64 := { mul := (· * ·), mul_assoc := hassoc }
+  rw [npow, ← npowBinRecAuto, ← npowRec_eq_npowBinRec]
+
+private theorem toQuot_npow' (a : BF64) (n : ℕ) : toQuot (npow a n) = toQuot a ^ n := by
+  rw [npow_eq_npowRec']
+  induction n with
+  | zero => rw [npowRec, pow_zero, toQuot_one]
+  | succ k ih => rw [npowRec, toQuot_mul, ih, pow_succ]
+
+/-- The word kernel's binary exponentiation computes `acc * base ^ n`. -/
+theorem toQuot_npowGo (acc base : UInt64) (n : ℕ) :
+    toQuot (ofUInt64 (Fast.npowGo acc base n)) =
+      toQuot (ofUInt64 acc) * toQuot (ofUInt64 base) ^ n := by
+  induction n using Nat.strong_induction_on generalizing acc base with
+  | _ n ih =>
+    rw [Fast.npowGo]
+    by_cases h0 : n = 0
+    · simp [h0]
+    · by_cases h1 : n = 1
+      · simp [h1, ofUInt64_mul, ← mul_def, toQuot_mul]
+      · simp only [h0, h1, ↓reduceIte]
+        rw [ih (n / 2) (by omega), Fast.square_eq_mul, ofUInt64_mul, ← mul_def, toQuot_mul,
+          ← pow_two, ← pow_mul]
+        conv_rhs => rw [← Nat.div_add_mod n 2]
+        rcases Nat.mod_two_eq_zero_or_one n with h | h
+        · simp [h]
+        · simp only [h, ↓reduceIte, ofUInt64_mul, ← mul_def, toQuot_mul, pow_succ]
+          ring
+
+/-- Binary exponentiation on the word kernel `BF64.Fast.npow`. Compiled code runs this in
+place of `npow`. -/
+def npowFast (a : BF64) (n : ℕ) : BF64 := ofUInt64 (Fast.npow a.toUInt64 n)
+
+@[csimp] theorem npow_eq_npowFast : @npow = @npowFast := by
+  funext a n
+  refine toQuot_injective ?_
+  rw [toQuot_npow', npowFast, Fast.npow, toQuot_npowGo]
+  exact (one_mul _).symm.trans (congrArg (· * toQuot a ^ n) toQuot_one.symm)
+
+instance : Pow BF64 ℕ := ⟨npow⟩
 
 theorem npow_def (a : BF64) (n : ℕ) : a ^ n = npowBinRec n a := rfl
 
@@ -278,16 +384,9 @@ instance : AddCommGroup BF64 where
 ordinary recursion on the exponent while still *evaluating* by binary exponentiation.
 Mathlib's `npowBinRec_succ` needs a `Semigroup`, which is not available until `mul_assoc`
 below, so associativity is supplied here from the quotient. -/
-theorem npow_eq_npowRec (a : BF64) (n : ℕ) : a ^ n = npowRec n a := by
-  have hassoc : ∀ x y z : BF64, x * y * z = x * (y * z) := fun x y z =>
-    toQuot_injective (by simp only [toQuot_mul, mul_assoc])
-  let _ : Semigroup BF64 := { mul := (· * ·), mul_assoc := hassoc }
-  rw [npow_def, ← npowBinRecAuto, ← npowRec_eq_npowBinRec]
+theorem npow_eq_npowRec (a : BF64) (n : ℕ) : a ^ n = npowRec n a := npow_eq_npowRec' a n
 
-theorem toQuot_npow (a : BF64) (n : ℕ) : toQuot (a ^ n) = toQuot a ^ n := by
-  induction n with
-  | zero => rw [npow_eq_npowRec, npowRec, pow_zero, toQuot_one]
-  | succ k ih => rw [npow_eq_npowRec, npowRec, ← npow_eq_npowRec, toQuot_mul, ih, pow_succ]
+theorem toQuot_npow (a : BF64) (n : ℕ) : toQuot (a ^ n) = toQuot a ^ n := toQuot_npow' a n
 
 /-- The quotient inherits characteristic two from `GF(2)`. -/
 instance : CharP (BF64Quot) 2 := by
@@ -336,6 +435,21 @@ def powTwoPow (a : BF64) (k : ℕ) : BF64 :=
   | 0 => a
   | n + 1 => powTwoPow (a * a) n
 
+/-- Repeated squaring on the word kernel `BF64.Fast.powTwoPow`. Compiled code runs this in
+place of `powTwoPow`. -/
+def powTwoPowFast (a : BF64) (k : ℕ) : BF64 := ofUInt64 (Fast.powTwoPow a.toUInt64 k)
+
+/-- The word kernel's repeated squaring agrees with the specification's. -/
+theorem ofUInt64_powTwoPow (u : UInt64) (k : ℕ) :
+    ofUInt64 (Fast.powTwoPow u k) = powTwoPow (ofUInt64 u) k := by
+  induction k generalizing u with
+  | zero => rfl
+  | succ k ih => rw [Fast.powTwoPow, powTwoPow, ih, Fast.square_eq_mul, ofUInt64_mul, mul_def]
+
+@[csimp] theorem powTwoPow_eq_powTwoPowFast : @powTwoPow = @powTwoPowFast := by
+  funext a k
+  rw [powTwoPowFast, ofUInt64_powTwoPow]
+
 theorem toQuot_powTwoPow (a : BF64) (k : ℕ) :
     toQuot (powTwoPow a k) = toQuot a ^ (2 ^ k) := by
   induction k generalizing a with
@@ -359,6 +473,25 @@ def invItohTsujii (a : BF64) : BF64 :=
     let u62 := powTwoPow u31 31 * u31
     let u63 := powTwoPow u62 1 * u1
     u63 * u63
+
+/-- Inversion on the word kernel `BF64.Fast.inv`. Compiled code runs this in place of
+`invItohTsujii`. -/
+def invFast (a : BF64) : BF64 := ofUInt64 (Fast.inv a.toUInt64)
+
+/-- The word kernel inverts as the specification does. -/
+theorem ofUInt64_inv (u : UInt64) : ofUInt64 (Fast.inv u) = invItohTsujii (ofUInt64 u) := by
+  rw [Fast.inv, invItohTsujii]
+  by_cases h : u = 0
+  · subst h
+    rfl
+  · have h1 : (u == 0) = false := by simpa using h
+    have h2 : ofUInt64 u ≠ 0 := fun h' ↦ h (congrArg toUInt64 h')
+    simp only [h1, h2, Bool.false_eq_true, ↓reduceIte, ofUInt64_mul, ofUInt64_powTwoPow,
+      ← mul_def]
+
+@[csimp] theorem invItohTsujii_eq_invFast : @invItohTsujii = @invFast := by
+  funext a
+  rw [invFast, ofUInt64_inv]
 
 /-- The exponent identity behind one Itoh-Tsujii step. -/
 private theorem chain_exponent (n m : ℕ) :
@@ -462,6 +595,8 @@ instance : Finite BF64 := Finite.of_equiv (Fin (2 ^ 64)) equivFin.symm
 theorem nat_card_bf64 : Nat.card BF64 = 2 ^ 64 := by
   rw [Nat.card_congr equivFin, Nat.card_fin]
 
+-- Stated for any enumeration, since `BF64` has no global `Fintype` instance.
+set_option linter.concreteInstances false in
 /-- Any enumeration of `BF64` has `2 ^ 64` elements. -/
 theorem card_bf64 [Fintype BF64] : Fintype.card BF64 = 2 ^ 64 := by
   rw [← Nat.card_eq_fintype_card, nat_card_bf64]
@@ -514,11 +649,23 @@ instance : Field BF64 where
   inv := invItohTsujii
   div a b := a * invItohTsujii b
   div_eq_mul_inv _ _ := rfl
+  zpow := zpowRec fun n a ↦ npow a n
+  zpow_zero' a := toQuot_injective (by
+    show toQuot (a ^ (0 : ℕ)) = toQuot 1
+    rw [toQuot_npow, pow_zero, toQuot_one])
+  zpow_succ' n a := toQuot_injective (by
+    show toQuot (a ^ (n + 1 : ℕ)) = toQuot (a ^ n * a)
+    rw [toQuot_mul, toQuot_npow, toQuot_npow, pow_succ])
+  zpow_neg' _ _ := rfl
   exists_pair_ne := exists_pair_ne
   mul_inv_cancel _ h := mul_invItohTsujii h
   inv_zero := inv_zero_bf64
   qsmul := (Rat.castRec · * ·)
   nnqsmul := (NNRat.castRec · * ·)
+
+/-- Integer powers use the binary exponentiation `npow`, so compiled code runs
+`BF64.Fast.npow` for them too. -/
+theorem zpow_def (a : BF64) (n : ℤ) : a ^ n = zpowRec (fun n a ↦ npow a n) n a := rfl
 
 /-- The base field has characteristic two, inherited through the bridge. -/
 instance : CharP BF64 2 where
