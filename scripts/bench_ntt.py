@@ -9,7 +9,7 @@ import subprocess
 import time
 
 
-IMPLS = ("packed", "externless", "rust")
+IMPLS = ("lean", "rust")
 
 
 def run(args, common, allowed):
@@ -34,7 +34,8 @@ def run(args, common, allowed):
     os.environ.setdefault("RUSTFLAGS", "-C target-cpu=native")
     out = (args.out_dir or common.ROOT / "bench/out" / time.strftime("ntt-%Y%m%d-%H%M%S")).resolve()
     out.mkdir(parents=True, exist_ok=False)
-    build = common.prepare_build(args.skip_build)
+    lake_options = [] if args.validate_only else common.LAKE_NATIVE
+    build = common.prepare_build(args.skip_build, lake_options)
     lean = common.ROOT / ".lake/build/bin/CompPolyNTTBench"
     rust = common.ROOT / "bench/rust/target/release/comppoly-field-bench"
     os.sched_setaffinity(0, set(cpus))
@@ -60,7 +61,7 @@ def run(args, common, allowed):
         fixtures[log_n] = path
     manifest = {
         "build": build, "cpus": cpus, "workers": workers, "physical_cores": physical_cores, "runs": args.runs,
-        "rust_ntt": rust_ntt, "lean_ntt": {"packed": {"implementation": "NTTFast.Packed.Plan.forwardPacked/inversePacked", "max_arithmetic_workers": workers, "storage": "ByteArray.ugetUInt32LE/usetUInt32LE (lean4#14053 backport)"}, "externless": {"implementation": "NTTFast.NaturalPlan.forwardPacked/inversePacked", "max_arithmetic_workers": workers}, "serial_below_log_n": 15, "leanc_args": ["-march=native"]}, "ordering": "natural input and output",
+        "rust_ntt": rust_ntt, "lean_ntt": {"implementation": "NTTFast.Packed.Plan.forwardPacked/inversePacked", "max_arithmetic_workers": workers, "storage": "ByteArray.ugetUInt32LE/usetUInt32LE (lean4#14053 backport)", "serial_below_log_n": 15, "lake_options": lake_options}, "ordering": "natural input and output",
         "cpu_model": next(s.split(":", 1)[1].strip() for s in Path("/proc/cpuinfo").read_text().splitlines() if s.startswith("model name")),
         "memory_gib": int(Path("/proc/meminfo").read_text().splitlines()[0].split()[1]) / 1024**2,
         "os": platform.freedesktop_os_release()["PRETTY_NAME"], "kernel": platform.release(),
@@ -73,8 +74,7 @@ def run(args, common, allowed):
     def measure(language, log_n, direction, label, validate):
         cmd = [str(rust), "--ntt"] if language == "rust" else [str(lean)]
         cmd += [str(fixtures[log_n]), str(log_n), direction, str(validate).lower()]
-        env = dict(runtime_env, COMPPOLY_NTT_IMPL=language)
-        result = subprocess.check_output(cmd, cwd=common.ROOT, env=env, text=True)
+        result = subprocess.check_output(cmd, cwd=common.ROOT, env=runtime_env, text=True)
         (out / f"{label}-{log_n}-{direction}-{language}.jsonl").write_text(result)
         row = json.loads(result)
         if row["group_key"] != f"ntt-koalabear-{log_n}-{direction}" or row["work_units"] != 1:
@@ -98,13 +98,13 @@ def run(args, common, allowed):
                         raise ValueError("NTT timing-run checksum mismatch")
                     results.setdefault((log_n, direction, language), []).append(statistics.median(row["samples_picos"]) / 1e9)
             print(f"Measured KoalaBear NTT: 2^{log_n}, {direction}", flush=True)
-    common.verify_build(build, common.build_context())
+    common.verify_build(build, common.build_context(lake_options))
     manifest["load_end"] = os.getloadavg()
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     if args.validate_only:
         return
-    lines = ["# KoalaBear NTT: Lean vs optimized Plonky3", "", "Milliseconds per complete transform; median of paired run medians ± between-run MAD. All implementations receive the same CPU budget. All Lean pipelines are fully proved: both take and return packed Montgomery words; packed Lean reads and writes them with the `ByteArray` word accessors proposed for Lean core, externless Lean with core byte operations only. Lean / Rust > 1 means Rust is faster.", "",
-             "| Elements | Direction | Packed Lean | Externless Lean | Plonky3 | Packed / Rust | Externless / Rust |", "|---:|---|---:|---:|---:|---:|---:|"]
+    lines = ["# KoalaBear NTT: Lean vs optimized Plonky3", "", "Milliseconds per complete transform; median of paired run medians ± between-run MAD. Both implementations receive the same CPU budget. The Lean pipeline is fully proved; it takes and returns packed Montgomery words, read and written with the `ByteArray` word accessors proposed for Lean core. Lean / Rust > 1 means Rust is faster.", "",
+             "| Elements | Direction | Lean | Plonky3 | Lean / Rust |", "|---:|---|---:|---:|---:|"]
     for log_n in sizes:
         for direction in ("forward", "inverse"):
             medians, cells = [], []
@@ -114,14 +114,14 @@ def run(args, common, allowed):
                 mad = statistics.median(abs(x - median) for x in samples)
                 medians.append(median)
                 cells.append(f"{median:.4f} ± {mad:.4f}")
-            lines.append(f"| {2**log_n:,} | {direction} | {' | '.join(cells)} | {' | '.join(f'{m / medians[2]:.2f}×' for m in medians[:2])} |")
+            lines.append(f"| {2**log_n:,} | {direction} | {' | '.join(cells)} | {medians[0] / medians[1]:.2f}× |")
     lines += ["", "## Machine and method", "",
               f"- {manifest['cpu_model']}; {manifest['memory_gib']:.1f} GiB; {manifest['os']}, kernel {manifest['kernel']}; {workers} workers on {physical_cores} physical cores, logical CPUs {cpus}.",
-              f"- {build['context']['lean_version']}; {build['context']['rust_version']}; Rust flags {build['context']['rustflags']!r}. Source `{build['context']['commit']}`, dirty={build['context']['dirty']}.",
-              f"- Both Lean plans run the same pipeline on packed Montgomery words: from 2^15 elements, column tasks run the top two radix-four passes and sixteen leaf tasks the rest with leaf-local bit reversal, before a parallel interleave into natural order; smaller transforms and a single worker run the sequential transform as one leaf. Packed Lean (NTTFast.Packed.Plan) computes on packed words with vectorized kernels, fusing the last four layers of eight leaf blocks with the leaf reversal, and its native modules use -march=native. Externless Lean (NTTFast.NaturalPlan) computes on field arrays and exchanges packed words between tasks. Rust calls {rust_ntt['implementation']} from p3-dft 0.4.2 directly, with packing width {rust_ntt['packing_width']}; native SIMD is enabled. Plonky3's parallel feature is enabled. This compares different algorithms implementing the same transform.",
+              f"- {build['context']['lean_version']}; {build['context']['rust_version']}; Rust flags {build['context']['rustflags']!r}; Lean built with `lake build {' '.join(build['context']['lake_options'])}`, which compiles its C output with -march=native. Source `{build['context']['commit']}`, dirty={build['context']['dirty']}.",
+              f"- Lean (NTTFast.Packed.Plan) computes on packed Montgomery words with vectorized kernels: from 2^15 elements, column tasks run the top two radix-four passes and sixteen leaf tasks the rest, fusing the last four layers of eight leaf blocks with the leaf-local bit reversal, before a parallel interleave into natural order; smaller transforms and a single worker run the sequential transform as one leaf. Its native modules use -march=native in every build. Rust calls {rust_ntt['implementation']} from p3-dft 0.4.2 directly, with packing width {rust_ntt['packing_width']}; native SIMD is enabled. Plonky3's parallel feature is enabled. This compares different algorithms implementing the same transform.",
               "- All APIs use natural-order inputs and outputs. Forward maps coefficients to evaluations; inverse maps evaluations to coefficients, including 1/n normalization. The fixture root must equal both Lean's certified root and Plonky3's selected root.",
-              "- Plan construction, twiddle tables, cached permutation indices and fixture decoding are outside timing. Input copying, arithmetic, output disposal and ordering conversions are timed, including each Lean ordering adapter. Inverse normalization is timed. Inputs remain reusable and unchanged in all implementations.",
+              "- Plan construction, twiddle tables, cached permutation indices and fixture decoding are outside timing. Input copying, arithmetic, output disposal and ordering conversions are timed, including the Lean ordering adapter. Inverse normalization is timed. Inputs remain reusable and unchanged in all implementations.",
               "- Two deterministic inputs alternate to prevent result hoisting. Full output digests are checked outside timing; a four-position output sink is used inside timing. Native validation includes tiny odd/even sizes and zero/one/near-modulus coordinates.",
-              f"- {args.runs} alternating four-way rounds, 200 ms warmup and 50 samples per invocation, so idle worker cores reach full clocks before timing. Shared-host load {manifest['load_start']} → {manifest['load_end']}; other work may affect timings.", ""]
+              f"- {args.runs} alternating paired rounds, 200 ms warmup and 50 samples per invocation, so idle worker cores reach full clocks before timing. Shared-host load {manifest['load_start']} → {manifest['load_end']}; other work may affect timings.", ""]
     (out / "report.md").write_text("\n".join(lines))
     print(f"Report: {out / 'report.md'}")

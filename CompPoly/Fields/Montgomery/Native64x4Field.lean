@@ -542,7 +542,7 @@ instance instField : _root_.Field (FastField modulus) := by
 private theorem toField_powTrimmedGo (n : ℕ) (a x : FastField modulus) :
     toField (powTrimmedGo n a x) = toField a * toField x ^ n := by
   induction n using Nat.strong_induction_on generalizing a x with
-  | h n ih =>
+  | ind n ih =>
     rw [powTrimmedGo]
     split
     · next hn =>
@@ -566,7 +566,7 @@ private theorem toField_powTrimmedGo (n : ℕ) (a x : FastField modulus) :
 private theorem toField_powTrimmedStart (n : ℕ) (x : FastField modulus) :
     toField (powTrimmedStart n x) = toField x ^ n := by
   induction n using Nat.strong_induction_on generalizing x with
-  | h n ih =>
+  | ind n ih =>
     rw [powTrimmedStart]
     split
     · next hn =>

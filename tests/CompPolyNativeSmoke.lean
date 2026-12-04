@@ -6,18 +6,20 @@ Authors: CompPoly Contributors
 module
 
 public import CompPoly.Fields.Binary.Aes.Ghash
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Basic
 public import CompPoly.Fields.Binary.BF128Ghash.Impl
 public import CompPoly.Fields.Binary.BF64.Ext3
 public import CompPoly.Fields.Binary.Tower.Fast.Multilinear
 public import CompPolyTests.NTT.NativeStorage
+public import CompPolyTests.NTT.Packed
 
 /-!
 # Native field startup and arithmetic checks
 
 This executable checks canonical arithmetic in AES, BF64, its cubic extension, GHASH,
-and the binary tower, including packed coefficient evaluation. It also checks
-the backported `ByteArray` word accessors under the packed FFT against independent bytewise
-Lean operations.
+the two-limb GHASH carrier, and the binary tower, including packed coefficient evaluation.
+It also checks the backported `ByteArray` word accessors under the packed FFT against
+independent bytewise Lean operations, and runs the packed FFT over KoalaBear and BabyBear.
 The test guide documents resource limits for native initialization and execution.
 Unlike compile-time guards, this target exercises the linked executable's module initializers.
 The extension product uses the reference vector from the existing BF64 regression tests.
@@ -121,6 +123,37 @@ private def checkGhashOperations {F : Type*} [Field F] [BEq F]
   check "GHASH nonnegative rational scalar" ((3 / 5 : ℚ≥0) • x == x)
   check "GHASH vanishing nonnegative rational scalar" ((1 / 2 : ℚ≥0) • x == 0)
 
+open BF128Ghash.Fast in
+/-- Check the two-limb GHASH carrier against the specification field on words that set the
+low and high limbs, the top bit and the reduction boundary. -/
+private def checkFastGhash : IO Unit := do
+  let words : Array Nat := #[0, 1, 2, 3, 0x87, 2 ^ 63, 2 ^ 64, 2 ^ 127, 2 ^ 128 - 1,
+    0x0123456789ABCDEFDEADBEEFCAFEBABE, 0xFEDCBA9876543210123456789ABCDEF0]
+  for u in words do
+    let x := FastBF128Ghash.ofNat u
+    check "fast GHASH word round trip" (x.toNat == u)
+    check "GHASH word splits into limbs"
+      (BF128Ghash.toFast (BF128Ghash.ofBitVec (BitVec.ofNat 128 u)) == x)
+    check "low word of a natural number" (BinaryField.lowWord u == u.toUInt64)
+    check "low word of a large natural number"
+      (BinaryField.lowWord (u + 2 ^ 200) == u.toUInt64)
+    check "fast GHASH inverse agrees"
+      ((FastBF128Ghash.toConcrete x⁻¹) == (FastBF128Ghash.toConcrete x)⁻¹)
+    check "fast GHASH square matches the product kernel"
+      (FastBF128Ghash.toConcrete (FastBF128Ghash.square x) ==
+        FastBF128Ghash.toConcrete x * FastBF128Ghash.toConcrete x)
+    for v in words do
+      let y := FastBF128Ghash.ofNat v
+      check "fast GHASH product agrees"
+        (FastBF128Ghash.toConcrete (x * y) ==
+          FastBF128Ghash.toConcrete x * FastBF128Ghash.toConcrete y)
+      check "fast GHASH sum agrees"
+        (FastBF128Ghash.toConcrete (x + y) ==
+          FastBF128Ghash.toConcrete x + FastBF128Ghash.toConcrete y)
+  let high := FastBF128Ghash.ofNat (2 ^ 127)
+  check "fast GHASH reduction" ((high * FastBF128Ghash.ofNat 2).toNat == 0x87)
+  checkGhashOperations high (FastBF128Ghash.ofNat 0xb604395d27ef1a8b604395d27ef1a8ee)
+
 /-- Check scalar operations, embeddings, tower powers, and packed coefficient accumulation. -/
 def run : IO Unit := do
   check "BF64 reduction"
@@ -166,7 +199,9 @@ def run : IO Unit := do
   check "GHASH reduction" ((high * BF128Ghash.ofBitVec (2#128)).toBitVec == 0x87#128)
   check "GHASH named inverse" (BF128Ghash.invItohTsujii high == expectedInverse)
   checkGhashOperations high expectedInverse
+  checkFastGhash
   CompPolyTests.NTT.NativeStorage.run
+  CompPolyTests.NTT.Packed.run
   IO.println "Native field startup and arithmetic checks passed."
 
 end CompPolyTests.NativeSmoke

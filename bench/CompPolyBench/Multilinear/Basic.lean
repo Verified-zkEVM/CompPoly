@@ -6,6 +6,7 @@ Authors: Valerii Huhnin
 module
 
 public import CompPolyBench.Common
+public import CompPoly.Multilinear.ArrayKernels
 public import CompPoly.Multilinear.Basic
 public import CompPoly.Multilinear.ManyEval
 
@@ -118,38 +119,101 @@ private def runKoalaBearMultilinearHypercube (preset : BenchPreset) (gen : StdGe
   let fastEvalPoint (i : Nat) : Vector KoalaBear.Fast.Field 8 :=
     Vector.ofFn fun j ↦ fastPoints.getD ((i % multilinearPointCount + j.val) % fastPoints.size) 0
   let checksumIterations := digestPeriod multilinearPointCount
+  -- Every row reuses the same retained table across calls, so each `evalMleFold` call copies
+  -- it on its first write. The group measures shared-table evaluation.
   let hypercubeEval ← runTimedSpec
     { name := "multilinear-hypercube-eval", representation := "CMlPolynomialEval",
       method := "eval", field := "KoalaBear.Field",
-      inputShape := "8 vars, 256 hypercube values, 32 points",
+      inputShape := "8 vars, 256 hypercube values, 32 points, shared table",
       digestIterations := checksumIterations }
     preset (fun i ↦ CMlPolynomialEval.eval evalPoly (evalPoint i))
     checksumKoalaBear
   let fastHypercubeEval ← runTimedSpec
     { name := "multilinear-hypercube-eval-fast", representation := "CMlPolynomialEval",
       method := "eval", field := "KoalaBear.Fast.Field",
-      inputShape := "8 vars, 256 hypercube values, 32 points",
+      inputShape := "8 vars, 256 hypercube values, 32 points, shared table",
       digestIterations := checksumIterations }
     preset
     (fun i ↦ CMlPolynomialEval.eval fastEvalPoly (fastEvalPoint i)) checksumKoalaBearFast
   let hypercubeMle ← runTimedSpec
     { name := "multilinear-hypercube-mle", representation := "CMlPolynomialEval",
       method := "evalMle", field := "KoalaBear.Field",
-      inputShape := "8 vars, 256 hypercube values, 32 points",
+      inputShape := "8 vars, 256 hypercube values, 32 points, shared table",
       digestIterations := checksumIterations }
     preset (fun i ↦ CMlPolynomialEval.evalMle evalPoly (evalPoint i))
     checksumKoalaBear
   let fastHypercubeMle ← runTimedSpec
     { name := "multilinear-hypercube-mle-fast", representation := "CMlPolynomialEval",
       method := "evalMle", field := "KoalaBear.Fast.Field",
-      inputShape := "8 vars, 256 hypercube values, 32 points",
+      inputShape := "8 vars, 256 hypercube values, 32 points, shared table",
       digestIterations := checksumIterations }
     preset
     (fun i ↦ CMlPolynomialEval.evalMle fastEvalPoly (fastEvalPoint i)) checksumKoalaBearFast
+  let hypercubeMleFold ← runTimedSpec
+    { name := "multilinear-hypercube-mle-fold", representation := "CMlPolynomialEval",
+      method := "evalMleFold", field := "KoalaBear.Field",
+      inputShape := "8 vars, 256 hypercube values, 32 points, shared table",
+      digestIterations := checksumIterations }
+    preset (fun i ↦ CMlPolynomialEval.evalMleFold evalPoly (evalPoint i))
+    checksumKoalaBear
+  let fastHypercubeMleFold ← runTimedSpec
+    { name := "multilinear-hypercube-mle-fold-fast", representation := "CMlPolynomialEval",
+      method := "evalMleFold", field := "KoalaBear.Fast.Field",
+      inputShape := "8 vars, 256 hypercube values, 32 points, shared table",
+      digestIterations := checksumIterations }
+    preset
+    (fun i ↦ CMlPolynomialEval.evalMleFold fastEvalPoly (fastEvalPoint i))
+    checksumKoalaBearFast
   pure ({
     groupKey := "multilinear-hypercube-koalabear",
     title := "Multilinear hypercube-form evaluation (KoalaBear)",
-    records := #[hypercubeEval, hypercubeMle, fastHypercubeEval, fastHypercubeMle]
+    records := #[hypercubeEval, hypercubeMle, hypercubeMleFold, fastHypercubeEval,
+      fastHypercubeMle, fastHypercubeMleFold]
+  }, gen)
+
+/-- Benchmark runner for the KoalaBear Lagrange-basis (`eq`) table at 8 variables. -/
+private def runKoalaBearLagrangeBasis (preset : BenchPreset) (gen : StdGen) :
+    IO (BenchGroup × StdGen) := do
+  let (points, gen) := (koalaBearPoints 256).run gen
+  let point (i : Nat) : Vector KoalaBear.Field 8 :=
+    Vector.ofFn fun j ↦ points.getD ((i % multilinearPointCount + j.val) % points.size) 0
+  let fastPoints := koalaBearFastArray points
+  let fastPoint (i : Nat) : Vector KoalaBear.Fast.Field 8 :=
+    Vector.ofFn fun j ↦ fastPoints.getD ((i % multilinearPointCount + j.val) % fastPoints.size) 0
+  let checksumIterations := digestPeriod multilinearPointCount
+  let shape := "8 vars, 256 table entries, 32 points"
+  let sink : Array KoalaBear.Field → UInt64 :=
+    arraySampleSink (fun x ↦ natSink (checksumKoalaBear x))
+  let fastSink : Array KoalaBear.Fast.Field → UInt64 :=
+    arraySampleSink (fun x ↦ natSink (checksumKoalaBearFast x))
+  let spec ← runTimedSpec
+    { name := "multilinear-lagrange-basis", representation := "Vector",
+      method := "lagrangeBasis", field := "KoalaBear.Field", inputShape := shape,
+      digestIterations := checksumIterations }
+    preset (fun i ↦ (CMlPolynomialEval.lagrangeBasis (point i)).toArray)
+    (checksumArray checksumKoalaBear) (sink := sink)
+  let doubling ← runTimedSpec
+    { name := "multilinear-lagrange-basis-doubling", representation := "Vector",
+      method := "lagrangeBasisFast", field := "KoalaBear.Field", inputShape := shape,
+      digestIterations := checksumIterations }
+    preset (fun i ↦ (CMlPolynomialEval.lagrangeBasisFast (point i)).toArray)
+    (checksumArray checksumKoalaBear) (sink := sink)
+  let fastSpec ← runTimedSpec
+    { name := "multilinear-lagrange-basis-fast", representation := "Vector",
+      method := "lagrangeBasis", field := "KoalaBear.Fast.Field", inputShape := shape,
+      digestIterations := checksumIterations }
+    preset (fun i ↦ (CMlPolynomialEval.lagrangeBasis (fastPoint i)).toArray)
+    (checksumArray checksumKoalaBearFast) (sink := fastSink)
+  let fastDoubling ← runTimedSpec
+    { name := "multilinear-lagrange-basis-doubling-fast", representation := "Vector",
+      method := "lagrangeBasisFast", field := "KoalaBear.Fast.Field", inputShape := shape,
+      digestIterations := checksumIterations }
+    preset (fun i ↦ (CMlPolynomialEval.lagrangeBasisFast (fastPoint i)).toArray)
+    (checksumArray checksumKoalaBearFast) (sink := fastSink)
+  pure ({
+    groupKey := "multilinear-lagrange-basis-koalabear",
+    title := "Multilinear Lagrange-basis table (KoalaBear)",
+    records := #[spec, doubling, fastSpec, fastDoubling]
   }, gen)
 
 /-- Benchmark runner for KoalaBear many-polynomial MLE evaluation. -/
@@ -270,6 +334,9 @@ def multilinearTasks : List BenchTask := [
   BenchTask.fromGroupRunner
     ⟨"multilinear-hypercube-koalabear", "Multilinear hypercube-form evaluation (KoalaBear)"⟩
     runKoalaBearMultilinearHypercube,
+  BenchTask.fromGroupRunner
+    ⟨"multilinear-lagrange-basis-koalabear", "Multilinear Lagrange-basis table (KoalaBear)"⟩
+    runKoalaBearLagrangeBasis,
   BenchTask.fromGroupRunner
     ⟨manyMleKoalaBearGroupKey, manyMleKoalaBearTitle⟩
     runKoalaBearMultilinearManyMle,

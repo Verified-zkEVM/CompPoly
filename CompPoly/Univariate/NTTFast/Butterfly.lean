@@ -211,18 +211,6 @@ decreasing_by omega
 termination_by blocks - block
 decreasing_by omega
 
-/-- The scalar butterfly loop changes coefficients only. -/
-@[simp] theorem size_boundedDIF [Add R] [Sub R] [Mul R]
-    (th tl : Array R) (limit j i0 i1 i2 i3 : Nat) (a : Array R) (ht) (ha) :
-    (boundedDIF th tl limit j i0 i1 i2 i3 a ht ha).size = a.size := by
-  rw [boundedDIF]
-  split
-  · rw [size_boundedDIF]
-    simp only [Array.size_set]
-  · rfl
-termination_by limit - j
-decreasing_by omega
-
 /-- Machine-index butterflies preserve the array length. -/
 @[simp] theorem size_boundedUDIF [Add R] [Sub R] [Mul R] (th tl : Array R)
     (limit j i0 i1 i2 i3 : USize) (a : Array R) (ht) (ha) (hu) :
@@ -446,14 +434,5 @@ theorem checkedStages_eq [Field R] [DecidableEq R] (D : NTT.Domain R)
     checkedStages D tw a = runStagesDIFRadix4WithTwiddles D tw a := by
   simp only [checkedStages, runStagesDIFRadix4WithTwiddles,
     butterflyRadix4StageDIFWithTwiddles, stageBlocksDIF_eq, checkedBlocks_eq]
-
-/-- Forward variant using the bounds-proved DIF loops. -/
-@[inline] def checkedForward [Field R] [DecidableEq R] (P : Plan R) (a : Array R) : Array R :=
-  checkedStages P.domain P.twiddles (NTT.loadNaturalArray P.domain a)
-
-/-- The bounds-proved variant agrees with the existing plan entry point. -/
-theorem forwardImpl_eq_checked [Field R] [DecidableEq R] (P : Plan R) (a : Array R) :
-    forwardImpl P a = checkedForward P a := by
-  simp only [forwardImpl, checkedForward, checkedStages_eq]
 
 end CompPoly.CPolynomial.NTTFast.Plan

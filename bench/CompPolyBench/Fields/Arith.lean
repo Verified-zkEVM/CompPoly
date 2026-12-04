@@ -430,11 +430,11 @@ private def runGoldilocksPow (preset : BenchPreset) (gen : StdGen) :
 
 /-! ### Four-limb pairing scalar fields
 
-BN254 covers add, mul, inv and pow; the other carriers cover mul. The inversion
-groups in `Fields/Montgomery.lean` compare algorithms on individual inputs,
-whereas the BN254 row here measures a dependent chain using checked binary GCD.
-Both representations need an explicit sink: the canonical value is a
-254- to 255-bit bignum, and `sinkMont64x4` reads two limbs instead of
+`mul` and `add` over the three pairing scalar fields and the two secp256k1 fields; BN254
+also covers `inv` and `pow`. The inversion groups in `Fields/Montgomery.lean` compare
+algorithms on individual inputs, whereas the BN254 row here measures a dependent chain
+using checked binary GCD. Both representations need an explicit sink: the canonical value
+is a 254- to 256-bit bignum, and `sinkMont64x4` reads two limbs instead of
 reassembling one. -/
 
 /-- BN254 scalar operands, canonical and four-limb, from one pool. -/
@@ -558,6 +558,7 @@ private def runBls12_377Mul (preset : BenchPreset) (gen : StdGen) :
     "bls12-377" "mul" heavyChainRounds heavyThroughputRounds
     slow (· * ·) fast Montgomery.Native64x4.FastField.mul preset
   pure (group, gen)
+
 
 /-- Time BLS12-381 scalar addition. -/
 private def runBls12_381Add (preset : BenchPreset) (gen : StdGen) :
