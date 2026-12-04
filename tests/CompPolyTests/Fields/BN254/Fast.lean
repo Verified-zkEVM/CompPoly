@@ -83,7 +83,7 @@ set_option maxRecDepth 4000
 -- Signed-word divsteps agree with the integer kernel at carry/sign boundaries.
 #guard ([0, 1, 0x8000000000000000, 0xffffffffffffffff] : List UInt64).all fun a ↦
   ([1, 0x7fffffffffffffff, 0xffffffffffffffff] : List UInt64).all fun b ↦
-    Montgomery.Native64x8.gcdInnerFast 31 a b 1 0 0 1 ==
-      Montgomery.Native64x8.gcdInner 31 a b 1 0 0 1
+    Montgomery.gcdInnerFast 31 a b 1 0 0 1 ==
+      Montgomery.gcdInner 31 a b 1 0 0 1
 
 end BN254.Fast

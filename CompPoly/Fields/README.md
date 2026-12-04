@@ -54,8 +54,11 @@ This directory contains formally verified field infrastructure used in zero-know
 | **Mersenne31.lean** | Facade for the \(2^{31} - 1\) Circle STARK field, re-exporting the canonical `ZMod` model, fast native-word implementation, and circle group/domain indexing API. |
 | **Mersenne31/Basic.lean** | Canonical \(2^{31} - 1\) field model and primality proof. |
 | **Mersenne31/Fast.lean** | Verified `UInt32` implementation of Mersenne31 arithmetic. |
-| **Mersenne31/Circle.lean** | Additive circle group with fast scalars, proved generator order and index homomorphism, and bounded subgroup indices. Domain distinctness and cardinality remain follow-up work; see the [circle-group guide](../../docs/wiki/field-extensions.md#mersenne31-circle-group). |
+| **Mersenne31/Circle.lean** | Additive circle group with fast scalars, proved generator order and index homomorphism, and bounded subgroup indices. The canonical domain enumerates every full-coset point exactly once. See the [circle-group guide](../../docs/wiki/field-extensions.md#mersenne31-circle-group). |
+| **Mersenne31/CircleFold.lean** | Projected M31 line domain and the unnormalized circle-to-line fold with its evaluation identity. See the [circle-to-line fold guide](../../docs/wiki/field-extensions.md#circle-to-line-fold). |
 | **Montgomery/Basic.lean** | Radix-generic Montgomery reduction, field-agnostic number theory shared by the fast prime fields. |
+| **Montgomery/DivstepDefs.lean** | Zero-import word-sized divstep loop (`gcdInner`, and `gcdInnerFast` on signed-word coefficients for the checked candidate) and bit-length helper of the binary-GCD inversion, kept apart from the four-limb runtime because they act on single words. |
+| **Montgomery/Divstep.lean** | Unfolding lemmas for `gcdInner` and the divstep coefficient bound (`gcdInner_natAbs_le_31`). |
 | **Montgomery/Native32.lean** | Raw `UInt32`/`UInt64` Montgomery reduction over explicit word constants, including bounds and correctness. |
 | **Montgomery/Native32Field.lean** | Per-field parameters, the shared `FastField` carrier, arithmetic, instances, and canonical-field bridge. |
 | **Montgomery/Native32Ext4.lean** | The fast quartic binomial extension `Ext4 p` over any `Mont32Field p` with a `Binomial4 p` instance: one-reduction multiplication, norm-based inversion, `specEquiv` with the spec field `Ext4.Spec p` over `FastField p`, and the byte codec. |
@@ -69,14 +72,6 @@ This directory contains formally verified field infrastructure used in zero-know
 | **Montgomery/Native64x4Bytes.lean** | Byte codec of the four-limb carrier, agreeing with the `ZMod` codec. |
 | **Montgomery/Native64x4InvDefs.lean** | Mathlib-free binary-GCD inversion runtime ([eprint 2020/972](https://eprint.iacr.org/2020/972)) over four limbs: the `GcdData` schedule, the candidate, and the checked `invGcdRaw`. |
 | **Montgomery/Native64x4Inv.lean** | Correctness of the checked four-limb inversion (`invGcdRaw`, wrapper `FastField.invGcd`) and the candidate's mac-width safety. |
-| **Montgomery/Native64x8Defs.lean** | Zero-import runtime definitions of the eight-limb (32-bit-radix) Montgomery arithmetic; the carrier of `ScalarFft.lean`. |
-| **Montgomery/Native64x8.lean** | Word-level specifications and add/sub/negate correctness for the eight-limb arithmetic. |
-| **Montgomery/Native64x8Mul.lean** | Correctness of the eight-limb CIOS Montgomery multiplication. |
-| **Montgomery/Native64x8Field.lean** | The `Mont64x8Field` class, `FastField` carrier, arithmetic, instances, and canonical-field bridge over eight limbs; no concrete field instantiates it since the four-limb carrier replaced it. |
-| **Montgomery/Native64x8Bytes.lean** | Byte codec of the eight-limb carrier. |
-| **Montgomery/Native64x8InvDefs.lean** | Mathlib-free binary-GCD inversion runtime over eight limbs, whose word-sized divstep loop `gcdInner` is shared with the four-limb inversion. |
-| **Montgomery/Native64x8Inv.lean** | Correctness of the checked eight-limb inversion and the divstep coefficient bounds, which the four-limb proofs reuse. |
-| **Montgomery/ScalarFft.lean** | Zero-import in-place radix-2 DIT FFT over eight-limb Montgomery residues and precomputed twiddles. |
 | **Pasta.lean** | Facade for the Pasta modules, re-exporting the canonical Pallas/Vesta base fields and their fast native-word implementations. |
 | **Pasta/Basic.lean** | The two 255-bit Pasta base primes (Pallas base = Vesta scalar and vice versa), with Pratt primality certificates. |
 | **Pasta/Fast.lean** | Pallas- and Vesta-namespaced API over the shared four-limb fast-field implementation, with per-field constants and canonical-field bridges. |
@@ -91,8 +86,8 @@ The `Binary/` subtree provides characteristic-2 field infrastructure used by GHA
 - `Binary/Aes/*` — the degree-eight AES polynomial field, reusing `Ext` arithmetic with explicit
   `BitVec 8` coordinates and a separate kernel-checked irreducibility certificate.
 - `Binary/Aes/Ghash.lean` — the executable, certified embedding at the selected GHASH root.
-- `Binary/BF128Ghash/*` — GF(2^128) model, a nominal polynomial-basis carrier with explicit `BitVec 128` coordinates, and certificates for the GHASH modulus.
-- `Binary/BF64/*` — polynomial-basis GF(2^64) (`GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`) with a nominal carrier storing `BitVec 64` coordinates, plus its degree-3 extension GF(2^192). A different basis from the GF(2^64) rung of `Binary/Tower/`, so the two disagree on bit-level encodings.
+- `Binary/BF128Ghash/*` — GF(2^128) model, a nominal polynomial-basis carrier stored in two `UInt64` limbs with explicit `BitVec 128` coordinates, and certificates for the GHASH modulus.
+- `Binary/BF64/*` — polynomial-basis GF(2^64) (`GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`) with a nominal carrier storing a `UInt64` word of polynomial-basis coordinates, whose compiled arithmetic runs on the word kernel `BF64.Fast`, plus its degree-2 extension GF(2^128) (leanVM's field `E`) and its degree-3 extension GF(2^192). A different basis from the GF(2^64) rung of `Binary/Tower/`, so the two disagree on bit-level encodings.
 - `Binary/AdditiveNTT/*` — additive-NTT domain/algorithm/correctness stack.
 - `Binary/Tower/*` — abstract/concrete binary tower-field constructions and supporting lemmas.
 - `Binary/Tower/Fast.lean` — packed machine-word tower arithmetic with a GF(2^8) table base, proven against the concrete tower; `Field` instances up to GF(2^128).
@@ -104,8 +99,10 @@ The `Binary/` subtree provides characteristic-2 field infrastructure used by GHA
 base field, with the `Field` structure proved against `AdjoinRoot f`, plus
 `Algebra F (Ext P)`, a base embedding `ofBase`, and the adjoined root `gen`. Binomial moduli
 `X^d - W` are the special case entered through `BinomialParams.toExtensionParams`, and get
-`gen ^ d = ofBase W`. Nothing assumes odd characteristic: `Binary/BF64/Ext3.lean` instantiates
-the framework over `GF(2^64)`, though the odd-characteristic instances are still the
+`gen ^ d = ofBase W`. At degree two, compiled code multiplies by Karatsuba and inverts through
+the norm (`Extension/Quadratic.lean`). Nothing assumes odd characteristic: `Binary/BF64/Ext2.lean` and
+`Binary/BF64/Ext3.lean` instantiate the framework over `GF(2^64)`, though the
+odd-characteristic instances are still the
 better-exercised path.
 
 Irreducibility of the defining polynomial comes from Rabin's test. For a binomial it collapses to

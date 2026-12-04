@@ -12,7 +12,7 @@ public import CompPoly.Univariate.NTTFast.Packed.ColumnsCorrectness
 The transforms work over the fast carrier `FastField p` of any `Mont32Field p`. The kernels are
 generic and `@[specialize]`d; `PackedNTT p` holds the kernel compiled for one modulus, so that a
 field's instance in the native library (`Packed/Instances.lean`) runs loops with the modulus as
-constants, whatever module calls the plan.
+constants, whatever module calls the transform.
 
 The correctness theorems cover the complete Lean pipeline. Packed words are read and written
 with the `ByteArray` word accessors proposed for Lean core (`CompPoly.Data.ByteArray.Pack`),
@@ -36,7 +36,8 @@ class PackedNTT (p : ℕ) [Mont32Field p] where
   run : Array ByteArray → Nat → Bool → UInt32 → Bool → ByteArray → ByteArray
   run_eq : run = Native.run p := by rfl
 
-/-- A reusable packed transform plan with certified cached twiddles and index bounds. -/
+/-- Precomputed data for packed transforms of one size: the domain, `1/n` and both twiddle tables
+in packed words, with the bounds that the kernels' machine-word indices need. -/
 structure Plan (p : ℕ) [Mont32Field p] where
   domain : NTT.Domain (FastField p)
   log_bound : domain.logN ≤ 32
@@ -50,7 +51,7 @@ structure Plan (p : ℕ) [Mont32Field p] where
 
 namespace Plan
 
-/-- Encode both twiddle tables once; no plan construction is needed inside hot loops. -/
+/-- Precompute the data for transforms over `D`, encoding both twiddle tables once. -/
 def ofDomain (D : NTT.Domain (FastField p)) (h32 : D.logN ≤ 32)
     (hu : 4 * D.n < USize.size) : Plan p where
   domain := D

@@ -6,7 +6,6 @@ Authors: Gregor Mitscha-Baude
 module
 
 public import CompPolyBench.Univariate.Common
-public import CompPoly.Univariate.NTTFast.NaturalParallel
 public import CompPoly.Fields.Montgomery.Native32Bytes
 public import CompPoly.Univariate.NTTFast.Packed.Instances
 
@@ -51,7 +50,6 @@ def main (args : List String) : IO UInt32 := do
     let workers := ((← IO.getEnv "LEAN_NUM_THREADS").bind String.toNat?).getD 16
     if workers == 0 then throw <| IO.userError "LEAN_NUM_THREADS must be positive"
     let parallel := workers > 1
-    let variant := (← IO.getEnv "COMPPOLY_NTT_IMPL").getD "packed"
     have h32 : domain.logN ≤ 32 := by
       change logN ≤ 32
       have : KoalaBear.twoAdicity = 24 := rfl
@@ -67,30 +65,21 @@ def main (args : List String) : IO UInt32 := do
         method := method, field := "koalabear",
         inputShape := s!"{n} elements",
         digestIterations := 2, digestClass := direction }
-    -- Both plans take and return packed Montgomery words, like Plonky3's contiguous field
-    -- vectors; inputs are packed outside timing.
+    -- The packed transform takes and returns packed Montgomery words, like Plonky3's contiguous
+    -- field vectors; inputs are packed outside timing.
     let words := inputs.map CPolynomial.NTTFast.Packed.Native.encodeFields
     let word (b : ByteArray) (i : Nat) : UInt64 :=
       (CPolynomial.NTTFast.Packed.Native.read b i).toUInt64
-    let packed (method : String) (perform : ByteArray → ByteArray) :=
-      runTimedSpec (spec method "ByteArray") .large
-        (fun i ↦ perform words[i % 2]!)
-        (fun b ↦ checksumArray checksumKoalaBearFast
-          (CompPoly.PackedRepr.decode (R := KoalaBear.Fast.Field) b))
-        (sink := fun b ↦ sinkStep (sinkStep (sinkStep (word b 0) (word b (n / 3)))
-          (word b (2 * n / 3))) (word b (n - 1)))
-    let row ← match variant with
-      | "packed" =>
-        let plan := CPolynomial.NTTFast.Packed.Plan.ofDomain domain h32 hu
-        packed "proved packed parallel radix-4, ByteArray word accessors" fun b ↦
-          if direction == "forward" then plan.forwardPacked b parallel
-          else plan.inversePacked b parallel
-      | "externless" =>
-        let plan := CPolynomial.NTTFast.NaturalPlan.ofDomain domain
-        packed "proved externless parallel radix-4" fun b ↦
-          if direction == "forward" then plan.forwardPacked b parallel
-          else plan.inversePacked b parallel
-      | _ => throw <| IO.userError "COMPPOLY_NTT_IMPL must be packed or externless"
+    let plan := CPolynomial.NTTFast.Packed.Plan.ofDomain domain h32 hu
+    let row ← runTimedSpec
+      (spec "proved packed parallel radix-4, ByteArray word accessors" "ByteArray") .large
+      (fun i ↦
+        if direction == "forward" then plan.forwardPacked words[i % 2]! parallel
+        else plan.inversePacked words[i % 2]! parallel)
+      (fun b ↦ checksumArray checksumKoalaBearFast
+        (CompPoly.PackedRepr.decode (R := KoalaBear.Fast.Field) b))
+      (sink := fun b ↦ sinkStep (sinkStep (sinkStep (word b 0) (word b (n / 3)))
+        (word b (2 * n / 3))) (word b (n - 1)))
     let record : BenchRecord := { row with groupKey := s!"ntt-koalabear-{logN}-{direction}" }
     IO.println record.toJsonLine
     return 0

@@ -235,6 +235,10 @@ lemma fromCMvPolynomial_sum_eq_sum_fromCMvPolynomial
 lemma map_mul (a b : CMvPolynomial n R) :
     fromCMvPolynomial (a * b) = fromCMvPolynomial a * fromCMvPolynomial b := by
   dsimp only [HMul.hMul, Mul.mul, Lawful.mul, Unlawful.mul]
+  -- `Unlawful.mul` keeps the accumulator on the left; move it to the right to match
+  -- `fromUnlawful_fold_eq_fold_fromUnlawful`.
+  simp only [Unlawful.add_comm _ ({_} : Unlawful n R),
+    Unlawful.add_comm _ (ExtTreeMap.foldl _ _ _ : Unlawful n R)]
   simp only [CMvPolynomial.fromUnlawful_fold_eq_fold_fromUnlawful]
   -- `AddMonoidAlgebra.mul'` is `@[no_expose]`, so go through its characterising lemma
   -- `AddMonoidAlgebra.mul_def` instead of unfolding it.

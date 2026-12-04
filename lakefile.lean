@@ -20,8 +20,12 @@ package CompPoly where
   -- A CompPoly release only supports the toolchain it was built with, so let Lake
   -- prioritize it when resolving toolchains for downstream projects.
   fixedToolchain := true
+  -- `lake build -Knative=true` compiles Lean's C output for the build machine's CPU, as
+  -- `-C target-cpu=native` does for Rust. `scripts/bench-fields.py` builds this way for timed
+  -- runs, so both sides of the Lean/Rust field comparison use the same instruction set.
+  moreLeancArgs := if get_config? native == some "true" then #["-march=native"] else #[]
 
-require "leanprover-community" / mathlib @ git "v4.35.0"
+require "leanprover-community" / mathlib @ git "v4.36.0"
 
 @[default_target]
 lean_lib CompPoly where
@@ -72,18 +76,23 @@ lean_exe CompPolyFieldFixtures where
 /-- Matched forward/inverse NTT runner for the shared Rust comparison. -/
 lean_exe CompPolyNTTBench where
   srcDir := "bench"
-  -- Match the Rust benchmark's native CPU targeting; library artifacts remain portable.
-  moreLeancArgs := #["-march=native"]
 
 /-- KoalaBear coset interpolation runner for the Plonky3 `interpolate_coset` comparison. -/
 lean_exe CompPolyInterpolateBench where
   srcDir := "bench"
-  moreLeancArgs := #["-march=native"]
 
-/-- Kernel-level axiom / `sorry` accounting with a committed regression baseline
-(`scripts/axiom_baseline.json`). Runtime-imports the built CompPoly oleans, so run it
-after `lake build`. See `scripts/AxiomSweep.lean`. -/
+/-- Kernel-level axiom / `sorry` accounting; `--check` fails on any `sorry` or non-standard
+axiom. Runtime-imports the built CompPoly oleans, so run it after `lake build`. See
+`scripts/AxiomSweep.lean`. -/
 lean_exe axiomsweep where
   srcDir := "scripts"
   root := `AxiomSweep
+  supportInterpreter := true
+
+/-- Re-checks every declaration under the CompPoly and CompPolyTests roots in the kernel, so
+one added without kernel checking fails. Run after `lake build` and `lake test`. See
+`scripts/KernelReplay.lean`. -/
+lean_exe kernelreplay where
+  srcDir := "scripts"
+  root := `KernelReplay
   supportInterpreter := true

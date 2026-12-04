@@ -6,7 +6,6 @@ Authors: Gregor Mitscha-Baude
 module
 
 public import CompPoly.Univariate.NTT.Transform
-public import CompPoly.Data.Array.Involution
 
 /-! # Bit reversal as an array index involution -/
 
