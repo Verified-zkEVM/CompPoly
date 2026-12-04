@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 CompPoly Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Georgios Raikos
+Authors: Georgios Raikos, Gregor Mitscha-Baude
 -/
 module
 
@@ -68,6 +68,17 @@ private theorem flag_le_one (p : Prop) [Decidable p] :
     (if p then (1 : UInt64) else 0).toNat ≤ 1 := by
   split <;> simp
 
+private theorem flag_or_value (p q : Prop) [Decidable p] [Decidable q]
+    (h : (if p then (1 : UInt64) else 0).toNat +
+      (if q then (1 : UInt64) else 0).toNat ≤ 1) :
+    ((if p then (1 : UInt64) else 0) ||| (if q then (1 : UInt64) else 0)).toNat =
+      (if p then (1 : UInt64) else 0).toNat +
+      (if q then (1 : UInt64) else 0).toNat := by
+  by_cases hp : p <;> by_cases hq : q <;>
+    simp only [hp, hq, ite_true, ite_false, UInt64.toNat_one, UInt64.toNat_zero] at *
+  · omega
+  all_goals rfl
+
 /-- Add-with-carry, existential form: the exact sum identity with a one-bit carry. -/
 theorem adc_spec (x y c : UInt64) (hc : c.toNat ≤ 1) :
     ∃ s co : UInt64, adc x y c = (s, co) ∧
@@ -79,11 +90,11 @@ theorem adc_spec (x y c : UInt64) (hc : c.toNat ≤ 1) :
   have hx := UInt64.toNat_lt x
   have hy := UInt64.toNat_lt y
   have hs := UInt64.toNat_lt (x + y + c)
-  have hsum : ((if x + y < x then (1 : UInt64) else 0) +
+  have hsum : ((if x + y < x then (1 : UInt64) else 0) |||
       (if x + y + c < x + y then (1 : UInt64) else 0)).toNat =
       (if x + y < x then (1 : UInt64) else 0).toNat +
       (if x + y + c < x + y then (1 : UInt64) else 0).toNat := by
-    rw [UInt64.toNat_add, Nat.mod_eq_of_lt (by omega)]
+    exact flag_or_value _ _ (by omega)
   refine ⟨_, _, rfl, ?_, ?_⟩ <;> rw [hsum] <;> omega
 
 /-- Subtract-with-borrow, existential form: the exact difference identity with a one-bit
@@ -98,11 +109,11 @@ theorem sbb_spec (x y b : UInt64) (hb : b.toNat ≤ 1) :
   have hx := UInt64.toNat_lt x
   have hy := UInt64.toNat_lt y
   have hd := UInt64.toNat_lt (x - y - b)
-  have hsum : ((if x < y then (1 : UInt64) else 0) +
+  have hsum : ((if x < y then (1 : UInt64) else 0) |||
       (if x - y < b then (1 : UInt64) else 0)).toNat =
       (if x < y then (1 : UInt64) else 0).toNat +
       (if x - y < b then (1 : UInt64) else 0).toNat := by
-    rw [UInt64.toNat_add, Nat.mod_eq_of_lt (by omega)]
+    exact flag_or_value _ _ (by omega)
   refine ⟨_, _, rfl, ?_, ?_⟩ <;> rw [hsum] <;> omega
 
 private theorem low32_value (x : UInt64) : (x &&& 0xffffffff).toNat = x.toNat % 2 ^ 32 := by
@@ -417,7 +428,29 @@ theorem add_toNat (q a b : Limbs4) (haq : a.toNat < q.toNat) (hbq : b.toNat < q.
   have hS := Limbs4.toNat_lt ⟨s0, s1, s2, s3⟩
   have hD := Limbs4.toNat_lt ⟨d0, d1, d2, d3⟩
   have hQ := Limbs4.toNat_lt q
-  simp only [add, ea, es, bne_iff_ne, ne_eq, beq_iff_eq, ← UInt64.toNat_inj, UInt64.toNat_zero]
+  have hcZero (hq : q.l3 < 0x8000000000000000) : c = 0 := by
+    have h0 := UInt64.toNat_lt q.l0
+    have h1 := UInt64.toNat_lt q.l1
+    have h2 := UInt64.toNat_lt q.l2
+    rw [UInt64.lt_iff_toNat_lt] at hq
+    change q.l3.toNat < 2 ^ 63 at hq
+    have hsmall : q.toNat < 2 ^ 255 := by
+      simp only [Limbs4.toNat]
+      omega
+    apply UInt64.toNat_inj.mp
+    simp only [UInt64.toNat_zero]
+    omega
+  have he : add q a b =
+      if c != 0 then ⟨d0, d1, d2, d3⟩
+      else if bo == 0 then ⟨d0, d1, d2, d3⟩ else ⟨s0, s1, s2, s3⟩ := by
+    simp only [add, ea, es]
+    split
+    · rename_i hq
+      rw [hcZero hq]
+      rfl
+    · rfl
+  rw [he]
+  simp only [bne_iff_ne, ne_eq, beq_iff_eq, ← UInt64.toNat_inj, UInt64.toNat_zero]
   split
   case isTrue h =>
     rw [show c.toNat = 1 by omega] at ha

@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 CompPoly Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Georgios Raikos
+Authors: Georgios Raikos, Gregor Mitscha-Baude
 -/
 module
 
@@ -35,16 +35,18 @@ namespace Native64x4
   let w1 := (t &&& mask) + a0 * b1
   a1 * b1 + (t >>> 32) + (w1 >>> 32)
 
-/-- Add-with-carry: the low word and the carry-out of `x + y + c`, for `c ≤ 1`. -/
+/-- Add-with-carry: the low word and the carry-out of `x + y + c`, for `c ≤ 1`.
+The two overflow flags cannot both be set; OR exposes the one-bit carry to code generation. -/
 @[inline] def adc (x y c : UInt64) : UInt64 × UInt64 :=
   let s := x + y
   let s' := s + c
-  (s', (if s < x then 1 else 0) + (if s' < s then 1 else 0))
+  (s', (if s < x then 1 else 0) ||| (if s' < s then 1 else 0))
 
-/-- Subtract-with-borrow: the low word and the borrow-out of `x - y - b`, for `b ≤ 1`. -/
+/-- Subtract-with-borrow: the low word and the borrow-out of `x - y - b`, for `b ≤ 1`.
+The two borrow flags cannot both be set; OR exposes the one-bit borrow to code generation. -/
 @[inline] def sbb (x y b : UInt64) : UInt64 × UInt64 :=
   let d := x - y
-  (d - b, (if x < y then 1 else 0) + (if d < b then 1 else 0))
+  (d - b, (if x < y then 1 else 0) ||| (if d < b then 1 else 0))
 
 /-- Multiply-accumulate: the low and high words of `t + a * b + c`. -/
 @[inline] def mac (t a b c : UInt64) : UInt64 × UInt64 :=
@@ -117,11 +119,15 @@ limb. -/
   if bo == 0 then ⟨d0, d1, d2, d3⟩ else t
 
 /-- Modular addition; a carry out of the top limb forces the (wrapping, exact) subtraction
-of the modulus, and never happens for a modulus below `2 ^ 255`. -/
+of the modulus. For canonical inputs and a modulus below `2 ^ 255`, the top carry is
+impossible, so the spare-bit branch omits its test. -/
 @[inline] def add (q a b : Limbs4) : Limbs4 :=
   let (s0, s1, s2, s3, c) := addLimbs a b
   let (d0, d1, d2, d3, bo) := subLimbs ⟨s0, s1, s2, s3⟩ q
-  if c != 0 then ⟨d0, d1, d2, d3⟩ else if bo == 0 then ⟨d0, d1, d2, d3⟩ else ⟨s0, s1, s2, s3⟩
+  if q.l3 < 0x8000000000000000 then
+    if bo == 0 then ⟨d0, d1, d2, d3⟩ else ⟨s0, s1, s2, s3⟩
+  else
+    if c != 0 then ⟨d0, d1, d2, d3⟩ else if bo == 0 then ⟨d0, d1, d2, d3⟩ else ⟨s0, s1, s2, s3⟩
 
 /-- Modular subtraction: on a borrow, the modulus is added back. -/
 @[inline] def sub (q a b : Limbs4) : Limbs4 :=
@@ -221,17 +227,118 @@ subtraction of the modulus, and never happens for a modulus below `2 ^ 255`. -/
   if t.t4 != 0 then ⟨d0, d1, d2, d3⟩ else if bo == 0 then ⟨d0, d1, d2, d3⟩
   else ⟨t.t0, t.t1, t.t2, t.t3⟩
 
-/-- CIOS Montgomery multiplication: four rounds followed by one conditional subtraction. -/
-@[inline] def mul (q : Limbs4) (negInv : UInt64) (a b : Limbs4) : Limbs4 :=
+/-- Four CIOS Montgomery rounds, retaining the carry limb and omitting normalization. -/
+@[inline] def mulUnreduced (q : Limbs4) (negInv : UInt64) (a b : Limbs4) : State5 :=
   let t := mulRound q negInv a b.l0 State5.zero
   let t := mulRound q negInv a b.l1 t
   let t := mulRound q negInv a b.l2 t
   let t := mulRound q negInv a b.l3 t
+  t
+
+/-- CIOS Montgomery multiplication followed by one conditional subtraction. -/
+@[inline] def mul (q : Limbs4) (negInv : UInt64) (a b : Limbs4) : Limbs4 :=
+  condSubWide q (mulUnreduced q negInv a b)
+
+/-- Accumulate a precomputed low/high product, preserving the full carry word. -/
+@[inline] def macWords (t lo hi c : UInt64) : UInt64 × UInt64 :=
+  let s := t + lo
+  let s' := s + c
+  (s', hi + (if s < t then 1 else 0) + (if s' < s then 1 else 0))
+
+/-- Montgomery square sharing the ten distinct limb products across CIOS rounds. -/
+@[inline] def squareCached (q : Limbs4) (negInv : UInt64) (a : Limbs4) : Limbs4 :=
+  let lo00 := a.l0 * a.l0
+  let hi00 := mulHi a.l0 a.l0
+  let lo01 := a.l0 * a.l1
+  let hi01 := mulHi a.l0 a.l1
+  let lo02 := a.l0 * a.l2
+  let hi02 := mulHi a.l0 a.l2
+  let lo03 := a.l0 * a.l3
+  let hi03 := mulHi a.l0 a.l3
+  let lo11 := a.l1 * a.l1
+  let hi11 := mulHi a.l1 a.l1
+  let lo12 := a.l1 * a.l2
+  let hi12 := mulHi a.l1 a.l2
+  let lo13 := a.l1 * a.l3
+  let hi13 := mulHi a.l1 a.l3
+  let lo22 := a.l2 * a.l2
+  let hi22 := mulHi a.l2 a.l2
+  let lo23 := a.l2 * a.l3
+  let hi23 := mulHi a.l2 a.l3
+  let lo33 := a.l3 * a.l3
+  let hi33 := mulHi a.l3 a.l3
+  let t := State5.zero
+  let (s0, c) := macWords t.t0 lo00 hi00 0
+  let (s1, c) := macWords t.t1 lo01 hi01 c
+  let (s2, c) := macWords t.t2 lo02 hi02 c
+  let (s3, c) := macWords t.t3 lo03 hi03 c
+  let (s4, s5) := adc t.t4 c 0
+  let t := mulReduce q negInv ⟨s0, s1, s2, s3, s4, s5⟩
+  let (s0, c) := macWords t.t0 lo01 hi01 0
+  let (s1, c) := macWords t.t1 lo11 hi11 c
+  let (s2, c) := macWords t.t2 lo12 hi12 c
+  let (s3, c) := macWords t.t3 lo13 hi13 c
+  let (s4, s5) := adc t.t4 c 0
+  let t := mulReduce q negInv ⟨s0, s1, s2, s3, s4, s5⟩
+  let (s0, c) := macWords t.t0 lo02 hi02 0
+  let (s1, c) := macWords t.t1 lo12 hi12 c
+  let (s2, c) := macWords t.t2 lo22 hi22 c
+  let (s3, c) := macWords t.t3 lo23 hi23 c
+  let (s4, s5) := adc t.t4 c 0
+  let t := mulReduce q negInv ⟨s0, s1, s2, s3, s4, s5⟩
+  let (s0, c) := macWords t.t0 lo03 hi03 0
+  let (s1, c) := macWords t.t1 lo13 hi13 c
+  let (s2, c) := macWords t.t2 lo23 hi23 c
+  let (s3, c) := macWords t.t3 lo33 hi33 c
+  let (s4, s5) := adc t.t4 c 0
+  let t := mulReduce q negInv ⟨s0, s1, s2, s3, s4, s5⟩
   condSubWide q t
 
 /-- Montgomery squaring. -/
 @[inline] def square (q : Limbs4) (negInv : UInt64) (a : Limbs4) : Limbs4 :=
   mul q negInv a a
+
+/-! ## Scalar inputs for inlined hot loops -/
+
+namespace Scalar
+
+/-- Scalar-limb add. Inline the call and immediately destructure the result to eliminate
+intermediate limb objects. Inputs and output use Montgomery residues with the same
+preconditions as `Native64x4.add`. -/
+@[inline] def add (q0 q1 q2 q3 : UInt64)
+    (a0 a1 a2 a3 b0 b1 b2 b3 : UInt64) :
+    UInt64 × UInt64 × UInt64 × UInt64 :=
+  let r := Native64x4.add ⟨q0, q1, q2, q3⟩ ⟨a0, a1, a2, a3⟩ ⟨b0, b1, b2, b3⟩
+  (r.l0, r.l1, r.l2, r.l3)
+
+/-- Scalar-limb sub. Inline the call and immediately destructure the result to eliminate
+intermediate limb objects. Inputs and output use Montgomery residues with the same
+preconditions as `Native64x4.sub`. -/
+@[inline] def sub (q0 q1 q2 q3 : UInt64)
+    (a0 a1 a2 a3 b0 b1 b2 b3 : UInt64) :
+    UInt64 × UInt64 × UInt64 × UInt64 :=
+  let r := Native64x4.sub ⟨q0, q1, q2, q3⟩ ⟨a0, a1, a2, a3⟩ ⟨b0, b1, b2, b3⟩
+  (r.l0, r.l1, r.l2, r.l3)
+
+/-- Scalar-limb mul. Inline the call and immediately destructure the result to eliminate
+intermediate limb objects. Inputs and output use Montgomery residues with the same
+preconditions as `Native64x4.mul`. -/
+@[inline] def mul (q0 q1 q2 q3 : UInt64) (negInv : UInt64)
+    (a0 a1 a2 a3 b0 b1 b2 b3 : UInt64) :
+    UInt64 × UInt64 × UInt64 × UInt64 :=
+  let r := Native64x4.mul ⟨q0, q1, q2, q3⟩ negInv ⟨a0, a1, a2, a3⟩ ⟨b0, b1, b2, b3⟩
+  (r.l0, r.l1, r.l2, r.l3)
+
+/-- Scalar-limb square. Inline the call and immediately destructure the result to eliminate
+intermediate limb objects. Inputs and output use Montgomery residues with the same
+preconditions as `Native64x4.square`. -/
+@[inline] def square (q0 q1 q2 q3 : UInt64) (negInv : UInt64)
+    (a0 a1 a2 a3 : UInt64) :
+    UInt64 × UInt64 × UInt64 × UInt64 :=
+  let r := Native64x4.square ⟨q0, q1, q2, q3⟩ negInv ⟨a0, a1, a2, a3⟩
+  (r.l0, r.l1, r.l2, r.l3)
+
+end Scalar
 
 end Native64x4
 end Montgomery

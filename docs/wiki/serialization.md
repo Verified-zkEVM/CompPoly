@@ -197,3 +197,9 @@ multilinear, and those have the dense codec.
 For a variable-length type, give it `DelimitedCodec` instead, built from the list, pair, and
 vector codecs, with `Valid` stating what fits in the framing, and prove the one law from the
 laws of the parts.
+
+## Packed arrays
+
+`PackedRepr R` (`CompPoly/Data/ByteArray/Packed.lean`) stores every `R` in `width` bytes. It is not a codec of the value: it stores the carrier as is, for example the Montgomery residue of `Native32.FastField`, where `ByteCodec` encodes the canonical value. `toBytes` and `ofBytes` are the specification, with `ofBytes (toBytes x) = x`; `read` and `write` are the fast accesses at a byte offset, proved equal to it. `PackedRepr.ofWord32` builds the instance of a one-word carrier with core byte operations only, so code that uses `PackedRepr` needs no extern; `UInt32` and every `Native32.FastField` use it. The packed NTT kernels read and write words with the backported `ByteArray.ugetUInt32LE`/`usetUInt32LE` instead.
+
+A packed array is a plain `ByteArray`: `PackedRepr.encode` packs an `Array R` and `PackedRepr.decode` reads one back. Its lemmas describe slots (`read_encode`, `write_encode`) and byte ranges on slot boundaries (`encode_extract`, `replaceAt_encode`). Fast code shares packed arrays between tasks, which the runtime marks as shared at once, unlike arrays of boxed values; the packed NTT stores all its intermediate results this way. `ByteArray.zeros` allocates a zero-filled buffer in place.

@@ -16,6 +16,8 @@ overwritten.
 | Date | Commit | PR | Component | Rows | Note |
 |---|---|---|---|---|---|
 | 2026-09-21 | `1247810` | #371 | all | every group | first baseline: one full run at `--medium` |
+| 2026-10-23 | `92c5d21` | #395, #401 | packed NTT, coset LDE | none | the packed kernels are timed outside the suite: coset LDE of 2^15 × 2633 words 17% faster on one thread, 11% on sixteen (Ryzen 7 3700X, [benchmarking.md](benchmarking.md#coset-low-degree-extension-against-plonky3)) |
+| 2026-10-23 | `c469bb4` | #401 | packed NTT, coset LDE | none | the packed kernels are timed outside the suite: CompStark's Keccak extension by columns, 2^15 × 2633 words, 22% faster on one thread and 27% on sixteen (Ryzen 7 3700X, [benchmarking.md](benchmarking.md#coset-low-degree-extension-against-plonky3)) |
 | 2026-11-25 | `8c5ea90` | #391 | pairing scalar fields, BN254/BLS12 evaluation | `fields-{bn254,bls12-381,bls12-377}-mul`, `fields-mont64x4-{bn254,bls12-381,bls12-377}-inv`, `univariate-dense-{bn254,bls12-381,bls12-377}`, `bivariate-full-bn254`, `bivariate-divlinear-bn254-y{8,16,32}` | four-limb Montgomery carrier; every row of these groups re-run from one run on `leanprover/lean4:v4.36.0`, so ratios within a group stay on one toolchain. Rows of other groups are still from the v4.34.0 baseline |
 
 ## How to read and how to update the tables
@@ -235,6 +237,8 @@ against recursive (`CompPoly/Fields/Binary/Tower/FastDefs.lean`).
 `CompPoly/Fields/Binary/Tower/Fast.lean`. The table twins are already close to
 the recursive definitions' floor, so the documented headroom is low. *Peer:*
 Binius, packed off.
+
+The scalar rows below come from earlier workloads at the listed commits. The `fields-tower-bt{8,64,128}-{mul,square,inv}` groups time the chains matched with Binius under different row names, so these times are not baselines for them.
 
 | Group | Row | Shape | Median | Per unit | Spread | Best at |
 |---|---|---|---:|---:|---:|---|
