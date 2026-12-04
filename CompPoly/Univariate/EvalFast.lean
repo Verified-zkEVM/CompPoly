@@ -52,7 +52,7 @@ termination_by n
 /-- The benchmark's power schedule computes the usual natural power. -/
 theorem evalPower_eq_pow [Monoid R] (x : R) (n : Nat) : evalPower x n = x ^ n := by
   induction n using Nat.strong_induction_on with
-  | h n ih =>
+  | ind n ih =>
     rw [evalPower]
     split
     · subst n; simp only [pow_zero]
