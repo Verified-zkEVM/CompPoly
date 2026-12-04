@@ -35,7 +35,8 @@ def run(args, common, allowed):
     os.environ.setdefault("RUSTFLAGS", "-C target-cpu=native")
     out = (args.out_dir or common.ROOT / "bench/out" / time.strftime("interpolate-%Y%m%d-%H%M%S")).resolve()
     out.mkdir(parents=True, exist_ok=False)
-    build = common.prepare_build(args.skip_build)
+    lake_options = [] if args.validate_only else common.LAKE_NATIVE
+    build = common.prepare_build(args.skip_build, lake_options)
     lean = common.ROOT / ".lake/build/bin/CompPolyInterpolateBench"
     roots_exe = common.ROOT / ".lake/build/bin/CompPolyNTTBench"
     rust = common.ROOT / "bench/rust/target/release/comppoly-field-bench"
@@ -59,8 +60,8 @@ def run(args, common, allowed):
         fixtures[log_n, width] = path
     manifest = {
         "build": build, "cpus": cpus, "workers": workers, "physical_cores": physical_cores, "runs": args.runs,
-        "packed": {"implementation": "KoalaBear.Fast.interpolateCosetPacked (parallel row ranges, packed words)", "leanc_args": ["-march=native"]},
-        "reference": {"implementation": "KoalaBear.Fast.interpolateCoset (proved reference, sequential)", "leanc_args": ["-march=native"]},
+        "packed": {"implementation": "Montgomery.Native32.interpolateCosetPacked at KoalaBear (parallel row ranges, packed words)", "leanc_args": ["-march=native"]},
+        "reference": {"implementation": "Montgomery.Native32.interpolateCoset at KoalaBear (proved reference, sequential)", "leanc_args": ["-march=native"]},
         "rust": {"implementation": "p3_interpolation::interpolate_coset", "extension": "BinomialExtensionField<KoalaBear, 4>", "matrix": "RowMajorMatrix", "parallel": True},
         "cpu_model": next(s.split(":", 1)[1].strip() for s in Path("/proc/cpuinfo").read_text().splitlines() if s.startswith("model name")),
         "memory_gib": int(Path("/proc/meminfo").read_text().splitlines()[0].split()[1]) / 1024**2,
@@ -99,7 +100,7 @@ def run(args, common, allowed):
                     raise ValueError("interpolation timing-run checksum mismatch")
                 results.setdefault((log_n, width, language), []).append(statistics.median(row["samples_picos"]) / 1e9)
         print(f"Measured KoalaBear coset interpolation: 2^{log_n} × {width}", flush=True)
-    common.verify_build(build, common.build_context())
+    common.verify_build(build, common.build_context(lake_options))
     manifest["load_end"] = os.getloadavg()
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     if args.validate_only:
@@ -117,9 +118,9 @@ def run(args, common, allowed):
         lines.append(f"| {2**log_n:,} | {width} | {' | '.join(cells)} | {medians[0] / medians[2]:.2f}× |")
     lines += ["", "## Machine and method", "",
               f"- {manifest['cpu_model']}; {manifest['memory_gib']:.1f} GiB; {manifest['os']}, kernel {manifest['kernel']}; {workers} workers on {physical_cores} physical cores, logical CPUs {cpus}.",
-              f"- {build['context']['lean_version']}; {build['context']['rust_version']}; Rust flags {build['context']['rustflags']!r}. Source `{build['context']['commit']}`, dirty={build['context']['dirty']}.",
-              "- Lean packed runs `KoalaBear.Fast.interpolateCosetPacked` on the matrix's Montgomery words in a `ByteArray`: row ranges on parallel tasks, blocks of 512 rows with base-field weights from one inversion per block, lazily reduced column sums four columns at a time. `interpolateCosetPacked_eq` proves it equal to the reference.",
-              "- Lean reference runs the proved `KoalaBear.Fast.interpolateCoset` sequentially: coset nodes by prefix products, one batch inversion over lists, the weights xᵢ/(z - xᵢ), one dot product per column, and a final scale by (zⁿ - sⁿ)/(n sⁿ). Plonky3 calls `p3_interpolation::interpolate_coset` 0.4.2 on a `RowMajorMatrix` with `BinomialExtensionField<KoalaBear, 4>`, with its parallel feature and native SIMD.",
+              f"- {build['context']['lean_version']}; {build['context']['rust_version']}; Rust flags {build['context']['rustflags']!r}; Lean built with `lake build {' '.join(build['context']['lake_options'])}`, which compiles its C output with -march=native. Source `{build['context']['commit']}`, dirty={build['context']['dirty']}.",
+              "- Lean packed runs `Montgomery.Native32.interpolateCosetPacked` at KoalaBear on the matrix's Montgomery words in a `ByteArray`: row ranges on parallel tasks, blocks of 512 rows with base-field weights from one inversion per block, lazily reduced column sums four columns at a time. `interpolateCosetPacked_eq` proves it equal to the reference.",
+              "- Lean reference runs the proved `Montgomery.Native32.interpolateCoset` at KoalaBear sequentially: coset nodes by prefix products, one batch inversion over lists, the weights xᵢ/(z - xᵢ), one dot product per column, and a final scale by (zⁿ - sⁿ)/(n sⁿ). Plonky3 calls `p3_interpolation::interpolate_coset` 0.4.2 on a `RowMajorMatrix` with `BinomialExtensionField<KoalaBear, 4>`, with its parallel feature and native SIMD.",
               "- All compute the coset nodes, inversions and weights inside every call. Fixture decoding and matrix construction are outside timing.",
               "- Two deterministic points alternate to prevent result hoisting. Full output digests of all three implementations agree before timing, including single-row and narrow matrices.",
               f"- {args.runs} rounds in rotating order, 200 ms warmup and 50 samples per invocation. Shared-host load {manifest['load_start']} → {manifest['load_end']}; other work may affect timings.", ""]
