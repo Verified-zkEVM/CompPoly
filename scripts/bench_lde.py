@@ -48,6 +48,10 @@ def run(args, common, allowed):
     # the tile sizes; only the large ones are timed.
     timed = [(14, 64, 1), (16, 8, 1), (16, 64, 1), (16, 256, 1), (18, 64, 1), (20, 8, 1), (20, 64, 1), (16, 64, 2)]
     shapes = [(0, 1, 1), (1, 3, 1), (3, 2, 2), (5, 9, 1), (6, 17, 2), (7, 4, 3), (9, 7, 1), *timed]
+    if args.validate_only:
+        # Up to 2^20 input words, so validation fits a small CI runner; 2^14 × 64 and 2^16 × 8
+        # still take the parallel column path.
+        shapes = [(log_h, width, bits) for log_h, width, bits in shapes if 2 ** log_h * width <= 2 ** 20]
     fixtures = {}
     roots = {}
     for log_h, width, bits in shapes:
@@ -61,7 +65,8 @@ def run(args, common, allowed):
             # row-major matrices.
             for value in [roots[log_n], 3]:
                 stream.write(value.to_bytes(4, "little"))
-            stream.write(b"".join(rng.randrange(P).to_bytes(4, "little") for _ in range(2 * 2 ** log_h * width)))
+            for _ in range(2 * 2 ** log_h):
+                stream.write(b"".join(rng.randrange(P).to_bytes(4, "little") for _ in range(width)))
         fixtures[log_h, width, bits] = path
     manifest = {
         "build": build, "cpus": cpus, "workers": workers, "physical_cores": physical_cores, "runs": args.runs,
