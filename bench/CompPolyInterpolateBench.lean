@@ -59,6 +59,10 @@ def main (args : List String) : IO UInt32 := do
       b.push w.toUInt8 |>.push (w >>> 8).toUInt8 |>.push (w >>> 16).toUInt8
         |>.push (w >>> 24).toUInt8) (ByteArray.emptyWithCapacity (4 * evals.size))
     validateOnlyRef.set (validate == "true")
+    -- One row-range task per worker.
+    let workers := ((← IO.getEnv "LEAN_NUM_THREADS").bind String.toNat?).getD 8
+    if workers == 0 then throw <| IO.userError "LEAN_NUM_THREADS must be positive"
+    let logTasks := Nat.log2 workers
     let spec : BenchSpec := if impl == "packed" then
       { name := s!"interpolate-koalabear-{logN}-{width}-packed", representation := "ByteArray",
         method := "base-field weights in blocks, lazy column sums, parallel row ranges",
@@ -72,6 +76,7 @@ def main (args : List String) : IO UInt32 := do
         digestClass := "interpolate" }
     let run : Nat → Array KoalaBear.Fast.Ext4 := if impl == "packed" then
       fun i ↦ Montgomery.Native32.interpolateCosetPacked logN ω shift width packed points[i % 2]!
+        logTasks
     else fun i ↦ Montgomery.Native32.interpolateCoset logN ω shift width evals points[i % 2]!
     let row ← runTimedSpec spec .large run checksumExt4Array
       (sink := fun xs ↦ (xs[0]!.c0.val.toUInt64) ^^^ (xs.size.toUInt64 <<< 32))
