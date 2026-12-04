@@ -277,8 +277,7 @@ A field operation is one or two nanoseconds and the harness floor is about
 combinators in `bench/CompPolyBench/Harness/Chain.lean` perform it `workUnits` times
 per iteration instead, and the report divides, giving the **per-unit** cost.
 Two chain shapes are reported, named as Plonky3 names them: *latency*, where
-each operation depends on the last, and *throughput*, with ten independent
-accumulators the pipeline can overlap.
+each operation depends on the last, and *throughput*, with parallel accumulators (two for BN254 and the binary fields, ten for the others).
 
 Three properties of those combinators are load-bearing, and the obvious
 alternative is measurably wrong in each case:
@@ -359,10 +358,139 @@ Recorded so they are not rediscovered. The audit and plan live in
   `fields-bf64-*` groups. Its carrier states finiteness with `Finite` and
   `Nat.card`, not a global `Fintype` instance, so module initialisation does not
   enumerate its `2 ^ 64` elements.
-- No external yardstick yet. Peers and the "on par" bar live in
+- External comparisons cover field arithmetic only (see "Fields against Rust" below); the NTTs
+  have no external yardstick yet. Peers and the "on par" bar live in
   [`docs/bench-audit-2026.md` §13](../bench-audit-2026.md#13-external-comparison-targets):
-  measure Plonky3 (scalar, SIMD off) for the small fields and multiplicative
-  NTT, Binius for towers and the additive NTT, arkworks / gnark-crypto for
-  pairing scalars. "On par" means within ~2–5× of those *scalar* kernels on
-  the same CPU, not packed AVX-512 or a whole-prover bench. Do not cite
-  published cycle tables.
+  Plonky3 (scalar, SIMD off) for the multiplicative NTT and Binius for the additive NTT.
+  "On par" means within ~2–5× of those *scalar* kernels on the same CPU, not packed
+  AVX-512 or a whole-prover bench. Do not cite published cycle tables.
+
+## Fields against Rust
+
+`scripts/bench-fields.py` compares the fast Lean field kernels with pinned Rust libraries on matched inputs; [the benchmark README](../../bench/README.md#rust-field-comparison) has the command, suites, workloads and pinned versions. Its tables report the median of run medians and the median absolute deviation between runs. They are same-machine library comparisons, not regression baselines: measure a change to a Lean kernel with `./scripts/bench-ab.sh`, as [`autoresearch.md`](autoresearch.md) describes.
+
+### Four-limb kernel layout
+
+The four-limb fast field keeps a few code-generation choices that its proofs do not see but its speed depends on:
+
+- `FastField.mulKernel` and `FastField.squareKernel` in `CompPoly/Fields/Montgomery/Native64x4Field.lean` are `@[noinline]` so the modulus words stay dynamic parameters. Embedding them as constants stops Clang from recognising the widening products in Montgomery reduction. The `Native64x4` and `Scalar` definitions underneath stay inlineable for custom loops.
+- `Native64x4.mulUnreduced` is the shared four-round product before normalisation, with all five limbs. `mulUnreduced_spec` gives its bound and Montgomery congruence; canonical multiplication applies `condSubWide`, and a lazy loop can defer that step.
+- `squareCached` shares the ten distinct limb products of a square, and `squareCached_eq_mul` proves it equal to `mul` for arbitrary limbs. `powTrimmed` starts from the first selected power and skips the final unused square; both are proved against field exponentiation.
+- Addition omits the impossible top carry when the modulus is below `2^255`; the modulus's top bit selects that path. `adc` and `sbb` combine their one-bit flags with OR, which makes the output range visible to code generation. `FastField.add` borrows its second operand, so a chain reuses its accumulator instead of allocating per step.
+- The checked binary-GCD inverse runs its divsteps on `Int64` coefficients (`Montgomery.gcdInnerFast`). The candidate is verified before use and the proved Fermat fallback handles a rejection, so the signed-word kernel needs no proof of its own.
+
+### Scalar limb API for specialized hot loops
+
+`Montgomery.Native64x4.Scalar` in `CompPoly/Fields/Montgomery/Native64x4Defs.lean` exposes `add`, `sub`, `mul`, and `square` with separate `UInt64` limb arguments. These are inline entry points to the existing verified arithmetic, with the same input bounds and Montgomery representation. The first four arguments are the modulus limbs; multiplication and squaring also take the Montgomery negative inverse. Results are four-word tuples.
+
+Immediately destructure each result and carry its words as separate loop parameters. Construct a `Limbs4` or field value at the boundary. For example, a multiplication step inside such a loop is:
+
+```lean
+let (r0, r1, r2, r3) := Montgomery.Native64x4.Scalar.mul
+  q0 q1 q2 q3 negInv a0 a1 a2 a3 b0 b1 b2 b3
+-- Continue with r0, r1, r2, r3 as separate scalar parameters.
+```
+
+The arguments are little-endian Montgomery residues, not canonical integers. Obtain the modulus limbs and negative inverse from `Mont64x4Field`; unpack existing fast field values through their `.val` limbs. Reconstructing a field value also requires the usual proof that the residue is below the modulus. The wrappers unfold directly to the existing operations, so their bounds and refinement lemmas remain applicable.
+
+Inlining and immediate destructuring allow the compiler to eliminate the intermediate tuples and limb objects. Storing the tuple as the loop state, passing it through a non-inlined function, or calling through an unspecialized function argument can reintroduce boxing. Inspect generated code and measure the actual loop: eliminating allocations can still lose to register spills or code layout, particularly for multiplication.
+
+A complete repeated-squaring loop illustrates the state layout:
+
+```lean
+open Montgomery.Native64x4
+
+def repeatedSquare (q : Limbs4) (negInv : UInt64) (n : Nat) (x : Limbs4) : Limbs4 :=
+  let rec go (n : Nat) (x0 x1 x2 x3 : UInt64) : Limbs4 :=
+    match n with
+    | 0 => ⟨x0, x1, x2, x3⟩
+    | n + 1 =>
+      let (s0, s1, s2, s3) := Scalar.square q.l0 q.l1 q.l2 q.l3 negInv x0 x1 x2 x3
+      go n s0 s1 s2 s3
+  go n x.l0 x.l1 x.l2 x.l3
+```
+
+## NTTs against Plonky3
+
+`python3 scripts/bench-fields.py --suite ntt` compares the proved parallel KoalaBear NTT with Plonky3's parallel, SIMD `dft`/`idft`; [the benchmark README](../../bench/README.md#koalabear-ntt-against-optimized-plonky3) has the command, workloads, timing boundaries and the transform's API. Both sides get the same CPUs, one worker per physical core by default: SMT siblings measure how an implementation shares a core, not how it scales.
+
+### Pipeline
+
+The packed NTT (`NTTFast.Packed`) computes on packed 32-bit Montgomery words with vectorized kernels.
+
+- **Columns, then leaves.** From 2^15 elements with `parallel`, the input is a `16 × n/16` matrix. `Columns.columnCount` column tasks (sixteen from 2^16) each copy a column range and run the top two radix-four passes, so a task's rows and twiddles stay in L2. Sixteen leaf tasks then run the remaining layers on one row each. Smaller transforms and a single worker run one leaf on the calling thread.
+- **Fused last layers.** The leaves end in `lastHalf`, which runs the last four layers on eight sixteen-word blocks at once, one block per vector lane with broadcast twiddles, and writes natural-order lines, so the leaf's bit reversal costs no separate pass. An odd leaf runs its radix-two layer first (`pair16`) and then takes the same path.
+- **Natural order.** Sixteen tasks interleave the leaves into natural order, each storing a contiguous range with `16 × 16` transposes (`naturalLeaves`). The inverse is the forward pipeline with the inverse twiddles; the leaves scale.
+- **Tasks.** `CompPoly/Data/Tasks.lean` provides `spawnAll`, `spawnAfter` and `join`, whose `map_get_*` theorems state results as plain maps. Task results are `ByteArray`s, so a join is a byte copy.
+- **Outputs in place.** Kernels store sixteen-word batches at a cursor into an output buffer pre-sized with zeros, rather than appending.
+
+`CompPolyPackedNative` compiles the packed kernels with `-march=native -mstackrealign` in every build. The kernels are generic over `Mont32Field p` and `@[specialize]`; `CompPoly/Univariate/NTTFast/Packed/Instances.lean` compiles them once per field through a `PackedNTT p` instance, for KoalaBear and BabyBear; a new field needs one such instance. The unrolled kernels and their field-array models are generated by the macros of `CompPoly/Univariate/NTTFast/Packed/Unrolled.lean`, so a new kernel shape is a new generator.
+
+### Proofs
+
+`Packed.Plan.forwardPacked_correct` and `inversePacked_correct` in `CompPoly/Univariate/NTTFast/Packed/Plan.lean` state that the packed transform equals `NTT.Forward.forwardSpec` and the normalized `NTT.Inverse.inverseSpec` for every domain-sized input, parallel or not. `CompPoly/Univariate/NTTFast/Packed/ColumnsCorrectness.lean` proves the whole pipeline stage by stage against the field-level column transform. Kernel models keep the concrete and generic expression graphs apart, so butterfly algebra never unfolds the concrete field dictionary.
+
+The packed path's only trusted code is the `ByteArray` word accessors backported from lean4#14053 in `CompPoly/Data/ByteArray/Pack.lean`; their Lean definitions are the specification, and `CompPolyNativeSmoke` checks the C against them. `PackedRepr` in `CompPoly/Data/ByteArray/Packed.lean` specifies the packed storage.
+
+### Code-generation rules
+
+These held for the kernels above; check the generated C or disassembly when a change does not behave as expected.
+
+- **Machine indices in hot loops.** A `Nat` index converted to `USize` keeps a cold runtime call, around which LLVM spills every live vector register. Store at `USize` indices (`write16U`) and check a loop's whole range once (`inner16Loop`), not per batch.
+- **Vectorize across blocks.** Kernels whose butterflies stay inside one sixteen-word block, and kernels written over record-valued helpers, compile to scalar code. Lanes must be independent blocks.
+- **No boxed arrays across tasks.** The runtime marks a task's result as multithreaded element by element, under the task manager's lock, and an update to a multithreaded array copies it. Return `ByteArray`s.
+- **Avoid power-of-two strided streams.** Sixteen equally aligned streams map to the same L1 sets; fused radix-sixteen passes and direct bit-reversed gathers lose for this reason.
+- **Preallocate.** `Array.push` is an out-of-line call per element; write into a sized array with bounds-proved `uset`.
+- **Fill zeros from a separate block.** Copying a buffer into itself makes the destination shared, so `PackedRepr.fillZeros` copies `zeroBlock`.
+- **Realign the stack.** Without `-mstackrealign`, the kernels' 32-byte spills followed the inherited stack alignment, and identical kernels differed by 20% between builds.
+- **Warm up parallel runs.** Idle cores take a few hundred milliseconds to raise their clocks, so the NTT suite uses the large preset's 200 ms warmup on both sides.
+
+Measured and not kept: Shoup multiplication for fixed twiddles, depth-first sub-blocks within a leaf, pipelining the leaves in two waves, and a single pass that reverses and interleaves the leaves together.
+
+## Coset interpolation against Plonky3
+
+`python3 scripts/bench-fields.py --suite interpolate` compares `Montgomery.Native32.interpolateCosetPacked` and the sequential reference `interpolateCoset` over KoalaBear with Plonky3's `p3_interpolation::interpolate_coset` over the quartic extension; [the benchmark README](../../bench/README.md#koalabear-coset-interpolation-against-plonky3) has the command, fixtures and timing boundaries.
+
+### Packed evaluation
+
+`interpolateCosetPacked` ([`InterpolateCosetPacked.lean`](../../CompPoly/Fields/Montgomery/InterpolateCosetPacked.lean)) reads the matrix as raw Montgomery words:
+
+- **Base-field weights.** For `t = z₀ - x`, `(z - x)⁻¹ = (b₀ + t b₁ + t² b₂ + t³) / N(t)`, where the extension constants `bₖ` depend on `z` only and `N(t)` is the norm of `z - x` (`Ext4.smul_inv_sub_ofBase`). Each row's weight is the four base-field values `x tᵏ / N`, only base-field norms need inverting, and a column's sum is `∑ₖ Sₖ bₖ` for four base-field sums `Sₖ`. A row costs about twelve base-field multiplications.
+- **Blocks of 512 rows.** A forward pass stores each row's node, `t²`, norm and the prefix product of the norms in a scratch `ByteArray`; one Fermat inversion per block inverts the product; a backward pass overwrites each row with its four weights. 256-row blocks were up to 8% slower and 1024-row blocks up to 20%.
+- **Lazy column sums.** `Montgomery.Native32.LazyAcc` holds an unreduced 64-bit sum below `p · 2^32`: each product of a raw word and a weight costs a multiplication, an addition and one conditional subtraction, and each block ends with one Montgomery reduction per sum. Four adjacent columns share each row's weights.
+- **Tasks.** `2 ^ logTasks` row ranges run as tasks (eight by default; the benchmark runs one per worker), the caller taking the lowest, and their sums add up at the end. Sixteen tasks on eight cores ran 1.4× slower than eight.
+
+The loops are generic over `Mont32Field p` with a `Binomial4 p` extension and `@[specialize]`d. As for the packed NTT, `interpolateCosetPacked` calls the class `PackedInterpolation p`, whose instances in `KoalaBear/InterpolateCoset.lean` and `BabyBear/InterpolateCoset.lean` compile them at the field's modulus; these modules are the roots of `CompPolyInterpolateNative`, built with `-march=native`, without which the four-column loop ran almost twice as slow. `lake exe CompPolyNativeSmoke` checks both instances against the reference.
+
+### Proofs
+
+`toSpec_interpolateCoset` proves the reference equal to `aeval z` of each column's polynomial, with its statement in `Ext4.Spec p`. `interpolateCosetPacked_eq` in [`InterpolateCosetPackedCorrectness.lean`](../../CompPoly/Fields/Montgomery/InterpolateCosetPackedCorrectness.lean) proves the packed version equal to the reference for every point off the coset, following the loops: the two passes as row updates of the packed buffer with the batch-inversion invariant, `dot4` as four `dot1` loops, `dot1` against a finite sum, then blocks, leaves and the task tree.
+
+## Coset low-degree extension against Plonky3
+
+`python3 scripts/bench-fields.py --suite lde` compares `NTTFast.Packed.LdePlan.cosetLde` with Plonky3's `coset_lde_batch`, in the bit-reversed row order that its FRI commitment commits; [the benchmark README](../../bench/README.md#koalabear-coset-lde-against-plonky3) has the command, fixtures and timing boundaries.
+
+### Pipeline
+
+In commitment order the output is `2 ^ bits` blocks of `h` rows, and block `t` is the coset `shift · ω ^ bitrev t · ⟨ω ^ 2 ^ bits⟩` in DIF order. So each column takes one unnormalized inverse transform and, per block, one DIF transform of its coefficients scaled by that block's coset table, with no padding and no reversal.
+
+- **Row chunks in, row chunks out.** The input comes in chunks of consecutive rows of equal heights (`Native.rowChunks`), so that a caller producing rows in parallel need not join them. The result stays in row chunks; `joinRows` adds one copy of the output.
+- **Transposes.** Tasks transpose row ranges into columns with `16 × 16` tiles, transform the columns, and transpose each block's rows back with `8 × 8` tiles as soon as its columns are done. `transposeRows` takes a range of columns, so that a caller can transpose and extend a wide matrix range by range and free each range's transposed rows early, and moves its tiles down a block of up to 1024 rows before across, so that each column receives four kilobytes per block instead of one line per sixteen rows.
+- **Coset products.** An odd leaf multiplies each coefficient by its coset-table word as its radix-two layer reads it (`pair16Scaled`). An even leaf multiplies in a pass of its own: fusing the products into its first radix-four pass, twelve streams a power of two apart, ran 50% slower.
+- **Generic fields.** `LdePlan p` and `Native.cosetLde` are generic over `Mont32Field p`, with `@[specialize]`d kernels. `LdePlan.cosetLde` calls the class `PackedCosetLde p`, whose KoalaBear and BabyBear instances live beside the `PackedNTT` ones in `CompPoly/Univariate/NTTFast/Packed/Instances.lean`. `lake exe CompPolyNativeSmoke` checks both instances against `ldeSpec`.
+
+### Proofs
+
+`Native.joinRows_cosetLde` ([`CosetLdeCorrectness.lean`](../../CompPoly/Univariate/NTTFast/Packed/CosetLdeCorrectness.lean)) proves the joined chunks equal to `ldeSpec`, each column's `CLagrange.interpolatePow` at `shift · ω ^ bitrev r`, and `LdePlan.joinRows_cosetLde` restates it for the class. The transposes ([`CosetLdeTransposes.lean`](../../CompPoly/Univariate/NTTFast/Packed/CosetLdeTransposes.lean)) are proved by covering: `Fill T S N g` says that `g` overwrites words only with their targets `T`, among them every word of `S`, and fills compose along folds, so tile kernels and edge loops that together cover the output compute it regardless of order and overlap. The transforms reuse the packed NTT's leaf proofs.
+
+### Kernel rules
+
+These also apply to the packed NTT kernels, which share them:
+
+- **Reduce with an unsigned minimum.** Packed `add`, `sub` and `mul` correct their result with an unsigned minimum, which compiles to `vpminud`; `reduceOnce_eq` holds for every word.
+- **Montgomery products by high words.** Packed `mul` subtracts the high word of `q p` from the high word of `x y`, with `q = x y p⁻¹ mod 2 ^ 32`, and corrects the sign with `sub`'s minimum (`mul_eq_reduceOnce`). The lanes stay in 32-bit vectors, four `vpmuludq` and two `vpmulld` per eight lanes.
+- **Touch, then store with proved bounds.** A `ByteArray` store first checks that the array is unshared, and a copy call on the path of the first store makes the compiler spill every loaded value. `Native.touchLast` writes the buffer's last word back before the kernel loads anything, and `Native.store8` then stores with proved bounds, so no later store has a branch or a call. `lastHalf` and `tile8` work this way; `step16`, bound by the vector multiplier, and the strided `16 × 16` input tile did not gain from it.
+- **Check a loop's range once.** `radix4Blocks`, `leaf16Blocks` and `mulWords` check their whole range once and run their loops on machine words, each with a refinement lemma by induction on the loop.
+- **Last layers as passes.** The four final DIF layers of a forward leaf are four passes over the leaf (`leafStage8`, `leafStage4`, `leafStage2`, `leafStage1`), each kernel handling four sixteen-word blocks with one vector operation per lane group; they take about half the time of one kernel running all four layers. Their models splice with `splice8`, which keeps the size whatever the bounds.
+
+Measured and not kept: eight-lane kernels, row-wise transforms over many columns at once, grouping several columns per task, `8 × 8` tiles for the input transpose, nested parallel transforms inside column tasks, and quotient factors `w p⁻¹` precomputed per twiddle.
