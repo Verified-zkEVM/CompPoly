@@ -37,7 +37,8 @@ def run(args, common, allowed):
     os.environ.setdefault("RUSTFLAGS", "-C target-cpu=native")
     out = (args.out_dir or common.ROOT / "bench/out" / time.strftime("lde-%Y%m%d-%H%M%S")).resolve()
     out.mkdir(parents=True, exist_ok=False)
-    build = common.prepare_build(args.skip_build)
+    lake_options = [] if args.validate_only else common.LAKE_NATIVE
+    build = common.prepare_build(args.skip_build, lake_options)
     lean = common.ROOT / ".lake/build/bin/CompPolyLdeBench"
     roots_exe = common.ROOT / ".lake/build/bin/CompPolyNTTBench"
     rust = common.ROOT / "bench/rust/target/release/comppoly-field-bench"
@@ -106,7 +107,7 @@ def run(args, common, allowed):
                     raise ValueError("LDE timing-run checksum mismatch")
                 results.setdefault((shape, impl), []).append(statistics.median(row["samples_picos"]) / 1e9)
         print(f"Measured KoalaBear coset LDE: 2^{shape[0]} × {shape[1]}, blowup 2^{shape[2]}", flush=True)
-    common.verify_build(build, common.build_context())
+    common.verify_build(build, common.build_context(lake_options))
     manifest["load_end"] = os.getloadavg()
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     if args.validate_only:
@@ -128,7 +129,7 @@ def run(args, common, allowed):
                      f"{cells['lean'][0] / best:.2f}× |")
     lines += ["", "## Machine and method", "",
               f"- {manifest['cpu_model']}; {manifest['memory_gib']:.1f} GiB; {manifest['os']}, kernel {manifest['kernel']}; {workers} workers on {physical_cores} physical cores, logical CPUs {cpus}.",
-              f"- {build['context']['lean_version']}; {build['context']['rust_version']}; Rust flags {build['context']['rustflags']!r}. Source `{build['context']['commit']}`, dirty={build['context']['dirty']}.",
+              f"- {build['context']['lean_version']}; {build['context']['rust_version']}; Rust flags {build['context']['rustflags']!r}; Lean built with `lake build {' '.join(build['context']['lake_options'])}`, which compiles its C output with -march=native. Source `{build['context']['commit']}`, dirty={build['context']['dirty']}.",
               "- Lean runs `NTTFast.Packed.Native.cosetLde` on the matrix's Montgomery words in one chunk of rows: tasks transpose row ranges into columns, run one unnormalized inverse transform per column and one DIF transform per column and coset of the scaled coefficients, whose DIF order is the commitment order, and transpose each block's rows as soon as its columns are done. It returns those row chunks, where Plonky3's threads write one buffer in place; joining the chunks (`joinRows`) would add one copy of the output.",
               "- Plonky3 0.4.2 runs `coset_lde_batch` on a `RowMajorMatrix` with each of `Radix2DitParallel`, Monty31's `RecursiveDft` and `Radix2DFTSmallBatch`, then `bit_reverse_rows().to_row_major_matrix()`, exactly as `TwoAdicFriPcs::commit`; for the first two the bit reversal is free. Parallel feature and native SIMD enabled.",
               "- Plans and twiddles are built outside timing (Plonky3's caches are warmed by the untimed digest pass). Input copies, transposes, all transforms and output assembly are timed.",
