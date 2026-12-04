@@ -49,4 +49,24 @@ def gcdInner (rounds : Nat) (a b : UInt64) (f0 g0 f1 g1 : Int) :
         (a - b, b, f0 - f1, g0 - g1, f1, g1)
     gcdInner n (a >>> 1) b f0 g0 (f1 * 2) (g1 * 2)
 
+/-- The divstep loop on signed-word coefficients, widened to `Int` only at the end. Exact while
+the coefficients fit an `Int64`; the inversion runtimes verify every candidate it produces. -/
+def gcdInnerWord (rounds : Nat) (a b : UInt64) (f0 g0 f1 g1 : Int64) :
+    UInt64 × UInt64 × Int × Int × Int × Int :=
+  match rounds with
+  | 0 => (a, b, f0.toInt, g0.toInt, f1.toInt, g1.toInt)
+  | n + 1 =>
+    if a &&& 1 == 0 then
+      gcdInnerWord n (a >>> 1) b f0 g0 (f1 * 2) (g1 * 2)
+    else if a < b then
+      gcdInnerWord n ((b - a) >>> 1) a (f1 - f0) (g1 - g0) (f0 * 2) (g0 * 2)
+    else
+      gcdInnerWord n ((a - b) >>> 1) b (f0 - f1) (g0 - g1) (f1 * 2) (g1 * 2)
+
+/-- Drop-in replacement for `gcdInner` that runs `gcdInnerWord`. -/
+@[inline] def gcdInnerFast (rounds : Nat) (a b : UInt64) (f0 g0 f1 g1 : Int) :
+    UInt64 × UInt64 × Int × Int × Int × Int :=
+  gcdInnerWord rounds a b (Int64.ofInt f0) (Int64.ofInt g0)
+    (Int64.ofInt f1) (Int64.ofInt g1)
+
 end Montgomery
