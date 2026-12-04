@@ -588,7 +588,7 @@ None of these is hidden behind an abstraction that makes replacing it awkward, a
 guarded by the `#guard` regressions in
 [`tests/CompPolyTests/Fields/Extension/Arithmetic.lean`](../../tests/CompPolyTests/Fields/Extension/Arithmetic.lean).
 
-### Fast quartic binomial extensions (2026-10-07, generic since 2026-10-21)
+### Fast quartic binomial extensions
 
 `Montgomery.Native32.Ext4 p` ([`Montgomery/Native32Ext4.lean`](../../CompPoly/Fields/Montgomery/Native32Ext4.lean)) is `FastField p [X] / (X^4 - W)` as a structure of four Montgomery coefficients, for any `Mont32Field p` with a `Binomial4 p` instance. `Binomial4` supplies `W`, a multiplication `mulW` by it (the product by default) with `mulW_eq`, and the irreducibility of `X^4 - C W` over `FastField p`. The type lives outside the generic `Ext` framework: a second `Mul` instance on `Ext P` over the fast carrier would make a diamond, and `@[csimp]` cannot specialize `Ext.mul` to one `P`.
 
@@ -599,7 +599,7 @@ The spec field is `Ext4.Spec p = Ext (Ext4.P p)`, the framework's `Ext` over the
 
 Instances: KoalaBear `X^4 - 3` with `mulW x = x + x + x` ([`KoalaBear/FastExt4.lean`](../../CompPoly/Fields/KoalaBear/FastExt4.lean), `KoalaBear.Fast.Ext4`) and BabyBear `X^4 - 11` with the default product ([`BabyBear/FastExt4.lean`](../../CompPoly/Fields/BabyBear/FastExt4.lean), `BabyBear.Fast.Ext4`). Each transfers the irreducibility certificate of its `ZMod` spec field (`KoalaBear.ext4Params_poly_irreducible`, `BabyBear.ext4Params_poly_irreducible`) to the fast carrier along `ringEquiv` with `irreducible_map_ringEquiv` ([`Extension/Map.lean`](../../CompPoly/Fields/Extension/Map.lean)), so no new kernel computation is needed.
 
-Known answers from Plonky3's `BinomialExtensionField<KoalaBear, 4>` and `BinomialExtensionField<BabyBear, 4>` are checked in [`tests/CompPolyTests/Fields/KoalaBear/FastExt4.lean`](../../tests/CompPolyTests/Fields/KoalaBear/FastExt4.lean) and [`tests/CompPolyTests/Fields/BabyBear/FastExt4.lean`](../../tests/CompPolyTests/Fields/BabyBear/FastExt4.lean). The `fields-extension-koalabear-ext4-mul` and `-inv` benchmark groups time the `ZMod` spec `KoalaBear.Ext4` and the fast type on the same operands and cross-check their checksums. On the eight-core Ryzen server, one record per call including the harness's operand lookup and the result allocation: multiplication 7.3 µs (spec) and 28 ns (fast), inversion 913 µs (spec, Fermat) and 161 ns (fast, norm).
+Known answers from Plonky3's `BinomialExtensionField<KoalaBear, 4>` and `BinomialExtensionField<BabyBear, 4>` are checked in [`tests/CompPolyTests/Fields/KoalaBear/FastExt4.lean`](../../tests/CompPolyTests/Fields/KoalaBear/FastExt4.lean) and [`tests/CompPolyTests/Fields/BabyBear/FastExt4.lean`](../../tests/CompPolyTests/Fields/BabyBear/FastExt4.lean). The `fields-extension-koalabear-ext4-mul` and `-inv` benchmark groups time the `ZMod` spec `KoalaBear.Ext4` and the fast type on the same operands and cross-check their checksums.
 
 ## Base Field Caveats
 
