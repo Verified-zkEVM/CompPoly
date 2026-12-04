@@ -65,8 +65,8 @@ def main (args : List String) : IO UInt32 := do
         method := method, field := "koalabear",
         inputShape := s!"{n} elements",
         digestIterations := 2, digestClass := direction }
-    -- The plan takes and returns packed Montgomery words, like Plonky3's contiguous field
-    -- vectors; inputs are packed outside timing.
+    -- The packed transform takes and returns packed Montgomery words, like Plonky3's contiguous
+    -- field vectors; inputs are packed outside timing.
     let words := inputs.map CPolynomial.NTTFast.Packed.Native.encodeFields
     let word (b : ByteArray) (i : Nat) : UInt64 :=
       (CPolynomial.NTTFast.Packed.Native.read b i).toUInt64

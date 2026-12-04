@@ -11,7 +11,7 @@ public import CompPoly.Data.Tasks
 
 /-! # The packed column-parallel transform
 
-The packed plan runs the column pipeline modeled by `Columns` on packed words throughout:
+The packed transform runs the column pipeline modeled by `Columns` on packed words throughout:
 column tasks run the top two radix-four passes of the transform, viewed as a `16 × M` matrix, on
 their columns; sixteen leaf tasks run the remaining layers of one row each with `leafNatural`,
 which also reverses and scales it; and `naturalLeaves` interleaves the leaves into natural order.

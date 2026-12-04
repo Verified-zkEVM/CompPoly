@@ -412,7 +412,7 @@ def repeatedSquare (q : Limbs4) (negInv : UInt64) (n : Nat) (x : Limbs4) : Limbs
 
 ## NTTs against Plonky3
 
-`python3 scripts/bench-fields.py --suite ntt` compares the proved parallel KoalaBear NTT plan with Plonky3's parallel, SIMD `dft`/`idft`; [the benchmark README](../../bench/README.md#koalabear-ntt-against-optimized-plonky3) has the command, workloads, timing boundaries and the plan's API. Both sides get the same CPUs, one worker per physical core by default: SMT siblings measure how an implementation shares a core, not how it scales.
+`python3 scripts/bench-fields.py --suite ntt` compares the proved parallel KoalaBear NTT with Plonky3's parallel, SIMD `dft`/`idft`; [the benchmark README](../../bench/README.md#koalabear-ntt-against-optimized-plonky3) has the command, workloads, timing boundaries and the transform's API. Both sides get the same CPUs, one worker per physical core by default: SMT siblings measure how an implementation shares a core, not how it scales.
 
 ### Pipeline
 
@@ -428,7 +428,7 @@ def repeatedSquare (q : Limbs4) (negInv : UInt64) (n : Nat) (x : Limbs4) : Limbs
 
 ### Proofs
 
-`Packed.Plan.forwardPacked_correct` and `inversePacked_correct` state that the packed plan equals `NTT.Forward.forwardSpec` and the normalized `NTT.Inverse.inverseSpec` for every domain-sized input, parallel or not; review them from `CompPoly/Univariate/NTTFast/Packed/Plan.lean` and `CompPoly/Univariate/NTTFast/Packed/ColumnsCorrectness.lean`, which proves the whole pipeline stage by stage against the field-level column transform. Kernel models keep the concrete and generic expression graphs apart, so butterfly algebra never unfolds the concrete field dictionary.
+`Packed.Plan.forwardPacked_correct` and `inversePacked_correct` state that the packed transform equals `NTT.Forward.forwardSpec` and the normalized `NTT.Inverse.inverseSpec` for every domain-sized input, parallel or not; review them from `CompPoly/Univariate/NTTFast/Packed/Plan.lean` and `CompPoly/Univariate/NTTFast/Packed/ColumnsCorrectness.lean`, which proves the whole pipeline stage by stage against the field-level column transform. Kernel models keep the concrete and generic expression graphs apart, so butterfly algebra never unfolds the concrete field dictionary.
 
 The packed path's only trusted code is the `ByteArray` word accessors backported from lean4#14053 in `CompPoly/Data/ByteArray/Pack.lean`; their Lean definitions are the specification, and `CompPolyNativeSmoke` checks the C against them. `PackedRepr` in `CompPoly/Data/ByteArray/Packed.lean` specifies the packed storage.
 
