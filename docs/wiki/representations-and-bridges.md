@@ -101,6 +101,23 @@ Use this area for:
 - multilinear-extension equivalences,
 - fast multilinear pathways that do not fit the sparse `CMvPolynomial` API.
 
+[`../../CompPoly/Multilinear/ArrayKernels.lean`](../../CompPoly/Multilinear/ArrayKernels.lean)
+has two array kernels for the evaluation form. `CMlPolynomialEval.evalMleFold` folds the
+table in place, one variable at a time, with one multiplication per pair.
+`evalMleFold_eq_evalMle` proves it equal to `evalMle`.
+`CMlPolynomialEval.lagrangeBasisFast` builds the `eq` table by doubling, with one
+multiplication per new entry; `lagrangeBasisFast_eq_lagrangeBasis` proves it equal to
+`lagrangeBasis`.
+
+The fold is opt-in: `evalMle` stays the default, so existing callers do not change. The
+`multilinear-hypercube-koalabear` bench group times the fold against `evalMle`. That group keeps
+each table across calls, so every call of `evalMleFold` copies the table on its first write.
+On `KoalaBear.Fast.Field`, the fold is faster than `evalMle`. On the `ZMod` carrier
+`KoalaBear.Field`, it is slower. The compiled `ZMod` loop rebuilds the `MulZeroClass` and
+`Distrib` instances from the `CommRing` instance on every step, while `evalMle` rebuilds them
+once per layer. Use `evalMle` on `ZMod` carriers. The `multilinear-lagrange-basis-koalabear`
+group times `lagrangeBasisFast` against `lagrangeBasis`.
+
 `CMlPolynomial.evalWithProducts` supports coefficient evaluation through a separate
 product accumulator. It returns a value in the coefficient type after reducing the
 accumulated products with an additive homomorphism. Its correctness theorem requires

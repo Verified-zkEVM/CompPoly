@@ -47,8 +47,8 @@ example (_x : ConcreteBF128Ghash) (_y : ConcreteBTField 7) : True := by
     let _z := @Mul.mul (ConcreteBTField 7) inferInstance _y _x
   trivial
 
-example (b : BitVec 128) : (ofBitVec b).toBitVec = b := rfl
-example (a : ConcreteBF128Ghash) : ofBitVec a.toBitVec = a := rfl
+example (b : BitVec 128) : (ofBitVec b).toBitVec = b := toBitVec_ofBitVec b
+example (a : ConcreteBF128Ghash) : ofBitVec a.toBitVec = a := ofBitVec_toBitVec a
 example : LawfulBEq ConcreteBF128Ghash := inferInstance
 example : Finite ConcreteBF128Ghash := inferInstance
 
@@ -71,7 +71,11 @@ example (a b : ConcreteBF128Ghash) : toQuot (a * b) = toQuot a * toQuot b := toQ
 example (a b : ConcreteBF128Ghash) :
     (inferInstance : Field ConcreteBF128Ghash).mul a b = BF128Ghash.mul a b := rfl
 example (a b : ConcreteBF128Ghash) :
-    (inferInstance : Field ConcreteBF128Ghash).add a b = ofBitVec (a.toBitVec ^^^ b.toBitVec) := rfl
+    (inferInstance : Field ConcreteBF128Ghash).add a b = ofBitVec (a.toBitVec ^^^ b.toBitVec) :=
+  add_eq_ofBitVec a b
+example (a b : ConcreteBF128Ghash) :
+    (inferInstance : Field ConcreteBF128Ghash).add a b =
+      ofFast (Fast.FastBF128Ghash.add a.toFast b.toFast) := rfl
 example (n : ℕ) :
     (inferInstance : Field ConcreteBF128Ghash).natCast n = BF128Ghash.natCast n := rfl
 example (n : ℤ) :

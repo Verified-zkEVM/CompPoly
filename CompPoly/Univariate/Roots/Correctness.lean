@@ -103,7 +103,7 @@ private theorem Raw.toPoly_smul {F : Type*} [Field F] [BEq F] [LawfulBEq F]
     (c : F) (p : CPolynomial.Raw F) :
     (CPolynomial.Raw.smul c p).toPoly = c • p.toPoly := by
   ext i
-  rw [Polynomial.coeff_smul]
+  rw [AddMonoidAlgebra.coeff_smul_apply]
   rw [CPolynomial.Raw.coeff_toPoly, CPolynomial.Raw.coeff_toPoly]
   exact CPolynomial.Raw.smul_coeff c p i
 
@@ -947,7 +947,7 @@ theorem linearFactor_isLinearFactor {F : Type*} [Field F] [BEq F] [LawfulBEq F]
       _ ≤ (CPolynomial.Raw.addRaw (CPolynomial.C (-a)).val CPolynomial.X.val).size :=
           CPolynomial.Raw.Trim.size_le_size _
       _ = max (CPolynomial.C (-a)).val.size CPolynomial.X.val.size :=
-          CPolynomial.Raw.add_size
+          CPolynomial.Raw.size_addRaw
       _ ≤ 2 := by
         have hC : (CPolynomial.C (-a) : CPolynomial F).val.size ≤ 1 := by
           unfold CPolynomial.C CPolynomial.Raw.C

@@ -5,6 +5,8 @@ Authors: Chung Thai Nguyen, Quang Dao, Dimitris Mitsios
 -/
 module
 
+import all CompPoly.Fields.Binary.BF128Ghash.Fast.Defs
+public import CompPoly.Fields.Binary.BF128Ghash.Fast.Square
 public import CompPoly.Fields.Binary.Common.Arithmetic
 public import Mathlib.Algebra.Group.Defs
 import Mathlib.Tactic.NormNum
@@ -12,10 +14,27 @@ import Mathlib.Tactic.NormNum
 /-!
 # GHASH polynomial-basis arithmetic
 
-The nominal carrier stores 128 polynomial coefficients, with bit `i` representing `X^i`.
-Multiplication folds the full carry-less product modulo `X^128 + X^7 + X^2 + X + 1`.
-Inversion uses repeated squaring and a fixed addition chain, sending zero to zero.
-These operations and the explicit word maps require no irreducibility certificate.
+The nominal carrier stores 128 polynomial coefficients, with bit `i` representing `X^i`, in
+the two `UInt64` limbs of `Fast.FastBF128Ghash`: `ofFast` is its constructor and `toFast` its
+projection. Compiled code therefore passes an element as one object with two machine words,
+not as a 128-bit bignum. `ConcreteBF128Ghash.toBitVec` and `ofBitVec` read and write the
+coordinates as a `BitVec 128`, and the specification operations are stated on those bit
+vectors. Multiplication folds the full carry-less product modulo
+`X^128 + X^7 + X^2 + X + 1`. Inversion uses repeated squaring and a fixed addition chain,
+sending zero to zero. These operations and the explicit word maps require no irreducibility
+certificate.
+
+Addition is limbwise exclusive-or. Compiled code computes multiplication, squaring, repeated
+squaring and inversion on the two-limb kernel of `CompPoly.Fields.Binary.BF128Ghash.Fast.Defs`.
+The `@[csimp]` lemmas `mul_eq_mulFast`, `square_eq_squareFast`, `powTwoPow_eq_powTwoPowFast`
+and `invItohTsujii_eq_invFast` replace each specification operation by the kernel applied to
+the stored limbs, so compiled code converts nothing. Each lemma precedes the first definition
+or instance that calls its operation, so the compiled instances call the kernel too. A
+function that reaches these operations through an instance, or through a generic function
+specialized at `ConcreteBF128Ghash`, therefore runs the kernel. The kernel's correctness
+proofs (`BF128Ghash.Fast.FastBF128Ghash.toNat_mul` and
+`BF128Ghash.Fast.FastBF128Ghash.toNat_square`) import no polynomial ring.
+`CompPoly.Fields.Binary.BF128Ghash.Impl` routes natural and integer powers in the same way.
 
 `CompPoly.Fields.Binary.BF128Ghash.Impl` proves correspondence with the polynomial quotient
 and supplies the canonical ring and field instances. The coordinates here describe
@@ -34,28 +53,60 @@ namespace BF128Ghash
 
 open BitVec BinaryField
 
-/-- An element of `GF(2)[X] / (X^128 + X^7 + X^2 + X + 1)` in a polynomial basis. -/
+/-- An element of `GF(2)[X] / (X^128 + X^7 + X^2 + X + 1)` in a polynomial basis, stored as
+the two limbs of `Fast.FastBF128Ghash`: bit `i` of `lo` is the coefficient of `X^i`, and bit
+`i` of `hi` is the coefficient of `X^(64 + i)`. -/
 structure ConcreteBF128Ghash where
-  /-- Bit `i` is the coefficient of `X^i`. -/
-  toBitVec : BitVec 128
+  /-- The element with the given two polynomial-basis limbs. -/
+  ofFast ::
+  /-- The two polynomial-basis limbs, low limb first. -/
+  toFast : Fast.FastBF128Ghash
   deriving DecidableEq, BEq
 
+export ConcreteBF128Ghash (ofFast toFast)
+
+/-- The polynomial-basis coordinates: bit `i` is the coefficient of `X^i`. -/
+def ConcreteBF128Ghash.toBitVec (a : ConcreteBF128Ghash) : BitVec 128 :=
+  BitVec.ofNatLT a.toFast.toNat (Fast.FastBF128Ghash.toNat_lt a.toFast)
+
 /-- Construct a field element from its polynomial-basis coordinates. -/
-@[inline] def ofBitVec (a : BitVec 128) : ConcreteBF128Ghash := ⟨a⟩
+def ofBitVec (a : BitVec 128) : ConcreteBF128Ghash := ofFast (Fast.FastBF128Ghash.ofNat a.toNat)
+
+/-- The coordinates and the limbs denote the same natural number. -/
+@[simp] theorem toNat_toBitVec (a : ConcreteBF128Ghash) : a.toBitVec.toNat = a.toFast.toNat :=
+  rfl
+
+/-- The coordinates of an element built from limbs. -/
+theorem toNat_ofFast (v : Fast.FastBF128Ghash) : (ofFast v).toBitVec.toNat = v.toNat := rfl
+
+/-- The limbs of an element built from its coordinates. -/
+@[simp] theorem toFast_ofBitVec (a : BitVec 128) :
+    (ofBitVec a).toFast = Fast.FastBF128Ghash.ofNat a.toNat := rfl
+
+/-- The limbs of an element, as a natural number, are its coordinates. -/
+theorem toNat_toFast (a : ConcreteBF128Ghash) : (toFast a).toNat = a.toBitVec.toNat := rfl
 
 /-- Reading the coordinates of a constructed element recovers the input word. -/
-@[simp] theorem toBitVec_ofBitVec (a : BitVec 128) : (ofBitVec a).toBitVec = a := rfl
+@[simp] theorem toBitVec_ofBitVec (a : BitVec 128) : (ofBitVec a).toBitVec = a :=
+  BitVec.eq_of_toNat_eq (by
+    rw [toNat_toBitVec, toFast_ofBitVec, Fast.FastBF128Ghash.toNat_ofNat,
+      Nat.mod_eq_of_lt a.isLt])
 
 /-- Reconstructing an element from its coordinates recovers that element. -/
-@[simp] theorem ofBitVec_toBitVec (a : ConcreteBF128Ghash) : ofBitVec a.toBitVec = a := rfl
+@[simp] theorem ofBitVec_toBitVec (a : ConcreteBF128Ghash) : ofBitVec a.toBitVec = a := by
+  rw [ofBitVec, toNat_toBitVec, Fast.FastBF128Ghash.ofNat_toNat]
+
+@[simp] theorem ofFast_toFast (a : ConcreteBF128Ghash) : ofFast (toFast a) = a := rfl
+
+@[simp] theorem toFast_ofFast (v : Fast.FastBF128Ghash) : toFast (ofFast v) = v := rfl
+
+/-- The limbs uniquely determine a field element. -/
+theorem toFast_injective : Function.Injective toFast := fun a b h ↦ by
+  rw [← ofFast_toFast a, h, ofFast_toFast]
 
 /-- Polynomial-basis coordinates uniquely determine a field element. -/
-theorem toBitVec_injective : Function.Injective ConcreteBF128Ghash.toBitVec := by
-  intro a b h
-  cases a
-  cases b
-  cases h
-  rfl
+theorem toBitVec_injective : Function.Injective ConcreteBF128Ghash.toBitVec := fun a b h ↦ by
+  rw [← ofBitVec_toBitVec a, h, ofBitVec_toBitVec]
 
 /-- Elements with equal polynomial-basis coordinates are equal. -/
 @[ext] theorem ConcreteBF128Ghash.ext {a b : ConcreteBF128Ghash}
@@ -69,9 +120,9 @@ def equivBitVec : ConcreteBF128Ghash ≃ BitVec 128 where
   right_inv := toBitVec_ofBitVec
 
 instance : LawfulBEq ConcreteBF128Ghash where
-  eq_of_beq {a b} h := toBitVec_injective (eq_of_beq h)
+  eq_of_beq {a b} h := toFast_injective (eq_of_beq h)
   rfl {a} := by
-    change (a.toBitVec == a.toBitVec) = true
+    change (a.toFast == a.toFast) = true
     exact BEq.rfl
 
 instance : Repr ConcreteBF128Ghash := ⟨fun a prec => reprPrec a.toBitVec prec⟩
@@ -94,14 +145,52 @@ def reduce_clMul (prod : B256) : B128 :=
   let res := fold_step acc
   res.extractLsb 127 0
 
+/-! ### The two-limb kernel -/
+
+/-- One fold is `Fast.ghashFoldNat` of the high half, added to the low half. -/
+theorem toNat_fold_step (V : B256) :
+    (fold_step V).toNat = Fast.ghashFoldNat (V.toNat >>> 128) ^^^ V.toNat % 2 ^ 128 := by
+  have hV : V.toNat >>> 128 < 2 ^ 128 := by
+    rw [Nat.shiftRight_eq_div_pow]
+    exact Nat.div_lt_of_lt_mul (by rw [← Nat.pow_add]; exact V.isLt)
+  have hR : R_val.toNat = 135 := rfl
+  simp only [fold_step, BitVec.toNat_xor, to256_toNat, BitVec.extractLsb_toNat, toNat_clMul, hR,
+    Nat.reduceSub, Nat.reduceAdd, Nat.shiftRight_zero, Nat.mod_eq_of_lt hV,
+    Fast.carryLessMulNat_135 hV]
+
+/-- The reduction is `Fast.ghashReduceNat` on the word's natural number. -/
+theorem toNat_reduce_clMul (V : B256) : (reduce_clMul V).toNat = Fast.ghashReduceNat V.toNat := by
+  simp only [reduce_clMul, BitVec.extractLsb_toNat, toNat_fold_step, Nat.reduceSub, Nat.reduceAdd,
+    Nat.shiftRight_zero, Fast.ghashReduceNat]
+
+/-- The limbs are the truncating split of the coordinates. -/
+theorem toFast_eq_ofNat (a : ConcreteBF128Ghash) :
+    toFast a = Fast.FastBF128Ghash.ofNat a.toBitVec.toNat :=
+  (Fast.FastBF128Ghash.ofNat_toNat _).symm
+
+theorem ofFast_eq_iff (v : Fast.FastBF128Ghash) (a : ConcreteBF128Ghash) :
+    ofFast v = a ↔ v.toNat = a.toBitVec.toNat := by
+  constructor
+  · rintro rfl
+    rfl
+  · intro h
+    exact toFast_injective (Fast.FastBF128Ghash.toNat_injective h)
+
 section AddCommGroupInstance
 
-instance : Zero ConcreteBF128Ghash where zero := ofBitVec 0
-instance : One ConcreteBF128Ghash where one := ofBitVec 1
+instance : Zero ConcreteBF128Ghash where zero := ofFast Fast.FastBF128Ghash.zero
+instance : One ConcreteBF128Ghash where one := ofFast Fast.FastBF128Ghash.one
 instance : Inhabited ConcreteBF128Ghash := ⟨0⟩
-instance : Add ConcreteBF128Ghash where add a b := ofBitVec (a.toBitVec ^^^ b.toBitVec)
+
+/-- Addition is limbwise exclusive-or. -/
+instance : Add ConcreteBF128Ghash where
+  add a b := ofFast (Fast.FastBF128Ghash.add a.toFast b.toFast)
+
 instance : Neg ConcreteBF128Ghash where neg a := a
-instance : Sub ConcreteBF128Ghash where sub a b := ofBitVec (a.toBitVec ^^^ b.toBitVec)
+
+/-- Subtraction is addition in characteristic two. -/
+instance : Sub ConcreteBF128Ghash where
+  sub a b := ofFast (Fast.FastBF128Ghash.add a.toFast b.toFast)
 
 /-- Zero has every polynomial-basis coefficient equal to zero. -/
 @[simp] theorem toBitVec_zero : (0 : ConcreteBF128Ghash).toBitVec = 0#128 := rfl
@@ -109,19 +198,51 @@ instance : Sub ConcreteBF128Ghash where sub a b := ofBitVec (a.toBitVec ^^^ b.to
 /-- One has only its constant coefficient equal to one. -/
 @[simp] theorem toBitVec_one : (1 : ConcreteBF128Ghash).toBitVec = 1#128 := rfl
 
+/-- The limbs of a sum are the limbwise exclusive-or of the limbs. -/
+@[simp] theorem toFast_add (a b : ConcreteBF128Ghash) :
+    (a + b).toFast = Fast.FastBF128Ghash.add a.toFast b.toFast := rfl
+
 /-- Addition is coefficientwise exclusive-or in the polynomial basis. -/
 @[simp] theorem toBitVec_add (a b : ConcreteBF128Ghash) :
-    (a + b).toBitVec = a.toBitVec ^^^ b.toBitVec := rfl
+    (a + b).toBitVec = a.toBitVec ^^^ b.toBitVec :=
+  BitVec.eq_of_toNat_eq (by
+    rw [BitVec.toNat_xor, toNat_toBitVec, toFast_add, Fast.FastBF128Ghash.toNat_add]
+    rfl)
+
+/-- Addition is the exclusive-or of the coordinates. -/
+theorem add_eq_ofBitVec (a b : ConcreteBF128Ghash) :
+    a + b = ofBitVec (a.toBitVec ^^^ b.toBitVec) :=
+  toBitVec_injective (by rw [toBitVec_add, toBitVec_ofBitVec])
 
 /-- Multiply by reducing the carry-less product of the polynomial-basis words. -/
 def mul (a b : ConcreteBF128Ghash) : ConcreteBF128Ghash :=
   ofBitVec (reduce_clMul (clMul a.toBitVec b.toBitVec))
 
+/-- Multiplication on the two-limb kernel. Compiled code runs this in place of `mul`. -/
+def mulFast (a b : ConcreteBF128Ghash) : ConcreteBF128Ghash :=
+  ofFast (Fast.FastBF128Ghash.mul (toFast a) (toFast b))
+
+/-- The kernel multiplies as the specification does. -/
+theorem ofFast_mul (u v : Fast.FastBF128Ghash) :
+    ofFast (Fast.FastBF128Ghash.mul u v) = mul (ofFast u) (ofFast v) := by
+  simp only [ofFast_eq_iff, mul, toBitVec_ofBitVec, toNat_reduce_clMul, toNat_clMul, toNat_ofFast,
+    Fast.FastBF128Ghash.toNat_mul]
+
+@[csimp] theorem mul_eq_mulFast : @mul = @mulFast := by
+  funext a b
+  rw [mulFast, ofFast_mul, ofFast_toFast, ofFast_toFast]
+
 instance : Mul ConcreteBF128Ghash where mul := mul
 
 /-- The product coordinates are the reduced carry-less product of the input coordinates. -/
 @[simp] theorem toBitVec_mul (a b : ConcreteBF128Ghash) :
-    (a * b).toBitVec = reduce_clMul (clMul a.toBitVec b.toBitVec) := rfl
+    (a * b).toBitVec = reduce_clMul (clMul a.toBitVec b.toBitVec) := toBitVec_ofBitVec _
+
+/-- The limbs of a product are the kernel's product of the limbs. -/
+@[simp] theorem toFast_mul (a b : ConcreteBF128Ghash) :
+    (a * b).toFast = Fast.FastBF128Ghash.mul a.toFast b.toFast := by
+  show (mul a b).toFast = _
+  rw [mul_eq_mulFast, mulFast]
 
 -- -----------------------------------------------------------------------------
 -- 4. AddCommGroup Instance
@@ -129,27 +250,31 @@ instance : Mul ConcreteBF128Ghash where mul := mul
 
 lemma add_assoc (a b c : ConcreteBF128Ghash) : a + b + c = a + (b + c) := by
   apply ConcreteBF128Ghash.ext
+  simp only [toBitVec_add]
   exact BitVec.xor_assoc a.toBitVec b.toBitVec c.toBitVec
 
 lemma add_comm (a b : ConcreteBF128Ghash) : a + b = b + a := by
   apply ConcreteBF128Ghash.ext
+  simp only [toBitVec_add]
   exact BitVec.xor_comm a.toBitVec b.toBitVec
 
 lemma add_zero (a : ConcreteBF128Ghash) : a + 0 = a := by
   apply ConcreteBF128Ghash.ext
+  rw [toBitVec_add, toBitVec_zero]
   exact BitVec.xor_zero
 
 lemma zero_add (a : ConcreteBF128Ghash) : 0 + a = a := by
   rw [add_comm]
-  apply ConcreteBF128Ghash.ext
-  exact BitVec.xor_zero
+  exact add_zero a
 
 lemma neg_add_cancel (a : ConcreteBF128Ghash) : -a + a = 0 := by
   apply ConcreteBF128Ghash.ext
+  rw [toBitVec_add, toBitVec_zero]
   exact BitVec.xor_self
 
 lemma add_self_cancel (a : ConcreteBF128Ghash) : a + a = 0 := by
   apply ConcreteBF128Ghash.ext
+  rw [toBitVec_add, toBitVec_zero]
   exact BitVec.xor_self
 
 lemma nsmul_succ (n : ℕ) (x : ConcreteBF128Ghash) :
@@ -258,11 +383,41 @@ lemma intCast_negSucc (n : ℕ) : intCast (Int.negSucc n) = -(↑(n + 1) : Concr
 /-- Squaring in GF(2^128). -/
 def square (a : ConcreteBF128Ghash) : ConcreteBF128Ghash := a * a
 
+/-- Squaring on the two-limb kernel. Compiled code runs this in place of `square`. -/
+def squareFast (a : ConcreteBF128Ghash) : ConcreteBF128Ghash :=
+  ofFast (Fast.FastBF128Ghash.square (toFast a))
+
+/-- The kernel squares as the specification does. -/
+theorem ofFast_square (v : Fast.FastBF128Ghash) :
+    ofFast (Fast.FastBF128Ghash.square v) = square (ofFast v) := by
+  rw [Fast.FastBF128Ghash.square_eq_mul]
+  exact ofFast_mul v v
+
+@[csimp] theorem square_eq_squareFast : @square = @squareFast := by
+  funext a
+  rw [squareFast, ofFast_square, ofFast_toFast]
+
 /-- Computes a^(2^k) by repeated squaring. -/
 def powTwoPow (a : ConcreteBF128Ghash) (k : Nat) : ConcreteBF128Ghash :=
   match k with
   | 0 => a
   | n + 1 => powTwoPow (square a) n
+
+/-- The kernel's repeated squaring agrees with the specification's. -/
+theorem ofFast_powTwoPow (v : Fast.FastBF128Ghash) (k : Nat) :
+    ofFast (Fast.FastBF128Ghash.powTwoPow v k) = powTwoPow (ofFast v) k := by
+  induction k generalizing v with
+  | zero => rfl
+  | succ k ih => rw [Fast.FastBF128Ghash.powTwoPow, powTwoPow, ih, ofFast_square]
+
+/-- Repeated squaring on the two-limb kernel. Compiled code runs this in place of
+`powTwoPow`. -/
+def powTwoPowFast (a : ConcreteBF128Ghash) (k : Nat) : ConcreteBF128Ghash :=
+  ofFast (Fast.FastBF128Ghash.powTwoPow (toFast a) k)
+
+@[csimp] theorem powTwoPow_eq_powTwoPowFast : @powTwoPow = @powTwoPowFast := by
+  funext a k
+  rw [powTwoPowFast, ofFast_powTwoPow, ofFast_toFast]
 
 /-- Invert using repeated squaring and a fixed addition chain for 127.
 Zero maps to zero; a nonzero element `a` maps to `a^(2^128 - 2)`. -/
@@ -284,6 +439,34 @@ def invItohTsujii (a : ConcreteBF128Ghash) : ConcreteBF128Ghash :=
     let u126 := (powTwoPow u63 63) * u63   -- 2^126 - 1
     let u127 := (powTwoPow u126 1) * u1    -- 2^127 - 1
     square u127                         -- 2^128 - 2
+
+/-- Inversion on the two-limb kernel. Compiled code runs this in place of `invItohTsujii`. -/
+def invFast (a : ConcreteBF128Ghash) : ConcreteBF128Ghash :=
+  ofFast (Fast.FastBF128Ghash.inv (toFast a))
+
+/-- The kernel inverts as the specification does. -/
+theorem ofFast_inv (v : Fast.FastBF128Ghash) :
+    ofFast (Fast.FastBF128Ghash.inv v) = invItohTsujii (ofFast v) := by
+  have hz : (v.lo == 0 && v.hi == 0) = decide ((ofFast v).toBitVec.toNat = 0) := by
+    rw [toNat_ofFast, Fast.FastBF128Ghash.toNat]
+    have h : v.lo.toNat + v.hi.toNat * 2 ^ 64 = 0 ↔ v.lo = 0 ∧ v.hi = 0 := by
+      rw [← UInt64.toNat_inj, ← UInt64.toNat_inj, UInt64.toNat_zero]
+      omega
+    simp only [h, Bool.decide_and]
+    rfl
+  have hmul (u w : Fast.FastBF128Ghash) :
+      ofFast (Fast.FastBF128Ghash.mul u w) = ofFast u * ofFast w :=
+    ofFast_mul u w
+  rw [Fast.FastBF128Ghash.inv, invItohTsujii, hz]
+  by_cases h : (ofFast v).toBitVec.toNat = 0
+  · simp only [h, decide_true, ↓reduceIte]
+    rfl
+  · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte, hmul, ofFast_powTwoPow,
+      ofFast_square]
+
+@[csimp] theorem invItohTsujii_eq_invFast : @invItohTsujii = @invFast := by
+  funext a
+  rw [invFast, ofFast_inv, ofFast_toFast]
 
 instance : Inv ConcreteBF128Ghash where
   inv a := invItohTsujii a

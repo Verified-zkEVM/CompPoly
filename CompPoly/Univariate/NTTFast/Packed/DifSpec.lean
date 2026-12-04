@@ -12,7 +12,7 @@ import Mathlib.Tactic.Ring
 
 /-! # The bit-reversed DFT
 
-`difSpec` is the output of a DIF transform: the DFT in bit-reversed order. The radix-four plan
+`difSpec` is the output of a DIF transform: the DFT in bit-reversed order. The radix-four transform
 computes it, and its natural-order read `decodedFields` is the DFT, scaled for an inverse
 transform.
 -/

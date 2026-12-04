@@ -23,9 +23,8 @@ divide `X^d - W` because `W ≠ 0`.
 
 Instantiating at `N = q^d` and `N = q^(d/ℓ)` turns Rabin's test into
 `irreducible_X_pow_sub_C_iff`, whose conditions are two base-field exponentiations. Contrast
-the ~2100 lines of hand-generated `BitVec` step certificates in
-`CompPoly/Fields/Binary/BF128Ghash/XPowTwoPow{Mod,Gcd}Certificate.lean`, which is what the
-same test costs when the defining polynomial is not a binomial.
+`CompPoly/Data/Polynomial/RabinCertificate.lean`, which is what the same test costs when the
+defining polynomial is not a binomial.
 
 ## Main statements
 
@@ -172,7 +171,7 @@ theorem irreducible_X_pow_sub_C_iff {d q : ℕ} {W : F} (hcard : Fintype.card F 
       (W ^ ((q ^ d - 1) / d) = 1 ∧
         ∀ ℓ ∈ d.primeFactors, W ^ ((q ^ (d / ℓ) - 1) / d) ≠ 1) := by
   subst hcard
-  have h_deg : ((X : F[X]) ^ d - C W).natDegree = d := natDegree_X_pow_sub_C
+  have h_deg : ((X : F[X]) ^ d - C W).natDegree = d := natDegree_X_pow_sub_C _
   constructor
   · intro h_irr
     obtain ⟨h₁, h₂⟩ := rabin_of_irreducible rfl h_deg hd h_irr

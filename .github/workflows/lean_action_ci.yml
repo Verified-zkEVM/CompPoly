@@ -30,6 +30,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          # Build steps run this PR's Lean code (`#eval`, `initialize`, tactics); a token
+          # left in `.git/config` would be readable from it.
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.6"
+          enable-cache: false
+
       - name: Initialize timing paths
         run: |
           echo "BUILD_TIMING_RESULTS=$RUNNER_TEMP/build-timing.jsonl" >> "$GITHUB_ENV"
@@ -42,7 +52,7 @@ jobs:
           echo "EVALUATION_BENCH_ARTIFACT_DIR=$RUNNER_TEMP/evaluation-bench-artifact" >> "$GITHUB_ENV"
           echo "EVALUATION_BENCH_ARTIFACT_NAME=evaluation-bench-results" >> "$GITHUB_ENV"
           echo "BUILD_TIMING_SOURCE_SHA=$GITHUB_SHA" >> "$GITHUB_ENV"
-          echo "BUILD_TIMING_SOURCE_BRANCH=${{ github.head_ref || github.ref_name }}" >> "$GITHUB_ENV"
+          echo "BUILD_TIMING_SOURCE_BRANCH=${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" >> "$GITHUB_ENV"
           echo "BUILD_TIMING_BASE_REF=" >> "$GITHUB_ENV"
           echo "BUILD_TIMING_MERGE_BASE_SHA=" >> "$GITHUB_ENV"
           {
@@ -145,6 +155,23 @@ jobs:
             lake-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}
       - name: Drop host-tuned native objects
         run: ./scripts/drop-native-objects.sh
+      # Recorded with every timing row: the report compares two runs only when their cache
+      # states (and machines) match.
+      - name: Record build cache state
+        env:
+          CACHE_HIT: ${{ steps.build-cache.outputs.cache-hit }}
+          CACHE_MATCHED_KEY: ${{ steps.build-cache.outputs.cache-matched-key }}
+        run: |
+          if [ "$CLEAN_BUILD" = "true" ]; then
+            state=clean
+          elif [ "$CACHE_HIT" = "true" ]; then
+            state=exact
+          elif [ -n "$CACHE_MATCHED_KEY" ]; then
+            state=partial
+          else
+            state=miss
+          fi
+          echo "BUILD_TIMING_CACHE_STATE=$state" >> "$GITHUB_ENV"
       - name: Set up Lean environment
         uses: leanprover/lean-action@v1
         with:
@@ -178,14 +205,31 @@ jobs:
         env:
           LEAN_NUM_THREADS: "1"
         run: |
-          ulimit -v 4194304
+          ulimit -v 8388608
           ulimit -c 0
           timeout --kill-after=5s 30s .lake/build/bin/CompPolyNativeSmoke
       - name: Axiom sweep
-        run: lake exe axiomsweep --check
+        run: |
+          mkdir -p "$RUNNER_TEMP/statement-export"
+          lake exe axiomsweep --check --statements "$RUNNER_TEMP/statement-export/statements.json"
+      # Every run keeps its statement export, so a pull request can diff against the run
+      # of its base commit.
+      - name: Upload statement export
+        uses: actions/upload-artifact@v4
+        with:
+          name: statement-export
+          path: ${{ runner.temp }}/statement-export/statements.json
+          if-no-files-found: error
+          retention-days: 90
+          # A re-run uploads the same name again.
+          overwrite: true
+      - name: Kernel replay
+        run: lake exe kernelreplay
+      # Blocking: a `sorry` in an `example`, in a structure-field default, or anywhere in
+      # the tests shows up as a "declaration uses `sorry`" warning even where no
+      # kernel-level census can see it. The library and the tests build warning-free.
       - name: Fail on build warnings
-        continue-on-error: true
-        run: lake build --wfail
+        run: lake build --wfail && lake build --wfail CompPolyTests
       - name: Build evaluation benchmark executable
         run: lake build CompPolyBench CompPolyFieldFixtures
       - name: Install field benchmark Rust toolchain
@@ -199,7 +243,7 @@ jobs:
           cargo test --release --locked -j 1
           cargo build --release --locked -j 1
       - name: Check Lean and Rust workload agreement
-        run: python3 scripts/bench-fields.py --suite all --validate-only
+        run: uv run --no-project --python 3.12 python scripts/bench-fields.py --suite all --validate-only
       - name: Validate benchmark implementations
         # Correctness only: every implementation in a group runs over the same
         # inputs and must agree on a digest, so a wrong-but-fast implementation
@@ -393,6 +437,59 @@ jobs:
           path: ${{ env.BUILD_TIMING_BASELINE_DIR }}
           run-id: ${{ steps.timing-baseline.outputs.run-id }}
           github-token: ${{ github.token }}
+      - name: Find the base commit's statement export
+        if: always() && github.event_name == 'pull_request'
+        id: statement-base
+        uses: actions/github-script@v7
+        with:
+          script: |
+            // The PR is checked out as its merge commit, whose first parent is the base tip,
+            // so the base tip's export is the one to compare against.
+            const { owner, repo } = context.repo;
+            const baseSha = context.payload.pull_request.base.sha;
+            const runs = await github.paginate(
+              github.rest.actions.listWorkflowRunsForRepo,
+              { owner, repo, head_sha: baseSha, event: 'push', per_page: 100 }
+            );
+            for (const run of runs) {
+              if (run.name !== process.env.GITHUB_WORKFLOW) continue;
+              const artifacts = await github.rest.actions.listWorkflowRunArtifacts({
+                owner, repo, run_id: run.id, per_page: 100,
+              });
+              if (artifacts.data.artifacts.some(a => a.name === 'statement-export' && !a.expired)) {
+                core.setOutput('run-id', String(run.id));
+                return;
+              }
+            }
+            core.setOutput('run-id', '');
+      - name: Download the base commit's statement export
+        if: always() && steps.statement-base.outputs.run-id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: statement-export
+          path: ${{ runner.temp }}/statement-export-base
+          run-id: ${{ steps.statement-base.outputs.run-id }}
+          github-token: ${{ github.token }}
+      - name: Diff statements against the base commit
+        if: always() && github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base="$RUNNER_TEMP/statement-export-base/statements.json"
+          head="$RUNNER_TEMP/statement-export/statements.json"
+          out="$RUNNER_TEMP/statement-diff.md"
+          if [ -f "$base" ] && [ -f "$head" ]; then
+            uv run --no-project --python 3.12 python scripts/statement_diff.py "$base" "$head" > "$out"
+          else
+            {
+              echo "### Statement changes against the base revision"
+              echo
+              echo "Unavailable: base commit \`${BASE_SHA:0:12}\` has no statement export yet"
+              echo "(its CI run may still be running or predate the export), or this run's"
+              echo "sweep did not finish."
+            } > "$out"
+          fi
+          cat "$out" >> "$GITHUB_STEP_SUMMARY"
       - name: Render build timing report
         if: always()
         env:
@@ -409,6 +506,10 @@ jobs:
             echo '<!-- compoly-build-timing-report -->'
             echo
             cat "$BUILD_TIMING_REPORT"
+            if [ -f "$RUNNER_TEMP/statement-diff.md" ]; then
+              echo
+              cat "$RUNNER_TEMP/statement-diff.md"
+            fi
           } > "$BUILD_TIMING_COMMENT"
       - name: Upsert build timing PR comment
         if: >-
