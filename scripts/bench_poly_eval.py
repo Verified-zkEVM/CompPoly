@@ -41,7 +41,8 @@ def run(args, common, allowed):
     os.sched_setaffinity(0, {cpus[0]})
     out = (args.out_dir or common.ROOT / "bench/out" / time.strftime("poly-eval-%Y%m%d-%H%M%S")).resolve()
     out.mkdir(parents=True, exist_ok=False)
-    build = common.prepare_build(args.skip_build)
+    lake_options = [] if args.validate_only else common.LAKE_NATIVE
+    build = common.prepare_build(args.skip_build, lake_options)
     fixtures = {}
     sizes = (2**12, 2**16, 2**20)
     for field, (_, width, modulus) in FIELDS.items():
@@ -109,7 +110,7 @@ def run(args, common, allowed):
                     ms = statistics.median(row["samples_picos"]) / 1e9
                     results.setdefault((field, size, mode, language), []).append(ms)
             print(f"Measured {field}: {size} coefficients", flush=True)
-    common.verify_build(build, common.build_context())
+    common.verify_build(build, common.build_context(lake_options))
     manifest["load_end"] = os.getloadavg()
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     if args.validate_only:
@@ -131,7 +132,7 @@ def run(args, common, allowed):
     lines += ["", "## Machine and method", "",
               f"- {manifest['cpu_model']}; {manifest['memory_gib']:.1f} GiB; {manifest['os']}, kernel {manifest['kernel']}.",
               f"- {workers} workers on {physical_cores} physical cores via logical CPUs {cpus}; SMT siblings are {'included' if physical_cores < workers else 'not included'}. Horner uses CPU {cpus[0]}. Shared host; load {manifest['load_start']} → {manifest['load_end']}.",
-              f"- {build['context']['lean_version']}; {build['context']['rust_version']}; Rust flags {build['context']['rustflags']!r}. Source `{build['context']['commit']}`, dirty={build['context']['dirty']}.",
+              f"- {build['context']['lean_version']}; {build['context']['rust_version']}; Rust flags {build['context']['rustflags']!r}; Lean built with `lake build {' '.join(build['context']['lake_options'])}`, which compiles its C output with -march=native. Source `{build['context']['commit']}`, dirty={build['context']['dirty']}.",
               "- Rust evaluates with arkworks' stock `DensePolynomial::evaluate`: `ark_bn254::Fr` for BN254, and arkworks' generic Montgomery fields (`Fp64` from `#[derive(MontConfig)]`) for KoalaBear and Goldilocks, which arkworks does not ship; those two are not Plonky3-grade field arithmetic. Identical fixed-width input bytes in both languages.",
               "- Each call evaluates one prebuilt polynomial at one point. Four varying points prevent constant-result timing; there is no batched evaluation or shared power table.",
               "- Lean evalFast splits the coefficients into a binary tree of contiguous ranges, runs lazy-reduction Horner leaves and joins with square-and-multiply powers; evalHorner is CompPoly's existing sequential evaluator. ark-poly splits the coefficients into one chunk per Rayon thread, runs Horner on each and scales each chunk by a power of the point; with one thread it is plain Horner.",
