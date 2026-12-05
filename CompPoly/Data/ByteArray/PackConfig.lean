@@ -7,18 +7,18 @@ module
 
 public meta import Lean.Elab.Command
 
-/-! # Opt-in C implementations for the byte-array word accessors -/
+/-! # C implementations for the byte-array word accessors -/
 
 public meta section
 
 open Lean Elab Command
 
 register_option CompPoly.packedWordExterns : Bool := {
-  defValue := false
-  descr := "compile the packed word accessors with the optional inline C implementations"
+  defValue := true
+  descr := "compile the packed word accessors with the inline C implementations"
 }
 
-/-- Elaborate a word accessor with inline C when the native build option is enabled. -/
+/-- Elaborate a word accessor with inline C unless the build disables it. -/
 elab "packed_word_accessor " code:str definition:command : command => do
   if CompPoly.packedWordExterns.get (← getOptions) then
     match definition with

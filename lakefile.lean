@@ -36,12 +36,12 @@ lean_lib CompPoly where
   -- genuinely is platform-specific. Mathlib uses the same mechanism.
   platformIndependent := true
 
-/-- Bytewise by default, with an optional C implementation for the timed comparison. -/
+/-- Portable inline C accessors with a bytewise Lean fallback. -/
 lean_lib CompPolyWordAccessors where
   roots := #[`CompPoly.Data.ByteArray.Pack]
   platformIndependent := true
-  leanOptions := if get_config? packedWordExterns == some "true" then
-    #[⟨`CompPoly.packedWordExterns, .ofBool true⟩] else #[]
+  leanOptions := if get_config? packedWordExterns == some "false" then
+    #[⟨`CompPoly.packedWordExterns, .ofBool false⟩] else #[]
 
 /-- Packed FFT kernels with optional CPU tuning. -/
 lean_lib CompPolyPackedNative where

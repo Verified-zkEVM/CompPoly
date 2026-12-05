@@ -11,7 +11,7 @@ public import CompPoly.Data.Bytes.LittleEndian
 /-! # Compiled word-accessor agreement checks
 
 Bytewise Lean operations provide the oracle, including out-of-range offsets and shared inputs.
-With `-KpackedWordExterns=true`, these checks exercise the inline C outside the kernel proof.
+Ordinary builds exercise the inline C. `-KpackedWordExterns=false` selects the Lean fallback.
 The packed FFT's batch stores and reads are Lean definitions over these accessors, proved
 against the byte-level `PackedRepr.encode` specification.
 -/

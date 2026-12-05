@@ -430,7 +430,7 @@ The timed comparison selects `-Knative=true` and uses `-mstackrealign` for the p
 
 `Packed.Plan.forwardPacked_correct` and `inversePacked_correct` in `CompPoly/Univariate/NTTFast/Packed/Plan.lean` state that the packed transform equals `NTT.Forward.forwardSpec` and the normalized `NTT.Inverse.inverseSpec` for every domain-sized input, parallel or not. `CompPoly/Univariate/NTTFast/Packed/ColumnsCorrectness.lean` proves the whole pipeline stage by stage against the field-level column transform. Kernel models keep the concrete and generic expression graphs apart, so butterfly algebra never unfolds the concrete field dictionary.
 
-`PackedRepr` in `CompPoly/Data/ByteArray/Packed.lean` specifies the packed storage. The refinement theorems use the Lean accessors from `CompPoly/Data/ByteArray/Pack.lean`. The timed comparison selects their inline C with `-KpackedWordExterns=true` and trusts it to implement those definitions. `CompPolyNativeSmoke` exercises the compiled accessors on concrete inputs. Remove the C and the build option when the selected Lean toolchain supplies the accessors.
+`PackedRepr` in `CompPoly/Data/ByteArray/Packed.lean` specifies the packed storage. The refinement theorems use the Lean accessors from `CompPoly/Data/ByteArray/Pack.lean`. Compiled builds use their inline C by default. `CompPolyNativeSmoke` exercises the compiled accessors on concrete inputs. Use `lake -R -KpackedWordExterns=false build` to select the bytewise Lean accessors, including for `#eval` without a shared library. See the [TCB policy](../../AGENTS.md#trusted-code-base-tcb-policy).
 
 ### Code-generation rules
 

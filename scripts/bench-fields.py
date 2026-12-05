@@ -40,7 +40,7 @@ def command(args, cwd=ROOT):
 BUILD_RECORD = ROOT / ".lake/build/field-bench-build.json"
 # Timed runs compile Lean's C output for the build CPU, like Rust's `-C target-cpu=native`
 # (see lakefile.lean). Validation keeps the default build CI already has.
-LAKE_NATIVE = ["-Knative=true", "-KpackedWordExterns=true"]
+LAKE_NATIVE = ["-Knative=true"]
 LEAN_TARGETS = ("CompPolyBench", "CompPolyFieldFixtures", "CompPolyNTTBench")
 LEAN_EXECUTABLES = tuple(f".lake/build/bin/{target}" for target in LEAN_TARGETS)
 RUST_PACKAGE = "comppoly-field-bench"

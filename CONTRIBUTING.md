@@ -131,6 +131,10 @@ row.
   benchmark group, add it first in its own PR. Follow
   [Adding a benchmark](docs/wiki/benchmarking.md#adding-a-benchmark).
 
+The packed storage backport has six inline C word accessors. The
+[TCB policy](AGENTS.md#trusted-code-base-tcb-policy) describes the runtime assumption and
+the Lean fallback. The refinement proofs use the Lean definitions.
+
 ### Running the benchmarks
 
 ```bash

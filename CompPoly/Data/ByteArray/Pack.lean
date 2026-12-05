@@ -22,11 +22,11 @@ The little-endian `UInt32` accessors of Lean core's `Init.Data.ByteArray.Pack`, 
 * `getUInt32LE` / `setUInt32LE`: `Nat` offset with an in-bounds proof.
 * `ugetUInt32LE` / `usetUInt32LE`: `USize` offset with an in-bounds proof, for hot loops.
 
-Ordinary builds and `#eval` use the bytewise Lean definitions. A build with
-`lake -R -KpackedWordExterns=true build` uses the optional inline C. This setting requires the C
-accessors to match the definitions. The C reads or writes all four bytes with one fixed-size
-`memcpy` and tells the compiler that the destination is exclusive after a store. Compiled tests
-check the accessors against bytewise operations.
+Compiled builds use inline C with portable compiler flags by default. The C reads or writes
+all four bytes with one fixed-size `memcpy` and tells the compiler that the destination is
+exclusive after a store. Compiled tests check the accessors against bytewise operations.
+Build with `lake -R -KpackedWordExterns=false build` to use the bytewise Lean definitions,
+including for `#eval` without a shared library.
 
 Remove the backport and its build option when the selected Lean toolchain provides these
 accessors.
