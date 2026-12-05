@@ -57,9 +57,14 @@ fn bench<F: PrimeField + BenchValue>(
         .num_threads(threads)
         .build()
         .unwrap();
-    measure_workload(&key, mode, 1, 4, LARGE, validate, |i| {
-        let x = black_box(points[i % 4]);
-        pool.install(|| black_box(&poly).evaluate(&x))
+    // The whole measurement runs on a pool thread, so each timed call starts there, as
+    // Lean's caller evaluates a leaf itself. Installing per call would time a job
+    // injection and a blocking latch from outside the pool on every evaluation.
+    pool.install(|| {
+        measure_workload(&key, mode, 1, 4, LARGE, validate, |i| {
+            let x = black_box(points[i % 4]);
+            black_box(&poly).evaluate(&x)
+        })
     });
 }
 
