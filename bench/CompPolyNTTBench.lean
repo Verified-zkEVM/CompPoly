@@ -80,6 +80,12 @@ def main (args : List String) : IO UInt32 := do
         (CompPoly.PackedRepr.decode (R := KoalaBear.Fast.Field) b))
       (sink := fun b ↦ sinkStep (sinkStep (sinkStep (word b 0) (word b (n / 3)))
         (word b (2 * n / 3))) (word b (n - 1)))
+      (validateResult := fun b ↦ do
+        unless b.size == 4 * n do
+          throw <| IO.userError "incorrect packed NTT output length"
+        let words := PackedRepr.decode (R := UInt32) b
+        if words.any (· ≥ 2130706433) then
+          throw <| IO.userError "noncanonical packed NTT output word")
     let record : BenchRecord := { row with groupKey := s!"ntt-koalabear-{logN}-{direction}" }
     IO.println record.toJsonLine
     return 0

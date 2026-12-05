@@ -73,6 +73,11 @@ def babyBear (logN : ℕ) (h : logN ≤ BabyBear.twoAdicity) : NTT.Domain BabyBe
 def run : IO Unit := do
   let check (name : String) (ok : Bool) : IO Unit :=
     unless ok do throw <| IO.userError s!"packed NTT mismatch: {name}"
+  let words := encode (R := UInt32) #[42]
+  check "out-of-range packed word indices"
+    (NTTFast.Packed.Native.readAt words (USize.size / 4).toUSize 0 == 0 &&
+      NTTFast.Packed.Native.read words USize.size == 0 &&
+      NTTFast.Packed.Native.write words USize.size 99 == words)
   check "KoalaBear 2^3" (agreesWithSpec _ (koalaBear 3 (by decide)) (by decide) (hu (by decide)))
   check "KoalaBear 2^8" (agreesWithSpec _ (koalaBear 8 (by decide)) (by decide) (hu (by decide)))
   check "KoalaBear 2^9" (agreesWithSpec _ (koalaBear 9 (by decide)) (by decide) (hu (by decide)))

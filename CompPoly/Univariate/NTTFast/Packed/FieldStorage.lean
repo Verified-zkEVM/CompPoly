@@ -114,7 +114,8 @@ theorem Native.write_encode (a : Array (FastField p)) (i : Nat)
     rw [USize.toNat_mul, USize.toNat_ofNat_of_lt' hin,
       Native.usize_numeral 4 (by decide), Nat.mod_eq_of_lt hmul]
     omega
-  unfold Native.write
+  have hfit : 4 * i + 4 ≤ (encode a).size := by rw [size_encode_fields]; omega
+  rw [Native.write, ite_eq_left hfit]
   simp only [encode_eq_map_val] at *
   rw [Native.storeWords_replace_encodeWords (a.map Subtype.val) (i.toUSize * 4) 1 i (by decide) ho
     (by simp only [Array.size_map, show (1 : UInt8).toNat = 1 by decide]; omega) hs]
@@ -136,7 +137,10 @@ theorem Native.write_prefix (P : Array UInt32) (n : Nat) (x : UInt32)
     rw [USize.toNat_mul, USize.toNat_ofNat_of_lt' hin,
       Native.usize_numeral 4 (by decide), Nat.mod_eq_of_lt hmul]
     omega
-  unfold Native.write
+  have hfit : 4 * P.size + 4 ≤ (encode (P ++ Array.replicate (n + 1) 0)).size := by
+    rw [size_encode_uint32, Array.size_append, Array.size_replicate]
+    omega
+  rw [Native.write, ite_eq_left hfit]
   rw [Native.storeWords_replace_encodeWords _ (P.size.toUSize * 4) 1 P.size (by decide) ho
     (by simp only [Array.size_append, Array.size_replicate, show (1 : UInt8).toNat = 1 by decide]
         omega)
