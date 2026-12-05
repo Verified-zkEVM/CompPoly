@@ -16,6 +16,12 @@ Split a coefficient array into contiguous blocks without copying it. Leaves run 
 internal nodes evaluate the halves concurrently and combine their values. `logWorkers`
 bounds the number of simultaneously active leaves by `2 ^ logWorkers`; the calling thread
 evaluates one of them.
+
+Leaves evaluate through an `EvalKernel` instance. This module defines only the generic kernel,
+which runs `evalRange` with the semiring's own arithmetic and sets `minLeaf` to 8192
+coefficients. The field-specific kernels for Goldilocks, KoalaBear and the BN254 scalar field
+are in `CompPoly.Univariate.EvalFastFields`. A caller that imports only this module gets the
+generic kernel for those fields too: the result is the same, but the leaves are slower.
 -/
 
 @[expose] public section
@@ -40,7 +46,7 @@ instance (priority := low) [Semiring R] : EvalKernel R where
   range := evalRange
   range_eq := by intros; rfl
 
-/-- Explicit square-and-multiply, shared with the Rust workload. -/
+/-- Explicit square-and-multiply for the powers of `x` that join two coefficient ranges. -/
 @[specialize]
 def evalPower [Monoid R] (x : R) (n : Nat) : R :=
   if n = 0 then 1 else if n = 1 then x else
@@ -49,7 +55,7 @@ def evalPower [Monoid R] (x : R) (n : Nat) : R :=
     if n % 2 = 0 then square else square * x
 termination_by n
 
-/-- The benchmark's power schedule computes the usual natural power. -/
+/-- `evalPower` computes the usual natural power. -/
 theorem evalPower_eq_pow [Monoid R] (x : R) (n : Nat) : evalPower x n = x ^ n := by
   induction n using Nat.strong_induction_on with
   | ind n ih =>
