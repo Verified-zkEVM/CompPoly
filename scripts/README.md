@@ -195,7 +195,7 @@ This supports
 
 ### `drop-native-objects.sh`
 
-Deletes the build outputs compiled with `-march=native` (the packed kernels and the benchmarks linking them) and `.lake/build/bin`, so the next `lake build` recompiles them for the current host. CI runs it after restoring `.lake/build`, which may come from a runner with a different CPU.
+Deletes outputs compiled with the optional `-march=native` flag and `.lake/build/bin`, so the next `lake build` recompiles them for the current host. CI runs it after restoring `.lake/build`, which may come from a runner with a different CPU.
 
 ### `bench-ab.sh`
 

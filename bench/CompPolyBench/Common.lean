@@ -658,7 +658,7 @@ Time one benchmark closure and package its metadata and checksum.
 
 The strong `Nat` digest runs *before* timing, over `spec.digestIterations` — the
 period of the body in its iteration index — and is what the group agreement
-check compares.
+check compares. `validateResult` can reject a result before it contributes to the digest.
 
 Inside the timed region each result is folded through `sink` instead, which
 defaults to truncating the `Nat` digest and should be overridden with a
@@ -680,11 +680,14 @@ against a floor that was never measured.
 -/
 @[specialize] def runTimedSpec (spec : BenchSpec) (preset : BenchPreset)
     (run : Nat → α) (checksum : α → Nat)
-    (sink : α → UInt64 := fun x ↦ natSink (checksum x)) : IO BenchRecord := do
+    (sink : α → UInt64 := fun x ↦ natSink (checksum x))
+    (validateResult : α → IO Unit := fun _ ↦ pure ()) : IO BenchRecord := do
   let body : Nat → UInt64 → UInt64 := fun i acc ↦ sinkStep acc (sink (run i))
   let mut validationChecksum := 0
   for i in [0:spec.digestIterations] do
-    validationChecksum := mixChecksum validationChecksum (checksum (run i))
+    let result := run i
+    validateResult result
+    validationChecksum := mixChecksum validationChecksum (checksum result)
   let validateOnly := (← validateOnlyRef.get) && !spec.forceTiming
   let budget := preset.budget
   -- The ramp is not discounted for the digest pass the way a fixed warmup count

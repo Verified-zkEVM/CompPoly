@@ -10,10 +10,10 @@ public import CompPoly.Data.Bytes.LittleEndian
 
 /-! # Compiled word-accessor agreement checks
 
-These exercise the inline C of the backported `ByteArray` word accessors, which is outside the
-kernel proof. Bytewise Lean operations provide the oracle, including out-of-range offsets and
-shared inputs. The packed FFT's batch stores and reads are Lean definitions over these accessors,
-proved against the byte-level `PackedRepr.encode` specification.
+Bytewise Lean operations provide the oracle, including out-of-range offsets and shared inputs.
+With `-KpackedWordExterns=true`, these checks exercise the inline C outside the kernel proof.
+The packed FFT's batch stores and reads are Lean definitions over these accessors, proved
+against the byte-level `PackedRepr.encode` specification.
 -/
 
 public section
@@ -25,6 +25,9 @@ def run : IO Unit := do
   for size in [0, 1, 3, 4, 5, 8, 64, 65] do
     let source := (List.range size).foldl (fun b n ↦ b.push (n * 37 + 11).toUInt8)
       (ByteArray.emptyWithCapacity size)
+    if source.getUInt32LE! USize.size != 0 ||
+        source.setUInt32LE! USize.size 1 != source then
+      throw <| IO.userError "large word offset wrapped"
     for off in [:size + 3] do
       let fits := off + 4 ≤ size
       let expected := if fits then
@@ -37,6 +40,11 @@ def run : IO Unit := do
       else source
       if source.setUInt32LE! off v != written then
         throw <| IO.userError s!"setUInt32LE! mismatch: {size}/{off}"
+      if h : off + 4 ≤ source.size then
+        if source.getUInt32LE off h != expected then
+          throw <| IO.userError s!"getUInt32LE mismatch: {size}/{off}"
+        if source.setUInt32LE off v h != written then
+          throw <| IO.userError s!"setUInt32LE mismatch: {size}/{off}"
       if h : off + 4 ≤ source.size ∧ off < USize.size then
         have hu : off.toUSize.toNat = off := USize.toNat_ofNat_of_lt' h.2
         if source.ugetUInt32LE off.toUSize (by rw [hu]; exact h.1) != expected then

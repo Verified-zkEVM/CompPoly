@@ -65,6 +65,7 @@ set_option maxRecDepth 4000
 
 -- The checked binary-GCD inversion agrees with the Fermat inverse; the raw-candidate guard
 -- detects a silent fallback (`invGcd = ⁻¹` alone cannot: a miss just takes the slow path).
+-- It builds the candidate with `gcdInnerFast`, the divstep kernel `invGcdRaw` runs.
 #guard ((37 : ScalarField).invGcd * 37).toNat = 1
 #guard ((scalarFieldSize - 1 : ScalarField).invGcd).toField
   = ((scalarFieldSize - 1 : BN254.ScalarField)⁻¹)
@@ -73,6 +74,7 @@ set_option maxRecDepth 4000
 #guard (37 : ScalarField).invGcd.val
   = gcdInvCandidate scalarFieldSize (Mont64x4Field.modulusLimbs scalarFieldSize)
       (Mont64x4Field.montgomeryNegInv scalarFieldSize) (37 : ScalarField).val
+      Montgomery.gcdInnerFast
 
 -- The Fermat fallback, exercised directly (the fast path never takes it).
 #guard montPow (Mont64x4Field.modulusLimbs scalarFieldSize)
