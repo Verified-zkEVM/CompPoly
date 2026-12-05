@@ -150,12 +150,13 @@ instance : Fact (Irreducible (params p).toExtensionParams.poly) :=
 
 @[simp] theorem card_spec : Fintype.card (Spec p) = p ^ 4 := Ext.card_ext
 
-/-- The `k`-th coordinate. -/
+/-- The `k`-th coordinate, or zero past the degree. -/
 def coord (a : Ext4 p) : ℕ → FastField p
   | 0 => a.c0
   | 1 => a.c1
   | 2 => a.c2
-  | _ => a.c3
+  | 3 => a.c3
+  | _ => 0
 
 /-- The same element of the spec field. -/
 def toSpec (a : Ext4 p) : Spec p := Ext.ofFn (P := P p) fun i ↦ coord a i

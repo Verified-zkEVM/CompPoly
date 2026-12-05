@@ -400,7 +400,9 @@ class PackedCosetLde (p : ℕ) [Mont32Field p] where
   run_eq : run = Native.cosetLde := by rfl
 
 /-- The extension of the `w`-column packed row-major matrix whose rows are the chunks `ms` of equal
-heights, as row chunks in commitment order, with the field's compiled kernels. -/
+heights, as row chunks in commitment order, with the field's compiled kernels. The theorems cover
+chunks made by `Native.rowChunks` from a `2 ^ P.logH × w` matrix. Chunks of another size are not
+checked: out-of-range reads give zero words, so the output is not an extension of any matrix. -/
 @[inline] def LdePlan.cosetLde [PackedCosetLde p] (P : LdePlan p) (w : Nat)
     (ms : Array ByteArray) : Array ByteArray :=
   PackedCosetLde.run P w ms

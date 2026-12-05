@@ -30,10 +30,10 @@ This directory contains formally verified field infrastructure used in zero-know
 | **Extension/Map.lean** | Base change `ExtensionParams.map` along a ring homomorphism, and transfer of irreducibility along a ring isomorphism (`irreducible_map_ringEquiv`). |
 | **BabyBear/Ext4.lean** | \(\mathrm{BabyBear}[X]/(X^4 - 11)\). |
 | **BabyBear/FastExt4.lean** | The `Binomial4` instance `X^4 - 11` over the fast BabyBear carrier and `BabyBear.Fast.Ext4`; irreducibility transferred from `BabyBear/Ext4.lean`. |
-| **BabyBear/InterpolateCoset.lean** | The compiled `PackedInterpolation` instance for BabyBear, in `CompPolyInterpolateNative`. |
+| **BabyBear/InterpolateCoset.lean** | The compiled `PackedInterpolation` instance for BabyBear. |
 | **KoalaBear/Ext4.lean** | \(\mathrm{KoalaBear}[X]/(X^4 - 3)\). |
 | **KoalaBear/FastExt4.lean** | The `Binomial4` instance `X^4 - 3` over the fast KoalaBear carrier, with `mulW x = x + x + x`, and `KoalaBear.Fast.Ext4`; irreducibility transferred from `KoalaBear/Ext4.lean`. |
-| **KoalaBear/InterpolateCoset.lean** | The compiled `PackedInterpolation` instance for KoalaBear, in `CompPolyInterpolateNative`. |
+| **KoalaBear/InterpolateCoset.lean** | The compiled `PackedInterpolation` instance for KoalaBear. |
 | **KoalaBear/Ext5.lean** | \(\mathrm{KoalaBear}[X]/(X^5 + X^2 - 1)\) — first non-binomial modulus; no degree-5 binomial exists since \(\gcd(5, p-1) = 1\). |
 | **KoalaBear/Ext5/QuinticCertData.lean** | Generated Rabin certificate data for the quintic. Regenerate with `scripts/gen_rabin_certificate.py`; do not hand-edit. |
 | **KoalaBear/Ext5/QuinticIrreducible.lean** | Kernel-checked irreducibility of \(X^5 + X^2 - 1\) via Rabin's test at prime degree. |

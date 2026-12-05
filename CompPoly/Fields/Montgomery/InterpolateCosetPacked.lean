@@ -423,7 +423,8 @@ class PackedInterpolation (p : ℕ) [Mont32Field p] [Binomial4 p] where
   run_eq : run = InterpolatePacked.run := by rfl
 
 /-- `interpolateCoset` on a row-major `2^logN × width` matrix of Montgomery words, over up to
-`2 ^ logTasks` tasks, with the field's compiled loops. -/
+`2 ^ logTasks` tasks, with the field's compiled loops. Like `interpolateCoset`, it requires `z` off
+the coset (`interpolateCosetPacked_eq`); at a coset node the result is not the column's value. -/
 @[inline]
 def interpolateCosetPacked [Binomial4 p] [PackedInterpolation p] (logN : ℕ) (ω s : FastField p)
     (width : ℕ) (evals : ByteArray) (z : Ext4 p) (logTasks : ℕ := 3) : Array (Ext4 p) :=
