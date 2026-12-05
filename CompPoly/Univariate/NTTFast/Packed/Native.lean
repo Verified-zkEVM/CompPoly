@@ -105,19 +105,15 @@ on machine words. -/
   else b
 /-- Word `i + o`, or zero unless its four bytes are in range. -/
 @[inline] def readAt (b : @& ByteArray) (i o : USize) : UInt32 :=
-  if h : 4 ≤ b.usize ∧ (i + o) * 4 ≤ b.usize - 4 then
-    b.ugetUInt32LE ((i + o) * 4) (by
-      have hb := toNat_usize_le b
-      rw [USize.le_iff_toNat_le, USize.le_iff_toNat_le, USize.toNat_sub_of_le _ _ h.1] at h
-      rw [usize_numeral 4 (by decide)] at h
-      omega)
-  else 0
-/-- Ordinary reads use the checked word read. -/
+  b.getUInt32LE! (4 * (i.toNat + o.toNat))
+/-- Read word `i`, returning zero when it is out of range. -/
 @[inline] def read (b : @& ByteArray) (i : @& Nat) : UInt32 :=
-  readAt b i.toUSize 0
-/-- Single-word writes use the same batch storage primitive. -/
+  b.getUInt32LE! (4 * i)
+/-- Write word `i` when it is in range. Check the index before converting it. -/
 @[inline] def write (b : ByteArray) (i : @& Nat) (v : UInt32) : ByteArray :=
-  storeWords b (i.toUSize * 4) 1 v 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  if 4 * i + 4 ≤ b.size then
+    storeWords b (i.toUSize * 4) 1 v 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  else b
 /-- Overwrite sixteen words from word index `i`. -/
 @[inline] def write16U (b : ByteArray) (i : USize) (v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
   v14 v15 : UInt32) : ByteArray :=
