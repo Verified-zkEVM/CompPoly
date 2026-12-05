@@ -77,7 +77,8 @@ def cosetFactor (logN : ℕ) (s : FastField p) (z : Ext4 p) : Ext4 p :=
   (Ext4.powTwo z logN - Ext4.ofBase sn) * (Ext4.ofBase (((2 ^ logN : ℕ) : FastField p) * sn))⁻¹
 
 /-- Evaluate each column of a row-major `2^logN × width` matrix of values on the coset `s · ⟨ω⟩`
-at `z`. -/
+at `z`. The barycentric formula requires `z` off the coset, `zⁿ ≠ sⁿ`, as in
+`toSpec_interpolateCoset`. At a coset node every entry is zero, not the column's value there. -/
 @[specialize]
 def interpolateCoset (logN : ℕ) (ω s : FastField p) (width : ℕ) (evals : Array (FastField p))
     (z : Ext4 p) :
