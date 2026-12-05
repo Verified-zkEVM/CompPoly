@@ -65,12 +65,19 @@ def main (args : List String) : IO UInt32 := do
         method := "transposed columns, inverse then per-coset DIF transforms, parallel tasks",
         field := "koalabear", inputShape := s!"{rows} rows × {width} columns, blowup 2^{bits}",
         digestIterations := 2, digestClass := "lde" }
-    -- The digest reads the joined rows, outside timing.
+    -- The digest reads the joined rows, outside timing, after checking their length and that
+    -- every word is a canonical residue.
     let row ← runTimedSpec spec .large
       (fun i ↦ plan.cosetLde width inputs[i % 2]!)
       (fun cs ↦ checksumArray checksumKoalaBearFast (CompPoly.PackedRepr.decode
         (R := KoalaBear.Fast.Field) (CPolynomial.NTTFast.Packed.Native.joinRows cs)))
       (sink := fun cs ↦ sinkStep (word cs[0]! 0) cs.size.toUInt64)
+      (validateResult := fun cs ↦ do
+        let out := CPolynomial.NTTFast.Packed.Native.joinRows cs
+        unless out.size == 4 * (rows * 2 ^ bits * width) do
+          throw <| IO.userError "incorrect coset LDE output length"
+        if (CompPoly.PackedRepr.decode (R := UInt32) out).any (· ≥ 2130706433) then
+          throw <| IO.userError "noncanonical coset LDE output word")
     let record : BenchRecord := { row with groupKey := s!"lde-koalabear-{logH}-{width}-{bits}" }
     IO.println record.toJsonLine
     return 0
