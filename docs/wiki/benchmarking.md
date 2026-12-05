@@ -414,6 +414,8 @@ def repeatedSquare (q : Limbs4) (negInv : UInt64) (n : Nat) (x : Limbs4) : Limbs
 
 `python3 scripts/bench-fields.py --suite ntt` compares the proved parallel KoalaBear NTT with Plonky3's parallel, SIMD `dft`/`idft`; [the benchmark README](../../bench/README.md#koalabear-ntt-against-optimized-plonky3) has the command, workloads, timing boundaries and the transform's API. Both sides get the same CPUs, one worker per physical core by default: SMT siblings measure how an implementation shares a core, not how it scales.
 
+With the default build or the prebuilt release archive, `#eval` and `#guard` calls into the packed NTT fail unless Lean has loaded a shared library that provides the C word accessors. To evaluate without that library, build CompPoly from source with `lake -R -KpackedWordExterns=false build` and use that build in your project.
+
 ### Pipeline
 
 The packed NTT (`NTTFast.Packed`) computes on packed 32-bit Montgomery words with vectorized kernels.
@@ -430,7 +432,7 @@ The timed comparison selects `-Knative=true` and uses `-mstackrealign` for the p
 
 `Packed.Plan.forwardPacked_correct` and `inversePacked_correct` in `CompPoly/Univariate/NTTFast/Packed/Plan.lean` state that the packed transform equals `NTT.Forward.forwardSpec` and the normalized `NTT.Inverse.inverseSpec` for every domain-sized input, parallel or not. `CompPoly/Univariate/NTTFast/Packed/ColumnsCorrectness.lean` proves the whole pipeline stage by stage against the field-level column transform. Kernel models keep the concrete and generic expression graphs apart, so butterfly algebra never unfolds the concrete field dictionary.
 
-`PackedRepr` in `CompPoly/Data/ByteArray/Packed.lean` specifies the packed storage. The refinement theorems use the Lean accessors from `CompPoly/Data/ByteArray/Pack.lean`. Compiled builds use their inline C by default. `CompPolyNativeSmoke` exercises the compiled accessors on concrete inputs. Use `lake -R -KpackedWordExterns=false build` to select the bytewise Lean accessors, including for `#eval` without a shared library. See the [TCB policy](../../AGENTS.md#trusted-code-base-tcb-policy).
+`PackedRepr` in `CompPoly/Data/ByteArray/Packed.lean` specifies the packed storage. The refinement theorems use the Lean accessors from `CompPoly/Data/ByteArray/Pack.lean`. Compiled builds use their inline C by default. `CompPolyNativeSmoke` exercises the compiled accessors on concrete inputs. See the [TCB policy](../../AGENTS.md#trusted-code-base-tcb-policy).
 
 ### Code-generation rules
 
