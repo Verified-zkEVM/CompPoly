@@ -56,13 +56,6 @@ lean_lib CompPolyPackedNative where
   moreLeancArgs := if get_config? native == some "true" &&
       System.Platform.target.startsWith "x86_64" then #["-mstackrealign"] else #[]
 
-/-- CPU-targeted packed interpolation loops; realigning their stack measured 2.5% slower. -/
-lean_lib CompPolyInterpolateNative where
-  roots := #[`CompPoly.Fields.BabyBear.InterpolateCoset,
-    `CompPoly.Fields.KoalaBear.InterpolateCoset]
-  platformIndependent := true
-  moreLeancArgs := #["-march=native"]
-
 lean_lib CompPolyTests where
   srcDir := "tests"
 

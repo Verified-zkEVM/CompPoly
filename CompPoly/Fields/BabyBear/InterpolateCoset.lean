@@ -12,8 +12,8 @@ public import CompPoly.Fields.Montgomery.InterpolateCosetPacked
 # Compiled packed coset interpolation over BabyBear
 
 The `PackedInterpolation` instance for BabyBear's quartic extension. Its `run` applies the generic
-`InterpolatePacked.run` at BabyBear's modulus, so the compiler specializes the loops here, in the
-CPU-targeted `CompPolyInterpolateNative` library.
+`InterpolatePacked.run` at BabyBear's modulus, so the compiler specializes the loops here.
+Build with `-Knative=true` to compile them for the host CPU.
 -/
 
 @[expose] public section

@@ -462,7 +462,7 @@ Measured and not kept: Shoup multiplication for fixed twiddles, depth-first sub-
 - **Lazy column sums.** `Montgomery.Native32.LazyAcc` holds an unreduced 64-bit sum below `p · 2^32`: each product of a raw word and a weight costs a multiplication, an addition and one conditional subtraction, and each block ends with one Montgomery reduction per sum. Four adjacent columns share each row's weights.
 - **Tasks.** `2 ^ logTasks` row ranges run as tasks (eight by default; the benchmark runs one per worker), the caller taking the lowest, and their sums add up at the end. Sixteen tasks on eight cores ran 1.4× slower than eight.
 
-The loops are generic over `Mont32Field p` with a `Binomial4 p` extension and `@[specialize]`d. As for the packed NTT, `interpolateCosetPacked` calls the class `PackedInterpolation p`, whose instances in `KoalaBear/InterpolateCoset.lean` and `BabyBear/InterpolateCoset.lean` compile them at the field's modulus; these modules are the roots of `CompPolyInterpolateNative`, built with `-march=native`, without which the four-column loop ran almost twice as slow. `lake exe CompPolyNativeSmoke` checks both instances against the reference.
+The loops are generic over `Mont32Field p` with a `Binomial4 p` extension and `@[specialize]`d. As for the packed NTT, `interpolateCosetPacked` calls the class `PackedInterpolation p`, whose instances in `KoalaBear/InterpolateCoset.lean` and `BabyBear/InterpolateCoset.lean` compile them at the field's modulus; the timed driver builds them with `-Knative=true`. Without host CPU tuning, the four-column loop ran almost twice as slow. `lake exe CompPolyNativeSmoke` checks both instances against the reference.
 
 ### Proofs
 
