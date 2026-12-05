@@ -236,6 +236,8 @@ against recursive (`CompPoly/Fields/Binary/Tower/FastDefs.lean`).
 the recursive definitions' floor, so the documented headroom is low. *Peer:*
 Binius, packed off.
 
+The scalar rows below come from earlier workloads at the listed commits. The `fields-tower-bt{8,64,128}-{mul,square,inv}` groups time the chains matched with Binius under different row names, so these times are not baselines for them.
+
 | Group | Row | Shape | Median | Per unit | Spread | Best at |
 |---|---|---|---:|---:|---:|---|
 | `fields-tower-bt128-mul` | `tower-bt128` · mul (ConcreteBTField) | 64 random 128-bit elements, pairwise | 5.81 ms | - | ±0.5% | `1247810` |

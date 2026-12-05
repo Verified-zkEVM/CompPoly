@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 CompPoly Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Georgios Raikos
+Authors: Georgios Raikos, Gregor Mitscha-Baude
 -/
 module
 
@@ -120,8 +120,10 @@ def one (modulus : ℕ) [P : Mont64x4Field modulus] : FastField modulus :=
     rw [P.rModModulus_toNat]
     exact Nat.mod_lt _ Mont64x4Field.modulus_pos⟩
 
-/-- Fast modular addition in Montgomery form. -/
-@[inline] def add (x y : FastField modulus) : FastField modulus :=
+/-- Fast modular addition in Montgomery form. Borrow the second operand so chained additions
+can reuse the first operand's storage. Keep the function specialized rather than inline so
+this ownership boundary survives at call sites. -/
+@[specialize P] def add (x : FastField modulus) (y : @& FastField modulus) : FastField modulus :=
   ⟨Native64x4.add P.modulusLimbs x.val y.val, by
     have h := add_lt _ _ _ x.val_lt y.val_lt
     rwa [Mont64x4Field.q_toNat] at h⟩
@@ -138,9 +140,18 @@ def one (modulus : ℕ) [P : Mont64x4Field modulus] : FastField modulus :=
     have h := neg_lt _ _ x.val_lt
     rwa [Mont64x4Field.q_toNat] at h⟩
 
+/-- Keep modulus words dynamic so clang recognizes widening products. The scalar API
+continues to inline `Native64x4.mul` directly for callers that retain unboxed state. -/
+@[noinline] def mulKernel (q : Limbs4) (negInv : UInt64) (a b : Limbs4) : Limbs4 :=
+  Native64x4.mul q negInv a b
+
+/-- The same code-generation boundary for the dedicated symmetric square. -/
+@[noinline] def squareKernel (q : Limbs4) (negInv : UInt64) (a : Limbs4) : Limbs4 :=
+  Native64x4.squareCached q negInv a
+
 /-- Fast Montgomery multiplication. -/
 @[inline] def mul (x y : FastField modulus) : FastField modulus :=
-  ⟨Native64x4.mul P.modulusLimbs P.montgomeryNegInv x.val y.val, by
+  ⟨mulKernel P.modulusLimbs P.montgomeryNegInv x.val y.val, by
     have h := (mul_spec P.modulusLimbs P.montgomeryNegInv x.val y.val
       Mont64x4Field.negInv_mul_q x.val_lt).1
     rwa [Mont64x4Field.q_toNat] at h⟩
@@ -151,6 +162,34 @@ def one (modulus : ℕ) [P : Mont64x4Field modulus] : FastField modulus :=
 /-- Exponentiation by repeated squaring. -/
 @[specialize] def pow (x : FastField modulus) (n : ℕ) : FastField modulus :=
   @npowBinRec (FastField modulus) ⟨one modulus⟩ ⟨mul⟩ n x
+
+/-- Dedicated square with shared symmetric limb products. -/
+@[specialize P] def squareCached (x : FastField modulus) : FastField modulus :=
+  ⟨squareKernel P.modulusLimbs P.montgomeryNegInv x.val, by
+    unfold squareKernel
+    rw [squareCached_eq_mul]
+    exact (mul x x).property⟩
+
+private theorem squareCached_eq (x : FastField modulus) : squareCached x = mul x x := by
+  apply Subtype.ext
+  exact squareCached_eq_mul P.modulusLimbs P.montgomeryNegInv x.val
+
+/-- Binary powering without the final unused square. -/
+@[specialize P] def powTrimmedGo (n : ℕ) (a x : FastField modulus) : FastField modulus :=
+  if _h : n ≤ 1 then if n == 0 then a else mul a x
+  else powTrimmedGo (n / 2) (if n % 2 == 1 then mul a x else a) (squareCached x)
+termination_by n
+
+/-- Start with the first selected power instead of multiplying by one. -/
+@[specialize P] def powTrimmedStart (n : ℕ) (x : FastField modulus) : FastField modulus :=
+  if _h : n ≤ 1 then if n == 0 then one modulus else x
+  else if n % 2 == 1 then powTrimmedGo (n / 2) x (squareCached x)
+  else powTrimmedStart (n / 2) (squareCached x)
+termination_by n
+
+/-- Exponentiation skipping the initial identity product and final unused square. -/
+@[specialize P] def powTrimmed (x : FastField modulus) (n : ℕ) : FastField modulus :=
+  powTrimmedStart n x
 
 /-- Inversion by Fermat's little theorem, `x⁻¹ = x ^ (modulus - 2)`. -/
 @[inline] def inv (x : FastField modulus) : FastField modulus := pow x (modulus - 2)
@@ -359,7 +398,9 @@ theorem toField_neg (x : FastField modulus) : toField (-x) = -toField x := by
 
 @[simp]
 theorem toField_mul (x y : FastField modulus) : toField (x * y) = toField x * toField y := by
-  rw [toField_eq, toField_eq x, toField_eq y, mul_def, mul, mul_cast x.val y.val x.property]
+  rw [toField_eq, toField_eq x, toField_eq y, mul_def]
+  simp only [mul, mulKernel]
+  rw [mul_cast x.val y.val x.property]
   ring
 
 private theorem mul_assoc' (x y z : FastField modulus) : x * y * z = x * (y * z) := by
@@ -497,6 +538,60 @@ theorem ringEquiv_symm_apply {x : ZMod modulus} : (ringEquiv modulus).symm x = o
 /-- Field instance transferred from the canonical field through `toField`. -/
 instance instField : _root_.Field (FastField modulus) := by
   apply toField_injective.field toField <;> simp
+
+private theorem toField_powTrimmedGo (n : ℕ) (a x : FastField modulus) :
+    toField (powTrimmedGo n a x) = toField a * toField x ^ n := by
+  induction n using Nat.strong_induction_on generalizing a x with
+  | ind n ih =>
+    rw [powTrimmedGo]
+    split
+    · next hn =>
+      interval_cases n <;> simp only [beq_iff_eq, ite_true, ite_false, pow_zero,
+        mul_one, Nat.one_ne_zero, pow_one, ← mul_def, toField_mul]
+    · next hn =>
+      rw [ih (n / 2) (by omega), squareCached_eq]
+      simp only [← mul_def, toField_mul]
+      by_cases hb : n % 2 = 1
+      · simp only [hb, beq_iff_eq, ite_true, toField_mul]
+        have he : n = 1 + 2 * (n / 2) := by omega
+        conv_rhs => rw [he]
+        simp only [pow_add, pow_mul, pow_one, pow_two]
+        ring
+      · have hb0 : n % 2 = 0 := by omega
+        simp only [hb0, beq_iff_eq, Nat.zero_ne_one, ite_false]
+        have he : n = 2 * (n / 2) := by omega
+        conv_rhs => rw [he]
+        simp only [pow_mul, pow_two]
+
+private theorem toField_powTrimmedStart (n : ℕ) (x : FastField modulus) :
+    toField (powTrimmedStart n x) = toField x ^ n := by
+  induction n using Nat.strong_induction_on generalizing x with
+  | ind n ih =>
+    rw [powTrimmedStart]
+    split
+    · next hn =>
+      interval_cases n <;> simp only [beq_iff_eq, ite_true, ite_false, pow_zero,
+        ← one_def, toField_one, Nat.one_ne_zero, pow_one]
+    · next hn =>
+      by_cases hb : n % 2 = 1
+      · simp only [hb, beq_iff_eq, ite_true, toField_powTrimmedGo,
+          squareCached_eq, ← mul_def, toField_mul]
+        have he : n = 1 + 2 * (n / 2) := by omega
+        conv_rhs => rw [he]
+        simp only [pow_add, pow_mul, pow_one, pow_two]
+      · have hb0 : n % 2 = 0 := by omega
+        simp only [hb0, beq_iff_eq, Nat.zero_ne_one, ite_false]
+        rw [ih (n / 2) (by omega), squareCached_eq]
+        simp only [← mul_def, toField_mul]
+        have he : n = 2 * (n / 2) := by omega
+        conv_rhs => rw [he]
+        simp only [pow_mul, pow_two]
+
+/-- The optimized exponentiation implements the original field power. -/
+@[csimp] theorem pow_eq_powTrimmed : @pow = @powTrimmed := by
+  funext modulus P x n
+  apply toField_injective
+  rw [toField_pow, powTrimmed, toField_powTrimmedStart]
 
 /-- A fast four-limb field is non-binary. -/
 instance instNonBinaryField : NonBinaryField (FastField modulus) where

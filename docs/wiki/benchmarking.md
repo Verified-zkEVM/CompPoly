@@ -277,8 +277,7 @@ A field operation is one or two nanoseconds and the harness floor is about
 combinators in `bench/CompPolyBench/Harness/Chain.lean` perform it `workUnits` times
 per iteration instead, and the report divides, giving the **per-unit** cost.
 Two chain shapes are reported, named as Plonky3 names them: *latency*, where
-each operation depends on the last, and *throughput*, with ten independent
-accumulators the pipeline can overlap.
+each operation depends on the last, and *throughput*, with parallel accumulators (two for BN254 and the binary fields, ten for the others).
 
 Three properties of those combinators are load-bearing, and the obvious
 alternative is measurably wrong in each case:
@@ -359,10 +358,93 @@ Recorded so they are not rediscovered. The audit and plan live in
   `fields-bf64-*` groups. Its carrier states finiteness with `Finite` and
   `Nat.card`, not a global `Fintype` instance, so module initialisation does not
   enumerate its `2 ^ 64` elements.
-- No external yardstick yet. Peers and the "on par" bar live in
+- External comparisons cover field arithmetic only (see "Fields against Rust" below); the NTTs
+  have no external yardstick yet. Peers and the "on par" bar live in
   [`docs/bench-audit-2026.md` §13](../bench-audit-2026.md#13-external-comparison-targets):
-  measure Plonky3 (scalar, SIMD off) for the small fields and multiplicative
-  NTT, Binius for towers and the additive NTT, arkworks / gnark-crypto for
-  pairing scalars. "On par" means within ~2–5× of those *scalar* kernels on
-  the same CPU, not packed AVX-512 or a whole-prover bench. Do not cite
-  published cycle tables.
+  Plonky3 (scalar, SIMD off) for the multiplicative NTT and Binius for the additive NTT.
+  "On par" means within ~2–5× of those *scalar* kernels on the same CPU, not packed
+  AVX-512 or a whole-prover bench. Do not cite published cycle tables.
+
+## Fields against Rust
+
+`scripts/bench-fields.py` compares the fast Lean field kernels with pinned Rust libraries on matched inputs; [the benchmark README](../../bench/README.md#rust-field-comparison) has the command, suites, workloads and pinned versions. Its tables report the median of run medians and the median absolute deviation between runs. They are same-machine library comparisons, not regression baselines: measure a change to a Lean kernel with `./scripts/bench-ab.sh`, as [`autoresearch.md`](autoresearch.md) describes.
+
+### Four-limb kernel layout
+
+The four-limb fast field keeps a few code-generation choices that its proofs do not see but its speed depends on:
+
+- `FastField.mulKernel` and `FastField.squareKernel` in `CompPoly/Fields/Montgomery/Native64x4Field.lean` are `@[noinline]` so the modulus words stay dynamic parameters. Embedding them as constants stops Clang from recognising the widening products in Montgomery reduction. The `Native64x4` and `Scalar` definitions underneath stay inlineable for custom loops.
+- `Native64x4.mulUnreduced` is the shared four-round product before normalisation, with all five limbs. `mulUnreduced_spec` gives its bound and Montgomery congruence; canonical multiplication applies `condSubWide`, and a lazy loop can defer that step.
+- `squareCached` shares the ten distinct limb products of a square, and `squareCached_eq_mul` proves it equal to `mul` for arbitrary limbs. `powTrimmed` starts from the first selected power and skips the final unused square; both are proved against field exponentiation.
+- Addition omits the impossible top carry when the modulus is below `2^255`; the modulus's top bit selects that path. `adc` and `sbb` combine their one-bit flags with OR, which makes the output range visible to code generation. `FastField.add` borrows its second operand, so a chain reuses its accumulator instead of allocating per step.
+- The checked binary-GCD inverse runs its divsteps on `Int64` coefficients (`Montgomery.gcdInnerFast`). The candidate is verified before use and the proved Fermat fallback handles a rejection, so the signed-word kernel needs no proof of its own.
+
+### Scalar limb API for specialized hot loops
+
+`Montgomery.Native64x4.Scalar` in `CompPoly/Fields/Montgomery/Native64x4Defs.lean` exposes `add`, `sub`, `mul`, and `square` with separate `UInt64` limb arguments. These are inline entry points to the existing verified arithmetic, with the same input bounds and Montgomery representation. The first four arguments are the modulus limbs; multiplication and squaring also take the Montgomery negative inverse. Results are four-word tuples.
+
+Immediately destructure each result and carry its words as separate loop parameters. Construct a `Limbs4` or field value at the boundary. For example, a multiplication step inside such a loop is:
+
+```lean
+let (r0, r1, r2, r3) := Montgomery.Native64x4.Scalar.mul
+  q0 q1 q2 q3 negInv a0 a1 a2 a3 b0 b1 b2 b3
+-- Continue with r0, r1, r2, r3 as separate scalar parameters.
+```
+
+The arguments are little-endian Montgomery residues, not canonical integers. Obtain the modulus limbs and negative inverse from `Mont64x4Field`; unpack existing fast field values through their `.val` limbs. Reconstructing a field value also requires the usual proof that the residue is below the modulus. The wrappers unfold directly to the existing operations, so their bounds and refinement lemmas remain applicable.
+
+Inlining and immediate destructuring allow the compiler to eliminate the intermediate tuples and limb objects. Storing the tuple as the loop state, passing it through a non-inlined function, or calling through an unspecialized function argument can reintroduce boxing. Inspect generated code and measure the actual loop: eliminating allocations can still lose to register spills or code layout, particularly for multiplication.
+
+A complete repeated-squaring loop illustrates the state layout:
+
+```lean
+open Montgomery.Native64x4
+
+def repeatedSquare (q : Limbs4) (negInv : UInt64) (n : Nat) (x : Limbs4) : Limbs4 :=
+  let rec go (n : Nat) (x0 x1 x2 x3 : UInt64) : Limbs4 :=
+    match n with
+    | 0 => ⟨x0, x1, x2, x3⟩
+    | n + 1 =>
+      let (s0, s1, s2, s3) := Scalar.square q.l0 q.l1 q.l2 q.l3 negInv x0 x1 x2 x3
+      go n s0 s1 s2 s3
+  go n x.l0 x.l1 x.l2 x.l3
+```
+
+## NTTs against Plonky3
+
+`python3 scripts/bench-fields.py --suite ntt` compares the proved parallel KoalaBear NTT with Plonky3's parallel, SIMD `dft`/`idft`; [the benchmark README](../../bench/README.md#koalabear-ntt-against-optimized-plonky3) has the command, workloads, timing boundaries and the transform's API. Both sides get the same CPUs, one worker per physical core by default: SMT siblings measure how an implementation shares a core, not how it scales.
+
+With the default build or the prebuilt release archive, `#eval` and `#guard` calls into the packed NTT fail unless Lean has loaded a shared library that provides the C word accessors. To evaluate without that library, build CompPoly from source with `lake -R -KpackedWordExterns=false build` and use that build in your project.
+
+### Pipeline
+
+The packed NTT (`NTTFast.Packed`) computes on packed 32-bit Montgomery words with vectorized kernels.
+
+- **Columns, then leaves.** From 2^15 elements with `parallel`, the input is a `16 × n/16` matrix. `Columns.columnCount` column tasks (sixteen from 2^16) each copy a column range and run the top two radix-four passes, so a task's rows and twiddles stay in L2. Sixteen leaf tasks then run the remaining layers on one row each. Smaller transforms and a single worker run one leaf on the calling thread.
+- **Fused last layers.** The leaves end in `lastHalf`, which runs the last four layers on eight sixteen-word blocks at once, one block per vector lane with broadcast twiddles, and writes natural-order lines, so the leaf's bit reversal costs no separate pass. An odd leaf runs its radix-two layer first (`pair16`) and then takes the same path.
+- **Natural order.** Sixteen tasks interleave the leaves into natural order, each storing a contiguous range with `16 × 16` transposes (`naturalLeaves`). The inverse is the forward pipeline with the inverse twiddles; the leaves scale.
+- **Tasks.** `CompPoly/Data/Tasks.lean` provides `spawnAll`, `spawnAfter` and `join`, whose `map_get_*` theorems state results as plain maps. Task results are `ByteArray`s, so a join is a byte copy.
+- **Outputs in place.** Kernels store sixteen-word batches at a cursor into an output buffer pre-sized with zeros, rather than appending.
+
+The timed comparison selects `-Knative=true` and uses `-mstackrealign` for the packed kernels on x86-64. Ordinary builds use portable compiler flags. The kernels are generic over `Mont32Field p` and `@[specialize]`; `CompPoly/Univariate/NTTFast/Packed/Instances.lean` compiles them once per field through a `PackedNTT p` instance, for KoalaBear and BabyBear; a new field needs one such instance. The unrolled kernels and their field-array models are generated by the macros of `CompPoly/Univariate/NTTFast/Packed/Unrolled.lean`, so a new kernel shape is a new generator.
+
+### Proofs
+
+`Packed.Plan.forwardPacked_correct` and `inversePacked_correct` in `CompPoly/Univariate/NTTFast/Packed/Plan.lean` state that the packed transform equals `NTT.Forward.forwardSpec` and the normalized `NTT.Inverse.inverseSpec` for every domain-sized input, parallel or not. `CompPoly/Univariate/NTTFast/Packed/ColumnsCorrectness.lean` proves the whole pipeline stage by stage against the field-level column transform. Kernel models keep the concrete and generic expression graphs apart, so butterfly algebra never unfolds the concrete field dictionary.
+
+`PackedRepr` in `CompPoly/Data/ByteArray/Packed.lean` specifies the packed storage. The refinement theorems use the Lean accessors from `CompPoly/Data/ByteArray/Pack.lean`. Compiled builds use their inline C by default. `CompPolyNativeSmoke` exercises the compiled accessors on concrete inputs. See the [TCB policy](../../AGENTS.md#trusted-code-base-tcb-policy).
+
+### Code-generation rules
+
+These held for the kernels above; check the generated C or disassembly when a change does not behave as expected.
+
+- **Machine indices in hot loops.** A `Nat` index converted to `USize` keeps a cold runtime call, around which LLVM spills every live vector register. Store at `USize` indices (`write16U`) and check a loop's whole range once (`inner16Loop`), not per batch.
+- **Vectorize across blocks.** Kernels whose butterflies stay inside one sixteen-word block, and kernels written over record-valued helpers, compile to scalar code. Lanes must be independent blocks.
+- **No boxed arrays across tasks.** The runtime marks a task's result as multithreaded element by element, under the task manager's lock, and an update to a multithreaded array copies it. Return `ByteArray`s.
+- **Avoid power-of-two strided streams.** Sixteen equally aligned streams map to the same L1 sets; fused radix-sixteen passes and direct bit-reversed gathers lose for this reason.
+- **Preallocate.** `Array.push` is an out-of-line call per element; write into a sized array with bounds-proved `uset`.
+- **Fill zeros from a separate block.** Copying a buffer into itself makes the destination shared, so `PackedRepr.fillZeros` copies `zeroBlock`.
+- **Realign the stack.** Without `-mstackrealign`, the kernels' 32-byte spills followed the inherited stack alignment, and identical kernels differed by 20% between builds.
+- **Warm up parallel runs.** Idle cores take a few hundred milliseconds to raise their clocks, so the NTT suite uses the large preset's 200 ms warmup on both sides.
+
+Measured and not kept: Shoup multiplication for fixed twiddles, depth-first sub-blocks within a leaf, pipelining the leaves in two waves, and a single pass that reverses and interleaves the leaves together.
