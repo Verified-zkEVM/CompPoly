@@ -127,13 +127,14 @@ abbrev Spec : Type := Ext params
 /-- The spec field's parameters. -/
 abbrev P : ExtensionParams Field := params
 
-/-- The `k`-th coordinate. -/
+/-- The `k`-th coordinate, or zero past the degree. -/
 def coord (a : Ext5) : ℕ → Field
   | 0 => a.c0
   | 1 => a.c1
   | 2 => a.c2
   | 3 => a.c3
-  | _ => a.c4
+  | 4 => a.c4
+  | _ => 0
 
 /-- The same element of the spec field. -/
 def toSpec (a : Ext5) : Spec := Ext.ofFn (P := P) fun i ↦ coord a i

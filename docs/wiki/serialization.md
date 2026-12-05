@@ -108,6 +108,7 @@ instance. Dumping the stored Montgomery word would be faster and wrong.
 | `Goldilocks.Fast.Field` | `CompPoly/Fields/Goldilocks/Bytes.lean` | `toBytes_ofField` |
 | `Mersenne31.Fast.Field` | `CompPoly/Fields/Mersenne31/Bytes.lean` | `toBytes_ofField` |
 | `Native32.Ext4` (fast BabyBear and KoalaBear quartics) against `Ext4.Spec` | `CompPoly/Fields/Montgomery/Native32Ext4.lean` | `Ext4.toBytes_toSpec` |
+| `KoalaBear.Fast.Ext5` against `Ext5.Spec` | `CompPoly/Fields/KoalaBear/FastExt5.lean` | `Ext5.toBytes_toSpec` |
 | `FastBT128` against `ConcreteBTField 7` | `CompPoly/Fields/Binary/Tower/Bytes.lean` | `toByteArray_toConcrete` |
 | `FastBF128Ghash` against `ConcreteBF128Ghash` | `CompPoly/Fields/Binary/BF128Ghash/Fast/Bytes.lean` | `toByteArray_toConcrete` |
 
