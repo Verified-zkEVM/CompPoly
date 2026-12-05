@@ -15,7 +15,7 @@ FIELDS = {
 }
 
 
-def run(args, common, allowed):
+def run(args, common, allowed, source_exclude=None):
     if args.cpus:
         cpus = [int(c) for c in args.cpus.split(",")]
     else:
@@ -27,8 +27,17 @@ def run(args, common, allowed):
         count = min(16, 2 ** (len(preferred).bit_length() - 1))
         cpus = preferred[:count]
     workers = len(cpus)
-    if workers < 2 or workers & (workers - 1) or len(set(cpus)) != workers:
-        raise SystemExit("--cpus must list a power-of-two number of distinct CPUs (at least two)")
+    # Validation accepts one worker: depth 0 runs evalFast as a single leaf on the caller.
+    minimum = 1 if args.validate_only else 2
+    if workers < minimum or workers & (workers - 1) or len(set(cpus)) != workers:
+        if not args.cpus:
+            raise SystemExit(
+                f"poly-eval found {workers} physical core(s) among the allowed CPUs; timed runs "
+                "need at least two workers. Pass --cpus with a power-of-two number of distinct "
+                "logical CPUs (SMT siblings allowed), or use --validate-only.")
+        raise SystemExit(
+            "--cpus must list a power-of-two number of distinct CPUs"
+            + ("" if args.validate_only else " (at least two for timed runs; --validate-only accepts one)"))
     if not set(cpus) <= allowed:
         raise SystemExit("--cpus includes unavailable CPUs")
     topology = [Path(f"/sys/devices/system/cpu/cpu{c}/topology/thread_siblings_list").read_text().strip() for c in cpus]
@@ -42,7 +51,10 @@ def run(args, common, allowed):
     out = (args.out_dir or common.ROOT / "bench/out" / time.strftime("poly-eval-%Y%m%d-%H%M%S")).resolve()
     out.mkdir(parents=True, exist_ok=False)
     lake_options = [] if args.validate_only else common.LAKE_NATIVE
-    build = common.prepare_build(args.skip_build, lake_options)
+    source_exclude = out if source_exclude is None else source_exclude
+    build = common.prepare_build(args.skip_build, lake_options, source_exclude)
+    lean = common.ROOT / ".lake/build/bin/CompPolyEvalBench"
+    rust = common.ROOT / build["rust_executable"]
     fixtures = {}
     sizes = (2**12, 2**16, 2**20)
     for field, (_, width, modulus) in FIELDS.items():
@@ -68,9 +80,9 @@ def run(args, common, allowed):
         env = dict(os.environ, LEAN_NUM_THREADS=str(workers if mode == "parallel" else 1))
         cmd = ["taskset", "-c", ",".join(map(str, active))]
         if language == "lean":
-            cmd += [str(common.ROOT / ".lake/build/bin/CompPolyEvalBench")]
+            cmd += [str(lean)]
         else:
-            cmd += [str(common.ROOT / "bench/rust/target/release/comppoly-field-bench"), "--poly-eval"]
+            cmd += [str(rust), "--poly-eval"]
         cmd += [field, str(fixtures[field]), str(size), str(depth), mode, str(validate).lower()]
         result = subprocess.check_output(cmd, cwd=common.ROOT, env=env, text=True)
         path = out / f"{label}-{field}-{size}-{mode}-{language}.jsonl"
@@ -110,11 +122,14 @@ def run(args, common, allowed):
                     ms = statistics.median(row["samples_picos"]) / 1e9
                     results.setdefault((field, size, mode, language), []).append(ms)
             print(f"Measured {field}: {size} coefficients", flush=True)
-    common.verify_build(build, common.build_context(lake_options))
+    common.verify_build(build, common.build_context(lake_options, source_exclude))
     manifest["load_end"] = os.getloadavg()
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     if args.validate_only:
         return
+    lean_build = f"Lean built with `lake build {' '.join(build['context']['lake_options'])}`"
+    if "-Knative=true" in build["context"]["lake_options"]:
+        lean_build += ", which compiles its C output with -march=native"
     lines = ["# One polynomial, one point", "", "Milliseconds per complete steady-state evaluation; median of run medians ± between-run MAD. Lower is better. Rust is arkworks' stock `DensePolynomial::evaluate` (ark-poly 0.5.0, `parallel` feature). Lean / Rust compares parallel evaluation (>1 means Rust is faster).", "",
              f"| Field | Coefficients | Lean evalHorner (1 core) | Lean evalFast ({workers} workers) | ark-poly (1 thread) | ark-poly ({workers} threads) | Lean speedup | Lean / Rust |",
              "|---|---:|---:|---:|---:|---:|---:|---:|"]
@@ -132,7 +147,7 @@ def run(args, common, allowed):
     lines += ["", "## Machine and method", "",
               f"- {manifest['cpu_model']}; {manifest['memory_gib']:.1f} GiB; {manifest['os']}, kernel {manifest['kernel']}.",
               f"- {workers} workers on {physical_cores} physical cores via logical CPUs {cpus}; SMT siblings are {'included' if physical_cores < workers else 'not included'}. Horner uses CPU {cpus[0]}. Shared host; load {manifest['load_start']} → {manifest['load_end']}.",
-              f"- {build['context']['lean_version']}; {build['context']['rust_version']}; Rust flags {build['context']['rustflags']!r}; Lean built with `lake build {' '.join(build['context']['lake_options'])}`, which compiles its C output with -march=native. Source `{build['context']['commit']}`, dirty={build['context']['dirty']}.",
+              f"- {build['context']['lean_version']}; {build['context']['rust_version']}; Rust flags {build['context']['rustflags']!r}; {lean_build}. Source `{build['context']['commit']}`, dirty={build['context']['dirty']}.",
               "- Rust evaluates with arkworks' stock `DensePolynomial::evaluate`: `ark_bn254::Fr` for BN254, and arkworks' generic Montgomery fields (`Fp64` from `#[derive(MontConfig)]`) for KoalaBear and Goldilocks, which arkworks does not ship; those two are not Plonky3-grade field arithmetic. Identical fixed-width input bytes in both languages.",
               "- Each call evaluates one prebuilt polynomial at one point. Four varying points prevent constant-result timing; there is no batched evaluation or shared power table.",
               "- Lean evalFast splits the coefficients into a binary tree of contiguous ranges, runs lazy-reduction Horner leaves and joins with square-and-multiply powers; evalHorner is CompPoly's existing sequential evaluator. ark-poly splits the coefficients into one chunk per Rayon thread, runs Horner on each and scales each chunk by a power of the point; with one thread it is plain Horner.",
