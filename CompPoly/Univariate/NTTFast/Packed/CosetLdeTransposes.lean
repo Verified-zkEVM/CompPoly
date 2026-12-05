@@ -158,7 +158,8 @@ theorem write_encodeWords (o : Array UInt32) (i : Nat) (v : UInt32)
     rw [USize.toNat_mul, USize.toNat_ofNat_of_lt' hin, usize_numeral 4 (by decide), hsize,
       Nat.mod_eq_of_lt (by omega)]
     omega
-  unfold write
+  have hfit : 4 * i + 4 ≤ (encode o).size := by rw [size_encode_uint32]; omega
+  rw [write, ite_eq_left hfit]
   rw [storeWords_replace_encodeWords o (i.toUSize * 4) 1 i (by decide) ho
     (by rw [show (1 : UInt8).toNat = 1 from rfl]; omega) (by rw [size_encode_uint32]; exact hs)]
   rfl
@@ -351,22 +352,9 @@ theorem transposeRows_encodeWords (M : Array UInt32) (w c0 n r0 rows : Nat) (hn 
 /-- A checked line of eight words reads as the bounds-proved load. -/
 theorem line8Fits_readAt {b : ByteArray} {q : USize} (h : Line8Fits b q) (k : Nat) (hk : k < 8)
     (hp) : b.ugetUInt32LE ((q + OfNat.ofNat k) * 4) hp = readAt b q (OfNat.ofNat k) := by
-  have hf := line8Fits_toNat h k hk
-  have hb := toNat_usize_le b
-  have hU := b.usize.toNat_lt_size
-  have h4 := usize_numeral 4 (by decide)
-  have h8 := h.1
-  rw [USize.le_iff_toNat_le, USize.toNat_div, h4, usize_numeral 8 (by decide)] at h8
-  have h2 := h.2
-  rw [USize.le_iff_toNat_le, USize.toNat_sub_of_le _ _ h.1, USize.toNat_div, h4,
-    usize_numeral 8 (by decide)] at h2
-  have hc : 4 ≤ b.usize ∧ (q + OfNat.ofNat k) * 4 ≤ b.usize - 4 := by
-    have h4' : 4 ≤ b.usize := by rw [USize.le_iff_toNat_le, h4]; omega
-    refine ⟨h4', ?_⟩
-    rw [USize.le_iff_toNat_le, USize.toNat_sub_of_le _ _ h4', h4, hf.1]
-    omega
-  unfold readAt
-  rw [dite_eq_left_of_eq_true (eq_true hc)]
+  have hk' : (OfNat.ofNat k : USize).toNat = k :=
+    USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega)
+  rw [ugetUInt32LE_eq, (line8Fits_toNat h k hk).1, readAt, hk']
 
 /-- The eight-source tile kernel stores its eight transposed lines one after another. -/
 theorem tile8_eq_foldl (s : Nat → ByteArray) (q : USize) (out : ByteArray) (p ps : USize)
