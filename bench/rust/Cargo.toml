@@ -11,6 +11,9 @@ binius64_field = { package = "binius-field", git = "https://github.com/binius-zk
 p3-field = "=0.4.2"
 p3-dft = { version = "=0.4.2", features = ["parallel"] }
 p3-interpolation = "=0.4.2"
+# Plonky3 parallelizes through p3-maybe-rayon; enable it here rather than through feature
+# unification with p3-dft, so the interpolation comparison stays parallel.
+p3-maybe-rayon = { version = "=0.4.3", features = ["parallel"] }
 p3-matrix = "=0.4.2"
 p3-koala-bear = "=0.4.2"
 p3-mersenne-31 = "=0.4.2"

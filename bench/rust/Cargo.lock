@@ -310,6 +310,7 @@ dependencies = [
  "p3-interpolation",
  "p3-koala-bear",
  "p3-matrix",
+ "p3-maybe-rayon",
  "p3-mersenne-31",
  "rayon",
  "serde",
