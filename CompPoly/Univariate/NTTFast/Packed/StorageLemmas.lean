@@ -26,36 +26,18 @@ theorem readUOffset_encodeWords (words : Array UInt32) (i o : USize) (h) :
   have hb : 4 * (i.toNat + o.toNat) + 3 < USize.size := h.1.trans h.2
   rw [readUOffset, ugetUInt32LE_eq, wordOffset_toNat i o hb, PackedRepr.getUInt32LE!_encode]
 
-/-- Checked reads agree with the same array entry whenever the slot is in bounds. -/
+/-- Checked offset reads agree with the corresponding word-array lookup. -/
 theorem readAt_encodeWords (words : Array UInt32) (i o : USize)
-    (h : 4 * (i.toNat + o.toNat) + 3 < (encode words).size ∧
+    (_h : 4 * (i.toNat + o.toNat) + 3 < (encode words).size ∧
       (encode words).size < USize.size) :
-    readAt (encode words) i o = words.getD (i.toNat + o.toNat) 0 := by
-  have hb : 4 * (i.toNat + o.toNat) + 3 < USize.size := h.1.trans h.2
-  have hu : (encode words).usize.toNat = (encode words).size := by
-    rw [ByteArray.usize, Nat.toUSize, USize.toNat_ofNat_of_lt' h.2]
-  have h4 := usize_numeral 4 (by decide)
-  have hc : 4 ≤ (encode words).usize ∧ (i + o) * 4 ≤ (encode words).usize - 4 := by
-    have h4' : 4 ≤ (encode words).usize := by
-      rw [USize.le_iff_toNat_le, hu, h4]; omega
-    refine ⟨h4', ?_⟩
-    rw [USize.le_iff_toNat_le, USize.toNat_sub_of_le _ _ h4', hu, h4, wordOffset_toNat i o hb]
-    omega
-  rw [readAt, dite_eq_left_of_eq_true (eq_true hc), ugetUInt32LE_eq, wordOffset_toNat i o hb,
-    PackedRepr.getUInt32LE!_encode]
+    readAt (encode words) i o = words.getD (i.toNat + o.toNat) 0 :=
+  PackedRepr.getUInt32LE!_encode ..
 
 /-- Ordinary checked reads preserve valid packed word coordinates. -/
 theorem read_encodeWords (words : Array UInt32) (index : Nat)
-    (hs : (encode words).size < USize.size) (hi : index < words.size) :
-    read (encode words) index = words.getD index 0 := by
-  have hk : 4 * index + 3 < (encode words).size := by rw [size_encode_uint32]; omega
-  have hin : index < USize.size := by rw [size_encode_uint32] at hs; omega
-  have hu : index.toUSize.toNat = index := USize.toNat_ofNat_of_lt' hin
-  have hzero : (0 : USize).toNat = 0 := rfl
-  unfold read
-  have h := readAt_encodeWords words index.toUSize 0
-    (by simp only [hu, hzero, Nat.add_zero]; exact ⟨hk, hs⟩)
-  simpa only [hu, hzero, Nat.add_zero] using h
+    (_hs : (encode words).size < USize.size) (_hi : index < words.size) :
+    read (encode words) index = words.getD index 0 :=
+  PackedRepr.getUInt32LE!_encode ..
 
 /-! ### Batch stores -/
 

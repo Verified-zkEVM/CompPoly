@@ -36,7 +36,14 @@ lean_lib CompPoly where
   -- genuinely is platform-specific. Mathlib uses the same mechanism.
   platformIndependent := true
 
-/-- CPU-targeted packed FFT kernels; the proof artifacts remain platform independent. -/
+/-- Portable inline C accessors with a bytewise Lean fallback. -/
+lean_lib CompPolyWordAccessors where
+  roots := #[`CompPoly.Data.ByteArray.Pack]
+  platformIndependent := true
+  leanOptions := if get_config? packedWordExterns == some "false" then
+    #[⟨`CompPoly.packedWordExterns, .ofBool false⟩] else #[]
+
+/-- Packed FFT kernels with optional CPU tuning. -/
 lean_lib CompPolyPackedNative where
   roots := #[`CompPoly.Univariate.NTTFast.Packed.Native,
     `CompPoly.Univariate.NTTFast.Packed.NativeOrder,
@@ -46,7 +53,8 @@ lean_lib CompPolyPackedNative where
   platformIndependent := true
   -- The kernels spill AVX registers; realigning the stack keeps the spill slots 32-byte
   -- aligned whatever the caller's frame, which otherwise moved timings by 20% between builds.
-  moreLeancArgs := #["-march=native", "-mstackrealign"]
+  moreLeancArgs := if get_config? native == some "true" &&
+      System.Platform.target.startsWith "x86_64" then #["-mstackrealign"] else #[]
 
 lean_lib CompPolyTests where
   srcDir := "tests"

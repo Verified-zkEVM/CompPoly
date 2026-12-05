@@ -42,19 +42,42 @@ BUILD_RECORD = ROOT / ".lake/build/field-bench-build.json"
 # Timed runs compile Lean's C output for the build CPU, like Rust's `-C target-cpu=native`
 # (see lakefile.lean). Validation keeps the default build CI already has.
 LAKE_NATIVE = ["-Knative=true"]
-EXECUTABLES = (".lake/build/bin/CompPolyBench", ".lake/build/bin/CompPolyFieldFixtures",
-               ".lake/build/bin/CompPolyEvalBench", ".lake/build/bin/CompPolyNTTBench",
-               "bench/rust/target/release/comppoly-field-bench")
+LEAN_TARGETS = ("CompPolyBench", "CompPolyFieldFixtures", "CompPolyEvalBench", "CompPolyNTTBench")
+LEAN_EXECUTABLES = tuple(f".lake/build/bin/{target}" for target in LEAN_TARGETS)
+RUST_PACKAGE = "comppoly-field-bench"
+# Build settings recorded for provenance. Only named settings are recorded, never the whole
+# environment: CARGO_*, RUST* and LAKE_* variables can carry registry or cache credentials.
+BUILD_SETTINGS = (
+    "RUSTFLAGS", "RUSTDOCFLAGS", "RUSTC", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER",
+    "RUSTUP_TOOLCHAIN", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS",
+    "CARGO_BUILD_TARGET", "CARGO_BUILD_TARGET_DIR", "CARGO_TARGET_DIR", "CARGO_BUILD_JOBS",
+    "CARGO_INCREMENTAL", "LEAN_CC", "LEAN_NUM_THREADS",
+    "CC", "CXX", "CFLAGS", "CXXFLAGS", "LDFLAGS")
+# Prefixes whose variables are compiler and profile settings, never credentials.
+BUILD_SETTING_PREFIXES = ("CARGO_PROFILE_",)
 
 
 def file_hash(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def build_context(lake_options):
+def build_settings():
+    return {k: v for k, v in sorted(os.environ.items())
+            if k in BUILD_SETTINGS or k.startswith(BUILD_SETTING_PREFIXES)}
+
+
+def source_pathspec(exclude):
+    # Keep the driver's own output directory out of the source state.
+    if exclude is None or not exclude.is_relative_to(ROOT):
+        return []
+    return ["--", ".", f":(exclude,literal){exclude.relative_to(ROOT).as_posix()}"]
+
+
+def build_context(lake_options, exclude=None):
     # Include untracked sources and file contents: a dirty boolean is insufficient.
     paths = subprocess.check_output(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+         *source_pathspec(exclude)], cwd=ROOT
     ).decode().split("\0")
     digest = hashlib.sha256()
     for name in sorted(set(paths) - {""}):
@@ -64,31 +87,52 @@ def build_context(lake_options):
     cpu = Path("/proc/cpuinfo").read_text().split("\n\n", 1)[0]
     return {
         "commit": command(["git", "rev-parse", "HEAD"]),
-        "dirty": bool(command(["git", "status", "--porcelain", "--untracked-files=normal"])),
+        "dirty": bool(command(["git", "status", "--porcelain", "--untracked-files=normal",
+                               *source_pathspec(exclude)])),
         "source_sha256": digest.hexdigest(),
         "lean_version": command(["lake", "env", "lean", "--version"]),
         "rust_version": command(["rustc", "--version"], ROOT / "bench/rust"),
         "rustflags": os.environ.get("RUSTFLAGS", ""),
         "lake_options": lake_options,
-        "build_environment": {k: v for k, v in sorted(os.environ.items())
-                              if k.startswith(("RUST", "CARGO", "LEAN", "LAKE"))
-                              or k in ("CC", "CXX", "CFLAGS", "CXXFLAGS", "LDFLAGS", "PATH")},
+        "build_environment": build_settings(),
         "native_cpu": [line for line in cpu.splitlines()
                        if line.startswith(("model name", "flags"))],
     }
 
 
-def executable_hashes():
-    return {name: file_hash(ROOT / name) for name in EXECUTABLES}
+def executable_hashes(rust_executable):
+    # A relative name is under ROOT; Cargo may report an absolute path anywhere.
+    return {name: file_hash(ROOT / name) for name in (*LEAN_EXECUTABLES, rust_executable)}
 
 
 def verify_build(record, context):
-    if record["context"] != context or record["executables"] != executable_hashes():
+    if (record["context"] != context
+            or record["executables"] != executable_hashes(record["rust_executable"])):
         raise ValueError("benchmark build does not match sources, toolchains, flags, CPU, or binaries")
 
 
-def prepare_build(skip, lake_options):
-    context = build_context(lake_options)
+def cargo_build():
+    """Build the Rust runner and return the executable path Cargo reports.
+
+    `CARGO_TARGET_DIR`, `build.target-dir` and `build.target` all move the binary, so the
+    path is taken from Cargo's own artifact messages rather than assumed."""
+    output = subprocess.run(
+        ["cargo", "build", "--release", "--locked", "-j", "1",
+         "--message-format=json-render-diagnostics"],
+        cwd=ROOT / "bench/rust", check=True, stdout=subprocess.PIPE, text=True).stdout
+    executables = {message["executable"] for message in map(json.loads, output.splitlines())
+                   if message.get("reason") == "compiler-artifact"
+                   and message.get("executable")
+                   and message["target"]["name"] == RUST_PACKAGE}
+    if len(executables) != 1:
+        raise SystemExit(f"Cargo reported {len(executables)} {RUST_PACKAGE} executables")
+    executable = Path(executables.pop()).resolve()
+    return (executable.relative_to(ROOT).as_posix() if executable.is_relative_to(ROOT)
+            else str(executable))
+
+
+def prepare_build(skip, lake_options, exclude):
+    context = build_context(lake_options, exclude)
     if skip:
         try:
             record = json.loads(BUILD_RECORD.read_text())
@@ -98,11 +142,19 @@ def prepare_build(skip, lake_options):
         return record
     # A failed/interrupted build must not leave a valid-looking old record.
     BUILD_RECORD.unlink(missing_ok=True)
-    subprocess.run(["lake", "build", *lake_options, "CompPolyBench", "CompPolyFieldFixtures", "CompPolyEvalBench", "CompPolyNTTBench"], cwd=ROOT, check=True)
-    subprocess.run(["cargo", "build", "--release", "--locked", "-j", "1"], cwd=ROOT / "bench/rust", check=True)
-    if build_context(lake_options) != context:
+    # Lake caches its elaborated configuration. Reconfigure for this build and restore
+    # the portable defaults after an opt-in build.
+    try:
+        subprocess.run(["lake", "-R", "build", *lake_options, *LEAN_TARGETS],
+                       cwd=ROOT, check=True)
+    finally:
+        if lake_options:
+            command(["lake", "-R", "env", "lean", "--version"])
+    rust_executable = cargo_build()
+    if build_context(lake_options, exclude) != context:
         raise SystemExit("Sources or build settings changed during the build; rerun before measuring.")
-    record = {"context": context, "executables": executable_hashes()}
+    record = {"context": context, "rust_executable": rust_executable,
+              "executables": executable_hashes(rust_executable)}
     temporary = BUILD_RECORD.with_suffix(".tmp")
     temporary.write_text(json.dumps(record, indent=2) + "\n")
     temporary.replace(BUILD_RECORD)
@@ -204,7 +256,7 @@ def main():
     out = (args.out_dir or ROOT / "bench/out" / time.strftime(f"fields-{args.suite}-%Y%m%d-%H%M%S")).resolve()
     out.mkdir(parents=True, exist_ok=False)
     lake_options = [] if args.validate_only else LAKE_NATIVE
-    build = prepare_build(args.skip_build, lake_options)
+    build = prepare_build(args.skip_build, lake_options, out)
     fixtures = out / "fixtures.jsonl"
     exported = [json.loads(line) for line in command(
         [str(ROOT / ".lake/build/bin/CompPolyFieldFixtures")]).splitlines()]
@@ -212,7 +264,7 @@ def main():
     if len(selected) != len(groups) or {row["group_key"] for row in selected} != set(groups):
         raise ValueError("missing or duplicate fixtures")
     fixtures.write_text("".join(json.dumps(row) + "\n" for row in selected))
-    rust_exe = ROOT / "bench/rust/target/release/comppoly-field-bench"
+    rust_exe = ROOT / build["rust_executable"]
 
     def run(language, label, validate):
         directory = out / label / language
@@ -235,7 +287,7 @@ def main():
 
     compare(run("lean", "validation", True), run("rust", "validation", True))
     print(f"All {len(expected)} cases: Lean/Rust checksums and operation counts agree.", flush=True)
-    verify_build(build, build_context(lake_options))
+    verify_build(build, build_context(lake_options, out))
     if args.validate_only:
         if args.suite == "all":
             run_remaining_suites(args, allowed, out)
@@ -272,7 +324,7 @@ def main():
             pair[language] = run(language, f"run-{i+1}", False)
         compare(pair["lean"], pair["rust"])
         measurements.append(pair)
-    verify_build(build, build_context(lake_options))
+    verify_build(build, build_context(lake_options, out))
     manifest["load_end"] = os.getloadavg()
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     report(out, measurements, manifest, fields, expected)
@@ -287,11 +339,11 @@ def run_remaining_suites(args, allowed, out):
     poly_args = copy.copy(args)
     poly_args.out_dir = out / "poly-eval"
     poly_args.skip_build = True
-    bench_poly_eval.run(poly_args, sys.modules[__name__], allowed)
+    bench_poly_eval.run(poly_args, sys.modules[__name__], allowed, source_exclude=out)
     ntt_args = copy.copy(args)
     ntt_args.out_dir = out / "ntt"
     ntt_args.skip_build = True
-    bench_ntt.run(ntt_args, sys.modules[__name__], allowed)
+    bench_ntt.run(ntt_args, sys.modules[__name__], allowed, source_exclude=out)
 
 
 if __name__ == "__main__":
