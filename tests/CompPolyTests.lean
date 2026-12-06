@@ -39,6 +39,7 @@ public import CompPolyTests.Fields.BLS12_377.Fast
 public import CompPolyTests.Fields.BLS12_381.Fast
 public import CompPolyTests.Fields.BN254.Fast
 public import CompPolyTests.Fields.BabyBear.Fast
+public import CompPolyTests.Fields.BabyBear.FastExt4
 public import CompPolyTests.Fields.Binary.AdditiveNTT.Basis
 public import CompPolyTests.Fields.Binary.AdditiveNTT.Compatibility
 public import CompPolyTests.Fields.Binary.AdditiveNTT.Executable
@@ -90,6 +91,9 @@ public import CompPolyTests.Fields.Extension.RawArithmetic
 public import CompPolyTests.Fields.Goldilocks.Bytes
 public import CompPolyTests.Fields.Goldilocks.Fast
 public import CompPolyTests.Fields.KoalaBear.Fast
+public import CompPolyTests.Fields.KoalaBear.FastExt4
+public import CompPolyTests.Fields.KoalaBear.FastExt5
+public import CompPolyTests.Fields.KoalaBear.InterpolateCoset
 public import CompPolyTests.Fields.Mersenne31.Bytes
 public import CompPolyTests.Fields.Mersenne31.Circle
 public import CompPolyTests.Fields.Mersenne31.CircleFold
@@ -120,6 +124,7 @@ public import CompPolyTests.Univariate.Basic
 public import CompPolyTests.Univariate.Bytes
 public import CompPolyTests.Univariate.Ergonomics
 public import CompPolyTests.Univariate.EuclideanAlgorithm
+public import CompPolyTests.Univariate.EvalFast
 public import CompPolyTests.Univariate.Interpolation
 public import CompPolyTests.Univariate.Linear
 public import CompPolyTests.Univariate.NTT.FastMul

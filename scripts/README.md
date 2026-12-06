@@ -193,6 +193,10 @@ previously recorded baseline without rerunning that baseline in the same job.
 This supports
 [`../.github/workflows/lean_action_ci.yml`](../.github/workflows/lean_action_ci.yml).
 
+### `drop-native-objects.sh`
+
+Deletes outputs compiled with the optional `-march=native` flag and `.lake/build/bin`, so the next `lake build` recompiles them for the current host. CI runs it after restoring `.lake/build`, which may come from a runner with a different CPU.
+
 ### `bench-ab.sh`
 
 The script drives the optimization loop in
@@ -250,3 +254,9 @@ lake build
 uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py
 uv run --no-project --python 3.12 python scripts/check-writing.py --base origin/main
 ```
+
+### Rust field comparison
+
+`python3 scripts/bench-fields.py --suite all` checks Lean/Rust agreement and writes comparison tables and raw samples under `bench/out/`. Select `small-prime`, `large-prime`, `binary`, `poly-eval`, `ntt`, `interpolate`, `lde`, or `all`. The default is `small-prime`. Use `--validate-only` for correctness checks and `--skip-build` to reuse a verified build.
+
+The parallel suites accept `--cpus 1,2,3,4` to choose logical CPUs and the worker count. By default they use a power-of-two count of physical cores, up to sixteen, with one logical CPU per core. For `ntt`, `interpolate` and `lde`, `--cpu` selects a single worker when `--cpus` is absent. See [the benchmark README](../bench/README.md#rust-field-comparison) for the workloads and timing boundaries.

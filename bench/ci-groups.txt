@@ -60,6 +60,8 @@ fields-bf64-inv
 fields-bf64-pow
 fields-tower-bt128-mul
 fields-tower-bt128-inv
+fields-tower-bt128-mul-reference
+fields-tower-bt128-inv-reference
 fields-tower-bt128-coeff-eval
 fields-extension-koalabear-ext4-mul
 fields-extension-koalabear-ext4-inv
@@ -83,11 +85,17 @@ fields-babybear-mul
 fields-mersenne31-mul
 fields-bn254-mul
 fields-bn254-add
+fields-bn254-inv
+fields-bn254-pow
 fields-secp256k1-scalar-mul
 fields-secp256k1-base-mul
 fields-tower-bt8-mul
+fields-tower-bt8-square
+fields-tower-bt8-inv
 fields-tower-bt64-mul
-fields-tower-bt64-inv-word
+fields-tower-bt64-square
+fields-tower-bt64-inv
+fields-tower-bt128-square
 ntt-koalabear-l12
 ntt-babybear-l12
 ntt-plan-koalabear

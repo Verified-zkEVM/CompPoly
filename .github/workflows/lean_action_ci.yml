@@ -153,6 +153,8 @@ jobs:
           key: lake-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
             lake-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}
+      - name: Drop host-tuned native objects
+        run: ./scripts/drop-native-objects.sh
       # Recorded with every timing row: the report compares two runs only when their cache
       # states (and machines) match.
       - name: Record build cache state
@@ -203,7 +205,7 @@ jobs:
         env:
           LEAN_NUM_THREADS: "1"
         run: |
-          ulimit -v 4194304
+          ulimit -v 8388608
           ulimit -c 0
           timeout --kill-after=5s 30s .lake/build/bin/CompPolyNativeSmoke
       - name: Axiom sweep
@@ -533,3 +535,47 @@ jobs:
                 body,
               });
             }
+
+  cross-language:
+    name: Lean and Rust benchmark agreement
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.6"
+          enable-cache: false
+      - name: Restore dependency cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .lake/packages
+          key: lake-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}
+      - name: Restore this run's Lean build
+        uses: actions/cache/restore@v4
+        with:
+          path: .lake/build
+          key: lake-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-${{ github.sha }}
+      - name: Drop host-tuned native objects
+        run: ./scripts/drop-native-objects.sh
+      - name: Set up Lean environment
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+      - name: Test pinned Rust benchmark runner
+        working-directory: bench/rust
+        env:
+          RUSTFLAGS: "-C target-cpu=native"
+        run: cargo test --release --locked -j 1
+      - name: Check Lean and Rust workload agreement
+        run: uv run --no-project --python 3.12 python scripts/bench-fields.py --suite all --validate-only

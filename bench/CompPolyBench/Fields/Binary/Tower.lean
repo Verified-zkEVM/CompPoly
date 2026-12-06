@@ -11,11 +11,9 @@ public import CompPoly.Fields.Binary.Tower.Fast.Multilinear
 /-!
 # Binary tower field benchmarks
 
-Times GF(2^128) multiplication and inversion, concrete tower vs packed-word
-implementation, cross-checked by the group checksum. Sub-microsecond rows include the
-harness's fixed per-iteration cost (roughly 0.4 us), so they are regression
-indicators, not operation latencies. The coefficient-evaluation group compares the generic eager
-product accumulator with concrete coefficient evaluation, using complete output words.
+Compare packed and concrete coefficient evaluation, multiplication and inversion over
+`GF(2^128)`. The arithmetic reference groups use one operation per iteration. The scalar
+chains matched with Binius live in `Tower/Scalar.lean`.
 -/
 
 public section
@@ -24,57 +22,28 @@ open ConcreteBinaryTower
 
 namespace CompPolyBench
 
-/-- Input-shape label shared by the tower benchmarks. -/
-private def towerShape : String := "64 random 128-bit elements, pairwise"
-
-/-- Limb-fold checksum for packed tower elements; avoids building the 128-bit value. -/
-def checksumFastBT128 (x : Fast.FastBT128) : Nat := x.lo.toNat ^^^ x.hi.toNat
-
-/-- The same limb fold on the concrete representation. -/
-def checksumConcreteBt128 (x : ConcreteBTField 7) : Nat :=
-  ConcreteBTField.toNat x % 2 ^ 64 ^^^ ConcreteBTField.toNat x >>> 64
-
-/-- Pairwise operand sampler over a fixed pool. -/
-@[inline] private def towerSampler {E : Type} (xs : Array E) (one : E) : Nat → E × E :=
-  fun i ↦ (xs.getD (i % xs.size) one, xs.getD ((i + 17) % xs.size) one)
-
-/-- Time one GF(2^128) operation over the spec and the packed implementation. -/
-@[specialize] private def runTowerGroup (groupKey title method : String)
+/-- Compare concrete and packed arithmetic on the same pool of 128-bit operands. -/
+@[specialize] private def runTowerReference (op : String)
     (concreteOp : ConcreteBTField 7 → ConcreteBTField 7 → ConcreteBTField 7)
     (fastOp : Fast.FastBT128 → Fast.FastBT128 → Fast.FastBT128)
     (preset : BenchPreset) (gen : StdGen) : IO (BenchGroup × StdGen) := do
   let (values, gen) := (randomNatArray 64 (2 ^ 128 - 1)).run gen
-  let concreteSample := towerSampler
-    (values.map fun n ↦ (fromNat n : ConcreteBTField 7)) (fromNat 1)
-  let fastSample := towerSampler (values.map Fast.FastBT128.ofNat) (.ofNat 1)
-  let checksumIterations := digestPeriod values.size
-  let concreteRecord ← runTimedSpec
-    { name := "tower-bt128", representation := "ConcreteBTField",
-      method := (method ++ " (ConcreteBTField)"), field := "GF(2^128)", inputShape := towerShape,
-      digestIterations := checksumIterations }
-    preset (fun i ↦ let (a, b) := concreteSample i; concreteOp a b)
-    checksumConcreteBt128
-  let fastRecord ← runTimedSpec
-    { name := "tower-bt128-fast", representation := "FastBT128",
-      method := (method ++ " (FastBT128)"), field := "GF(2^128)", inputShape := towerShape,
-      digestIterations := checksumIterations }
-    preset (fun i ↦ let (a, b) := fastSample i; fastOp a b) checksumFastBT128
-  pure ({ groupKey := groupKey, title := title,
-          records := #[concreteRecord, fastRecord] }, gen)
-
-/-- Run the GF(2^128) multiplication benchmark. -/
-private def runTowerMul (preset : BenchPreset) (gen : StdGen) :
-    IO (BenchGroup × StdGen) := do
-  runTowerGroup "fields-tower-bt128-mul" "Binary tower multiplication (GF(2^128))" "mul"
-    concrete_mul Fast.FastBT128.mul
-    preset gen
-
-/-- Run the GF(2^128) inversion benchmark. -/
-private def runTowerInv (preset : BenchPreset) (gen : StdGen) :
-    IO (BenchGroup × StdGen) := do
-  runTowerGroup "fields-tower-bt128-inv" "Binary tower inversion (GF(2^128))" "inv"
-    (fun a _ ↦ concrete_inv a) (fun a _ ↦ a.inv)
-    preset gen
+  let concrete := values.map (fromNat (k := 7))
+  let fast := values.map Fast.FastBT128.ofNat
+  let shape := "64 random 128-bit elements, pairwise"
+  let concreteRow ← runTimedSpec
+    { name := "tower-bt128", representation := "ConcreteBTField", method := op,
+      field := "GF(2^128)", inputShape := shape, digestIterations := digestPeriod values.size }
+    preset (fun i ↦ concreteOp (concrete.getD (i % values.size) 1)
+      (concrete.getD ((i + 17) % values.size) 1)) ConcreteBTField.toNat
+  let fastRow ← runTimedSpec
+    { name := "tower-bt128-fast", representation := "FastBT128", method := op,
+      field := "GF(2^128)", inputShape := shape, digestIterations := digestPeriod values.size }
+    preset (fun i ↦ fastOp (fast.getD (i % values.size) (.ofNat 1))
+      (fast.getD ((i + 17) % values.size) (.ofNat 1))) Fast.FastBT128.toNat
+  pure ({ groupKey := s!"fields-tower-bt128-{op}-reference",
+          title := s!"Binary tower {op} against the specification (GF(2^128))",
+          records := #[concreteRow, fastRow] }, gen)
 
 /-- Compare eager packed coefficient accumulation with concrete evaluation at eight points. -/
 private def runTowerCoeffEval (preset : BenchPreset) (gen : StdGen) :
@@ -107,11 +76,11 @@ private def runTowerCoeffEval (preset : BenchPreset) (gen : StdGen) :
 /-- Registry entries for the binary tower benchmarks. -/
 def towerTasks : List BenchTask := [
   BenchTask.fromGroupRunner
-    ⟨"fields-tower-bt128-mul", "Binary tower multiplication (GF(2^128))"⟩
-    runTowerMul,
+    ⟨"fields-tower-bt128-mul-reference", "Binary tower multiplication against the specification"⟩
+    (runTowerReference "mul" concrete_mul Fast.FastBT128.mul),
   BenchTask.fromGroupRunner
-    ⟨"fields-tower-bt128-inv", "Binary tower inversion (GF(2^128))"⟩
-    runTowerInv,
+    ⟨"fields-tower-bt128-inv-reference", "Binary tower inversion against the specification"⟩
+    (runTowerReference "inv" (fun a _ ↦ concrete_inv a) (fun a _ ↦ a.inv)),
   BenchTask.fromGroupRunner
     ⟨"fields-tower-bt128-coeff-eval", "Binary tower coefficient evaluation (GF(2^128))"⟩
     runTowerCoeffEval

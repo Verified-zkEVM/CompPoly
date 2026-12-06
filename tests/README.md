@@ -32,20 +32,22 @@ lake build CompPolyTests.Univariate.Raw
 
 `lake test` checks the Lean test modules. The separate `CompPolyNativeSmoke` executable checks
 linked module initialization, AES/BF64/Ext3/GHASH arithmetic, the two-limb GHASH carrier against
-the specification field, binary-tower powers, and packed coefficient accumulation. On Linux with GNU `timeout`, run from the repository root:
+the specification field, binary-tower powers, and packed coefficient accumulation. It also checks the backported `ByteArray` word accessors against bytewise Lean operations and runs the packed FFT over KoalaBear and BabyBear. On Linux with GNU `timeout`, run from the repository root:
 
 ```bash
 lake build --wfail CompPolyNativeSmoke && (
   set -euo pipefail
-  ulimit -v 4194304
+  ulimit -v 8388608
   ulimit -c 0
   LEAN_NUM_THREADS=1 timeout --kill-after=5s 30s .lake/build/bin/CompPolyNativeSmoke
 )
 ```
 
-The build runs normally. Execution has a 4 GiB address-space limit, a 30-second deadline, and a
+The build runs normally. Execution has an 8 GiB address-space limit, a 30-second deadline, and a
 five-second termination grace period. These limits cover initialization before `main`, where
-accidental full-field enumeration could otherwise exhaust memory. Arithmetic mismatches, startup
+accidental full-field enumeration could otherwise exhaust memory. Each Lean task worker reserves
+1 GiB of address space, and the parallel FFT checks start several, so the limit leaves room for
+them; resident memory stays below 100 MiB. Arithmetic mismatches, startup
 failures, resource exhaustion, and timeout all fail the command.
 
 The executable checks a wrapping BF64 product, an Ext3 reference product, addition, and inversion
@@ -69,3 +71,7 @@ the highest bit, and the generic coefficient-evaluation entry point. A same-widt
 counterexample checks that the two field presentations remain distinct. The corresponding
 `CompPolyTests/Fields/Binary/Tower/ProductAccumulation.lean` regression also checks the universal
 refinement statements and coefficient ordering.
+
+### Packed FFT native storage
+
+`CompPolyTests/NTT/NativeStorage.lean` and `CompPolyTests/NTT/Packed.lean` run as part of `lake exe CompPolyNativeSmoke`. The compiled checks compare the default inline C `ByteArray` word accessors with independent bytewise Lean operations, including out-of-range offsets and shared inputs. Run `lake -R -KpackedWordExterns=false exe CompPolyNativeSmoke` to check the Lean fallback. The kernel refinement theorems use the Lean definitions. `Packed.lean` runs the packed FFT's compiled KoalaBear and BabyBear instances against the DFT specification and its parallel path against the sequential one.
