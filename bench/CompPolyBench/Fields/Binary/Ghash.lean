@@ -16,9 +16,9 @@ import CompPoly.Fields.Binary.BF128Ghash.Fast.Defs
 Times multiplication, squaring, inversion and addition in the field
 `GF(2)[X] / (X^128 + X^7 + X^2 + X + 1)` in its polynomial basis.
 
-Multiplication, squaring and inversion time the two-limb kernel
-`BF128Ghash.Fast.FastBF128Ghash` on the chained workloads of `Tower/Scalar.lean`, which
-`scripts/bench-fields.py` matches with Binius64's PCLMULQDQ field `Ghash128b`.
+Multiplication, squaring and inversion run the same chains through `ConcreteBF128Ghash` and
+`FastBF128Ghash`. `scripts/bench-fields.py` matches the fast rows with Binius64's PCLMULQDQ
+field `Ghash128b`.
 
 Addition is timed over a pool of 64 random 128-bit elements. One timed iteration is one pass
 over the pool: the sum of each of the 64 pairs `(j, j + 17)`, with a starting offset that
@@ -97,7 +97,14 @@ private def runGhashChained (opTag : String) (preset : BenchPreset) (gen : StdGe
       checksum := FastBF128Ghash.toNat, sink := fun x ↦ x.lo ^^^ x.hi }
   let group ← runBinaryOperation "ghash-bf128" "GHASH field (GF(2^128))" opTag rep
     FastBF128Ghash.add FastBF128Ghash.mul FastBF128Ghash.square FastBF128Ghash.inv preset
-  pure (group, gen)
+  let concretePool := xs.map fun n ↦ ofBitVec (BitVec.ofNat 128 n)
+  let concrete : ChainRep ConcreteBF128Ghash :=
+    { representation := "ConcreteBF128Ghash", field := rep.field, suffix := "concrete",
+      pool := concretePool, constant := concretePool.getD 0 (ofBitVec 2),
+      checksum := checksumBF128Ghash, sink := sinkBF128Ghash }
+  let reference ← runBinaryOperation "ghash-bf128" "GHASH field (GF(2^128))" opTag concrete
+    (· + ·) (· * ·) BF128Ghash.square (·⁻¹) preset
+  pure ({group with records := reference.records ++ group.records}, gen)
 
 /-- Registry entries for the GHASH field benchmarks. -/
 def ghashTasks : List BenchTask :=

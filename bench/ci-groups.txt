@@ -60,6 +60,8 @@ fields-bf64-inv
 fields-bf64-pow
 fields-tower-bt128-mul
 fields-tower-bt128-inv
+fields-tower-bt128-mul-reference
+fields-tower-bt128-inv-reference
 fields-tower-bt128-coeff-eval
 fields-extension-koalabear-ext4-mul
 fields-extension-koalabear-ext4-inv

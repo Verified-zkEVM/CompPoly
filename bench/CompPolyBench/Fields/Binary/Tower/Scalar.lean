@@ -39,8 +39,7 @@ def binaryBenchPool (bits : Nat) (gen : StdGen) : Array Nat × StdGen :=
     | n + 1 => go n (square (square (square (square (square (square (square x)))))))
   go 9 x
 
-/-- Run one operation of the binary field `tag` on a known fast representation; Rust consumes
-identical fixtures. -/
+/-- Run one binary field operation. The fast rows match the Rust workloads. -/
 @[specialize] def runBinaryOperation {F : Type} (tag title opTag : String)
     (rep : ChainRep F) (add mul : F → F → F) (square inv : F → F)
     (preset : BenchPreset) : IO BenchGroup := do
@@ -54,7 +53,7 @@ identical fixtures. -/
       pure #[latency, throughput]
     | "square" => do
       let row ← runTimedSpec
-        { name := s!"{tag}-square-fast", representation := rep.representation,
+        { name := s!"{tag}-square-{rep.suffix}", representation := rep.representation,
           method := "square (63 dependent steps)", field := rep.field,
           inputShape := chainShape 63, digestIterations := digestPeriod fieldPoolSize,
           workUnits := 63, digestClass := "latency" }
@@ -83,12 +82,24 @@ private def runTower (bits : Nat) (opTag : String) (preset : BenchPreset) (gen :
   let tag := s!"tower-bt{bits}"
   let title := s!"GF(2^{bits}) tower"
   let group ← match bits with
-    | 8 =>
-      runBinaryOperation tag title opTag (wordRep 8 xs) (· ^^^ ·)
+    | 8 => do
+      let rep := wordRep 8 xs
+      let fast ← runBinaryOperation tag title opTag rep (· ^^^ ·)
         Fast.mul8T Fast.sq8T Fast.inv8T preset
-    | 64 =>
-      runBinaryOperation tag title opTag (wordRep 64 xs) (· ^^^ ·)
+      if opTag != "mul" then return (fast, gen)
+      let recursive ← runBinaryOperation tag title opTag
+        {rep with representation := "UInt64 recursive kernels", suffix := "recursive"} (· ^^^ ·)
+        Fast.mul8 Fast.sq8 Fast.inv8 preset
+      pure {fast with records := recursive.records ++ fast.records}
+    | 64 => do
+      let rep := wordRep 64 xs
+      let fast ← runBinaryOperation tag title opTag rep (· ^^^ ·)
         Fast.mul64T Fast.sq64T Fast.inv64T preset
+      if opTag == "square" then return (fast, gen)
+      let recursive ← runBinaryOperation tag title opTag
+        {rep with representation := "UInt64 recursive kernels", suffix := "recursive"} (· ^^^ ·)
+        Fast.mul64 Fast.sq64 Fast.inv64 preset
+      pure {fast with records := recursive.records ++ fast.records}
     | 128 =>
       let pool := xs.map Fast.FastBT128.ofNat
       let rep : ChainRep Fast.FastBT128 :=
