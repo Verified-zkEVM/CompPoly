@@ -113,6 +113,16 @@ theorem linePointAt_smaller (c : CanonicCoset) (h : 2 ≤ c.logSize)
   rw [← hp]
   ring
 
+/-- The two fold positions are exactly the preimages of the smaller line coordinate under
+$x \mapsto 2x^2-1$. -/
+theorem linePointAt_double_eq_iff (c : CanonicCoset) (h : 2 ≤ c.logSize) (j : Fin c.lineSize)
+    (i : Fin (c.smaller h).lineSize) :
+    2 * (c.circleDomain.linePointAt j) ^ 2 - 1 = (c.smaller h).circleDomain.linePointAt i ↔
+      j = c.leftIndex h i ∨ j = c.rightIndex h i := by
+  rw [c.linePointAt_smaller h i, sub_left_inj, mul_right_inj' (char_neq_2 (F := Field)),
+    sq_eq_sq_iff_eq_or_eq_neg, ← c.linePointAt_opposite h i]
+  simp only [(c.circleDomain.linePointAt_injective c.circleDomain_valid).eq_iff]
+
 /-- The first coordinate of each pair is nonzero, including in the last two-point fold. -/
 theorem linePointAt_ne_zero (c : CanonicCoset) (h : 2 ≤ c.logSize)
     (i : Fin (c.smaller h).lineSize) :

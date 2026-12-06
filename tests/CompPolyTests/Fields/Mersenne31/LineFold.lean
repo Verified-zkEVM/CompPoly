@@ -7,6 +7,7 @@ module
 
 public import CompPoly.Fields.Mersenne31.LineFold
 public meta import CompPoly.Fields.Mersenne31.LineFold
+import Mathlib.Data.Set.Card
 
 /-!
 # Canonical M31 line-fold regressions
@@ -22,6 +23,22 @@ example : let c : CanonicCoset := ⟨30, by decide, by decide⟩
   intro c
   rw [CanonicCoset.lineSize_eq, CanonicCoset.smaller_logSize]
   rfl
+
+-- Every target has exactly two source positions, including in the final fold to a singleton.
+example (c : CanonicCoset) (h : 2 ≤ c.logSize) (i : Fin (c.smaller h).lineSize) :
+    {j : Fin c.lineSize | 2 * (c.circleDomain.linePointAt j) ^ 2 - 1 =
+      (c.smaller h).circleDomain.linePointAt i}.ncard = 2 := by
+  have hf : {j : Fin c.lineSize | 2 * (c.circleDomain.linePointAt j) ^ 2 - 1 =
+      (c.smaller h).circleDomain.linePointAt i} = {c.leftIndex h i, c.rightIndex h i} := by
+    ext j
+    exact c.linePointAt_double_eq_iff h j i
+  rw [hf]
+  apply Set.ncard_pair
+  intro he
+  have hv := congrArg Fin.val he
+  change i.val = (c.smaller h).lineSize + i.val at hv
+  have := i.isLt
+  omega
 
 -- Specialize to constant components in an arbitrary value algebra.
 example {R : Type*} [Ring R] [Algebra Field R] (c : CanonicCoset) (h : 2 ≤ c.logSize)
