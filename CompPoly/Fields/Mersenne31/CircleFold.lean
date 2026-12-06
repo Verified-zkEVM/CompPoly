@@ -41,6 +41,30 @@ theorem foldPair_eval {R : Type*} [Ring R] [Algebra Field R] (α a b : R) (t : F
     _ = 2 * (a + α * ((algebraMap Field R t * b) * algebraMap Field R t⁻¹)) := by noncomm_ring
     _ = _ := by rw [hcancel]
 
+/-- At a nonzero coordinate, agreement at two distinct challenges determines both inputs. -/
+theorem eq_of_foldPair_eq_at_two_challenges {R : Type*} [Ring R] [IsDomain R] [Algebra Field R]
+    {α β u v u' v' : R} {t : Field} (ht : t ≠ 0) (hαβ : α ≠ β)
+    (hα : foldPair α t u v = foldPair α t u' v')
+    (hβ : foldPair β t u v = foldPair β t u' v') : u = u' ∧ v = v' := by
+  simp only [foldPair_def] at hα hβ
+  have hsub := congrArg₂ (· - ·) hα hβ
+  simp only [add_sub_add_left_eq_sub, ← sub_mul] at hsub
+  have hslope := mul_left_cancel₀ (sub_ne_zero.mpr hαβ) hsub
+  have hinv := (map_ne_zero (algebraMap Field R)).2 (inv_ne_zero ht)
+  have hdiff := mul_right_cancel₀ hinv hslope
+  rw [hslope] at hα
+  have hsum := add_right_cancel hα
+  have htwo : (2 : R) ≠ 0 := by
+    simpa only [map_ofNat] using
+      (map_ne_zero (algebraMap Field R)).2 (char_neq_2 (F := Field))
+  have hu : u = u' := by
+    apply mul_left_cancel₀ htwo
+    calc
+      2 * u = (u + v) + (u - v) := by noncomm_ring
+      _ = (u' + v') + (u' - v') := congrArg₂ (· + ·) hsum hdiff
+      _ = 2 * u' := by noncomm_ring
+  exact ⟨hu, add_left_cancel (hu ▸ hsum)⟩
+
 namespace CircleDomain
 
 /-- The projected line domain, in first-half traversal order. -/
