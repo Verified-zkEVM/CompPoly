@@ -27,8 +27,13 @@ This directory contains formally verified field infrastructure used in zero-know
 | **Extension/Cardinality.lean** | Proof-only finiteness, optional enumeration, and certified cardinality of the coefficient carrier. |
 | **Extension/Bridge.lean** | `toQuot : Ext P → AdjoinRoot P.poly`, its ring-hom and injectivity proofs, and `CommRing (Ext P)`. |
 | **Extension/Field.lean** | Bijectivity (`ringEquivQuot`), cardinality, Fermat inversion, and `Field (Ext P)`. |
+| **Extension/Map.lean** | Base change `ExtensionParams.map` along a ring homomorphism, and transfer of irreducibility along a ring isomorphism (`irreducible_map_ringEquiv`). |
 | **BabyBear/Ext4.lean** | \(\mathrm{BabyBear}[X]/(X^4 - 11)\). |
+| **BabyBear/FastExt4.lean** | The `Binomial4` instance `X^4 - 11` over the fast BabyBear carrier and `BabyBear.Fast.Ext4`; irreducibility transferred from `BabyBear/Ext4.lean`. |
+| **BabyBear/InterpolateCoset.lean** | The compiled `PackedInterpolation` instance for BabyBear. |
 | **KoalaBear/Ext4.lean** | \(\mathrm{KoalaBear}[X]/(X^4 - 3)\). |
+| **KoalaBear/FastExt4.lean** | The `Binomial4` instance `X^4 - 3` over the fast KoalaBear carrier, with `mulW x = x + x + x`, and `KoalaBear.Fast.Ext4`; irreducibility transferred from `KoalaBear/Ext4.lean`. |
+| **KoalaBear/InterpolateCoset.lean** | The compiled `PackedInterpolation` instance for KoalaBear. |
 | **KoalaBear/Ext5.lean** | \(\mathrm{KoalaBear}[X]/(X^5 + X^2 - 1)\) — first non-binomial modulus; no degree-5 binomial exists since \(\gcd(5, p-1) = 1\). |
 | **KoalaBear/Ext5/QuinticCertData.lean** | Generated Rabin certificate data for the quintic. Regenerate with `scripts/gen_rabin_certificate.py`; do not hand-edit. |
 | **KoalaBear/Ext5/QuinticIrreducible.lean** | Kernel-checked irreducibility of \(X^5 + X^2 - 1\) via Rabin's test at prime degree. |
@@ -53,10 +58,14 @@ This directory contains formally verified field infrastructure used in zero-know
 | **Mersenne31/CircleFold.lean** | Projected M31 line domain and the unnormalized circle-to-line fold with its evaluation identity. See the [circle-to-line fold guide](../../docs/wiki/field-extensions.md#circle-to-line-fold). |
 | **Mersenne31/LineFold.lean** | Canonical line-to-line fold, opposite-coordinate pairing, and the evaluation identity on the smaller domain. |
 | **Montgomery/Basic.lean** | Radix-generic Montgomery reduction, field-agnostic number theory shared by the fast prime fields. |
-| **Montgomery/DivstepDefs.lean** | Zero-import word-sized divstep loop (`gcdInner`) and bit-length helper of the binary-GCD inversion, kept apart from the four-limb runtime because they act on single words. |
+| **Montgomery/DivstepDefs.lean** | Zero-import word-sized divstep loop (`gcdInner`, and `gcdInnerFast` on signed-word coefficients for the checked candidate) and bit-length helper of the binary-GCD inversion, kept apart from the four-limb runtime because they act on single words. |
 | **Montgomery/Divstep.lean** | Unfolding lemmas for `gcdInner` and the divstep coefficient bound (`gcdInner_natAbs_le_31`). |
 | **Montgomery/Native32.lean** | Raw `UInt32`/`UInt64` Montgomery reduction over explicit word constants, including bounds and correctness. |
 | **Montgomery/Native32Field.lean** | Per-field parameters, the shared `FastField` carrier, arithmetic, instances, and canonical-field bridge. |
+| **Montgomery/Native32Ext4.lean** | The fast quartic binomial extension `Ext4 p` over any `Mont32Field p` with a `Binomial4 p` instance: one-reduction multiplication, norm-based inversion, `specEquiv` with the spec field `Ext4.Spec p` over `FastField p`, and the byte codec. |
+| **Montgomery/InterpolateCoset.lean** | Plonky3's `interpolate_coset` over `FastField p` and `Ext4 p`: barycentric evaluation from coset values at an extension point, proved equal to `aeval`. |
+| **Montgomery/InterpolateCosetPacked.lean** | The packed-word implementation: base-field weights in blocks, lazy column sums, parallel row ranges; dispatched through the class `PackedInterpolation p`. |
+| **Montgomery/InterpolateCosetPackedCorrectness.lean** | `interpolateCosetPacked_eq`: the packed implementation equals the reference off the coset. |
 | **Montgomery/Native64x4Defs.lean** | Zero-import runtime definitions of the four-limb (64-bit-radix) Montgomery arithmetic, for `precompileModules` consumers. |
 | **Montgomery/Native64x4.lean** | Word-level specifications and add/sub/negate correctness for the four-limb arithmetic. |
 | **Montgomery/Native64x4Mul.lean** | Correctness of the four-limb CIOS Montgomery multiplication. |

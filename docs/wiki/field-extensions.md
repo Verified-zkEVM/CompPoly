@@ -130,7 +130,7 @@ Concretely, for `P : ExtensionParams F` over a field `F`:
 |---|---|
 | Ring / field | `CommRing (Ext P)`; `Field (Ext P)` additionally requires `[Finite F]`, `[Fact (Nat.card F = P.q)]`, and `[Fact (Irreducible P.poly)]` |
 | Base field | `Ext.ofBase : F → Ext P`, `Ext.ofBaseRingHom`, `Algebra F (Ext P)` (hence `Module F (Ext P)` via `Algebra.toModule`) |
-| Adjoined root | `Ext.gen`, `Ext.gen_pow_d : gen ^ d = monomialMod d`, `Ext.aeval_gen_poly : aeval gen P.poly = 0`; for a binomial, `Ext.gen_pow_d_binomial : gen ^ d = ofBase W` |
+| Adjoined root | `Ext.gen`, `Ext.gen_pow_d : gen ^ d = monomialMod d`, `Ext.aeval_gen_poly : aeval gen P.poly = 0`; for a binomial, `Ext.gen_pow_d_binomial : gen ^ d = ofBase W`; below the degree, `Ext.gen_pow_of_lt : gen ^ e = ofFn (indicator of e)` |
 | Specification | `Ext.toQuot`, `Ext.ringEquivQuot : Ext P ≃+* AdjoinRoot P.poly` |
 | Cardinality | `Finite (Ext P)`, optional `Fintype (Ext P)`, `Ext.nat_card_ext : Nat.card (Ext P) = q ^ d` and enumeration compatibility `Ext.card_ext` |
 | Coefficients | `Ext.coeff`, `Ext.ofFn`, `Ext.equivFn : Ext P ≃ (Fin d → F)` |
@@ -603,6 +603,28 @@ The remaining causes, in order of size:
 None of these is hidden behind an abstraction that makes replacing it awkward, and each is
 guarded by the `#guard` regressions in
 [`tests/CompPolyTests/Fields/Extension/Arithmetic.lean`](../../tests/CompPolyTests/Fields/Extension/Arithmetic.lean).
+
+### Fast quartic binomial extensions
+
+`Montgomery.Native32.Ext4 p` ([`Montgomery/Native32Ext4.lean`](../../CompPoly/Fields/Montgomery/Native32Ext4.lean)) is `FastField p [X] / (X^4 - W)` as a structure of four Montgomery coefficients, for any `Mont32Field p` with a `Binomial4 p` instance. `Binomial4` supplies `W`, a multiplication `mulW` by it (the product by default) with `mulW_eq`, and the irreducibility of `X^4 - C W` over `FastField p`. The type lives outside the generic `Ext` framework: a second `Mul` instance on `Ext P` over the fast carrier would make a diamond, and `@[csimp]` cannot specialize `Ext.mul` to one `P`.
+
+The spec field is `Ext4.Spec p = Ext (Ext4.P p)`, the framework's `Ext` over the fast base field `FastField p` itself for the binomial `Ext4.params p`, so a consumer never meets `ZMod p`. It is a field through the instances `Fact (Nat.card (FastField p) = p)` (`FastField` is a `Fintype` with `p` elements, `card_fastField`) and `Fact (Irreducible …)` from `Binomial4.irreducible`. `toSpec` maps into it, `specEquiv p : Ext4 p ≃+* Ext4.Spec p` is the ring isomorphism, and `toSpec_add`, `toSpec_mul`, `toSpec_inv`, `toSpec_div`, `toSpec_ofBase` and `toSpec_smul` give agreement operation by operation. The byte codec is the four coefficient encodings, identical to the spec field's (`toBytes_toSpec`).
+
+* Multiplication folds `W` into the left factors through `mulW`, so every output coefficient is a sum of four products, which `Montgomery.Native32.mulAdd4` reduces once: four products stay below `2 · p · 2^32` for every modulus below `2^31`, so one conditional subtraction of `p · 2^32` brings the sum into `reduce`'s range.
+* Inversion is the norm-based inverse from item 3 above, specialized to the binomial: with `σ : X ↦ -X`, `a · σ(a) = g₀ + g₁ X²` lies in `F(X²)`, and `a⁻¹ = σ(a) (g₀ - g₁ X²) / (g₀² - W g₁²)` needs one base-field inversion. That the norm of a nonzero element is nonzero follows from `σ` being an injective ring endomorphism of the quotient field and from `W` not being a square (`W_not_square`), which the irreducibility of `X^4 - W` implies.
+
+Instances: KoalaBear `X^4 - 3` with `mulW x = x + x + x` ([`KoalaBear/FastExt4.lean`](../../CompPoly/Fields/KoalaBear/FastExt4.lean), `KoalaBear.Fast.Ext4`) and BabyBear `X^4 - 11` with the default product ([`BabyBear/FastExt4.lean`](../../CompPoly/Fields/BabyBear/FastExt4.lean), `BabyBear.Fast.Ext4`). Each transfers the irreducibility certificate of its `ZMod` spec field (`KoalaBear.ext4Params_poly_irreducible`, `BabyBear.ext4Params_poly_irreducible`) to the fast carrier along `ringEquiv` with `irreducible_map_ringEquiv` ([`Extension/Map.lean`](../../CompPoly/Fields/Extension/Map.lean)), so no new kernel computation is needed.
+
+Known answers from Plonky3's `BinomialExtensionField<KoalaBear, 4>` and `BinomialExtensionField<BabyBear, 4>` are checked in [`tests/CompPolyTests/Fields/KoalaBear/FastExt4.lean`](../../tests/CompPolyTests/Fields/KoalaBear/FastExt4.lean) and [`tests/CompPolyTests/Fields/BabyBear/FastExt4.lean`](../../tests/CompPolyTests/Fields/BabyBear/FastExt4.lean). The `fields-extension-koalabear-ext4-mul` and `-inv` benchmark groups time the `ZMod` spec `KoalaBear.Ext4` and the fast type on the same operands and cross-check their checksums.
+
+### Fast KoalaBear quintic extension
+
+`KoalaBear.Fast.Ext5` ([`KoalaBear/FastExt5.lean`](../../CompPoly/Fields/KoalaBear/FastExt5.lean)) is `KoalaBear[X] / (X^5 + X^2 - 1)` as a structure of five Montgomery coefficients, with the same API as `Fast.Ext4`: `toSpec` into the spec field `Ext5.Spec`, `specEquiv : Ext5 ≃+* Ext5.Spec`, the `toSpec_*` agreement lemmas, `coord`, `ofBase`, `smul`, and the five-coefficient byte codec (`toBytes_toSpec`). As for the quartic, the spec field is `Ext` over the fast base field itself (`Ext5.params`); its irreducibility is `KoalaBear.quinticPoly_irreducible` for the `ZMod` spec `KoalaBear.Ext5`, transferred along `ringEquiv` (`params_eq_map`, `ExtensionParams.irreducible_map_poly`).
+
+* Multiplication reduces the schoolbook product by `X^5 = 1 - X^2`, folded into differences of the right factor's coefficients, so each output coefficient is five products: four through `mulAdd4` and one more product. Five products would exceed `mulAdd4`'s `2 · p · 2^32` bound.
+* Inversion is Fermat, `a ^ (p^5 - 2)` by `npowBinRec`; `toSpec_inv` follows from `toSpec_pow` and `FiniteField.pow_card_sub_one_eq_one`.
+
+Known answers from Plonky3's `QuinticTrinomialExtensionField<KoalaBear>` are checked in [`tests/CompPolyTests/Fields/KoalaBear/FastExt5.lean`](../../tests/CompPolyTests/Fields/KoalaBear/FastExt5.lean).
 
 ## Base Field Caveats
 

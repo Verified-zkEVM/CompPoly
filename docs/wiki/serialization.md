@@ -107,6 +107,8 @@ instance. Dumping the stored Montgomery word would be faster and wrong.
 | `Native64x4.FastField` (BN254, BLS12-377/381, Pasta, secp256k1) | `CompPoly/Fields/Montgomery/Native64x4Bytes.lean` | `FastField.toBytes_ofField` |
 | `Goldilocks.Fast.Field` | `CompPoly/Fields/Goldilocks/Bytes.lean` | `toBytes_ofField` |
 | `Mersenne31.Fast.Field` | `CompPoly/Fields/Mersenne31/Bytes.lean` | `toBytes_ofField` |
+| `Native32.Ext4` (fast BabyBear and KoalaBear quartics) against `Ext4.Spec` | `CompPoly/Fields/Montgomery/Native32Ext4.lean` | `Ext4.toBytes_toSpec` |
+| `KoalaBear.Fast.Ext5` against `Ext5.Spec` | `CompPoly/Fields/KoalaBear/FastExt5.lean` | `Ext5.toBytes_toSpec` |
 | `FastBT128` against `ConcreteBTField 7` | `CompPoly/Fields/Binary/Tower/Bytes.lean` | `toByteArray_toConcrete` |
 | `FastBF128Ghash` against `ConcreteBF128Ghash` | `CompPoly/Fields/Binary/BF128Ghash/Fast/Bytes.lean` | `toByteArray_toConcrete` |
 
@@ -197,3 +199,9 @@ multilinear, and those have the dense codec.
 For a variable-length type, give it `DelimitedCodec` instead, built from the list, pair, and
 vector codecs, with `Valid` stating what fits in the framing, and prove the one law from the
 laws of the parts.
+
+## Packed arrays
+
+`PackedRepr R` (`CompPoly/Data/ByteArray/Packed.lean`) stores every `R` in `width` bytes. It is not a codec of the value: it stores the carrier as is, for example the Montgomery residue of `Native32.FastField`, where `ByteCodec` encodes the canonical value. `toBytes` and `ofBytes` are the specification, with `ofBytes (toBytes x) = x`; `read` and `write` are the fast accesses at a byte offset, proved equal to it. `UInt32` and every `Native32.FastField` use `PackedRepr.ofWord32`. Its `read` and `write` use the same word accessors as the packed NTT. Compiled builds use inline C by default. The proofs and builds with `lake -R -KpackedWordExterns=false build` use the bytewise Lean definitions.
+
+A packed array is a plain `ByteArray`: `PackedRepr.encode` packs an `Array R` and `PackedRepr.decode` reads one back. Its lemmas describe slots (`read_encode`, `write_encode`) and byte ranges on slot boundaries (`encode_extract`, `replaceAt_encode`). Fast code shares packed arrays between tasks, which the runtime marks as shared at once, unlike arrays of boxed values; the packed NTT stores all its intermediate results this way. `ByteArray.zeros` allocates a zero-filled buffer in place.

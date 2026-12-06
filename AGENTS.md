@@ -144,6 +144,13 @@ trusting the compiler.
   carries a huge exponent. A from-empty kernel replay can then unfold `npowRec` step
   by step. See [`docs/wiki/field-extensions.md`](docs/wiki/field-extensions.md).
 
+Compiled packed storage normally uses the six inline C word accessors in
+[`Pack.lean`](CompPoly/Data/ByteArray/Pack.lean). The packed NTT and `PackedRepr` proofs use
+their bytewise Lean definitions. Compiled results also depend on the C matching those
+definitions. `CompPolyNativeSmoke` checks that agreement on concrete inputs. Build with
+`lake -R -KpackedWordExterns=false build` to use the Lean definitions at runtime. Remove the
+backport and its build option when the selected Lean toolchain supplies the accessors.
+
 ## Performance Guidelines
 
 ### Typeclass instances
