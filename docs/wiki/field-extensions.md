@@ -211,6 +211,22 @@ in bit-reversed order, and its output is also in bit-reversed order over the lin
 STWO fixes the destination to the line domain of `Coset::half_odds` one log size below the
 source. CompPoly projects `D.halfCoset` instead, which is the same coset for canonical domains.
 
+### Folding the projected line
+
+`CanonicCoset.foldLine` takes the projected values in first-half traversal order.
+It pairs positions $i$ and $N/2+i$ on a line of size $N$. Their coordinates are
+$x$ and $-x$. The target is the projected line of `CanonicCoset.smaller`, with
+coordinate $z=2x^2-1$ at position $i$. The proof of `linePointAt_ne_zero` justifies
+inverting $x$ at every pair.
+
+`foldLine_eval` proves that samples of $A(z)+xB(z)$ fold to samples of
+$2(A(z)+\alpha B(z))$. Both folds use the same unnormalized butterfly, with the
+challenge on the left. Pass the output of `foldCircleToLine` directly to
+`foldLine`, then use the smaller coset for the next round. The last fold takes two
+line values to one. The bound `2 ≤ c.logSize` excludes a further fold of the singleton.
+[STWO's CPU line fold](https://github.com/starkware-libs/stwo/blob/d5a6afa9be3bea86032156401d37c079ddd3204d/crates/stwo/src/prover/backend/cpu/fri.rs#L64-L90)
+uses bit-reversed storage for the same pairs.
+
 ## Irreducibility: Rabin, Collapsed
 
 Rabin's test says a degree-`d` polynomial `f` over `F_q` is irreducible exactly when

@@ -210,6 +210,7 @@ public import CompPoly.Fields.Mersenne31.Bytes
 public import CompPoly.Fields.Mersenne31.Circle
 public import CompPoly.Fields.Mersenne31.CircleFold
 public import CompPoly.Fields.Mersenne31.Fast
+public import CompPoly.Fields.Mersenne31.LineFold
 public import CompPoly.Fields.Montgomery.Basic
 public import CompPoly.Fields.Montgomery.Divstep
 public import CompPoly.Fields.Montgomery.DivstepDefs
