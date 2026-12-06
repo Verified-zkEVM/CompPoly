@@ -305,6 +305,12 @@ def specEquiv : Ext5 ≃+* Spec where
 
 @[simp] theorem specEquiv_apply (a : Ext5) : specEquiv a = toSpec a := rfl
 
+/-- The fast quintic extension is isomorphic to the quintic extension over `KoalaBear.Field`. -/
+noncomputable def ringEquivZMod : Ext5 ≃+* KoalaBear.Ext5 :=
+  specEquiv.trans
+    (Ext.ringEquivOfMapPoly ringEquiv.symm ext5Params params (by
+      rw [params_eq_map, ExtensionParams.map_poly])).symm
+
 /-! ### Encoding -/
 
 /-- The five coefficient encodings in ascending order. -/

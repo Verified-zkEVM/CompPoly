@@ -626,6 +626,8 @@ Known answers from Plonky3's `BinomialExtensionField<KoalaBear, 4>` and `Binomia
 
 Known answers from Plonky3's `QuinticTrinomialExtensionField<KoalaBear>` are checked in [`tests/CompPolyTests/Fields/KoalaBear/FastExt5.lean`](../../tests/CompPolyTests/Fields/KoalaBear/FastExt5.lean).
 
+`KoalaBear.Fast.Ext4.ringEquivZMod` and `KoalaBear.Fast.Ext5.ringEquivZMod` connect the fast types to `KoalaBear.Ext4` and `KoalaBear.Ext5` over `ZMod`. They compose `specEquiv` with the quotient isomorphism induced by mapping the defining polynomial along the base-field isomorphism. The shared construction is `Ext.ringEquivOfMapPoly` in [`Extension/Map.lean`](../../CompPoly/Fields/Extension/Map.lean).
+
 ## Base Field Caveats
 
 `Hachi` (`2^32 - 99`) has no `FastField` Montgomery path: `Mont32Field` requires

@@ -5,7 +5,7 @@ Authors: Gregor Mitscha-Baude
 -/
 module
 
-public import CompPoly.Fields.Extension.Defs
+public import CompPoly.Fields.Extension.Field
 
 /-!
 # Base change of extension parameters
@@ -54,5 +54,13 @@ theorem irreducible_map_poly (e : F ≃+* G) (P : ExtensionParams F) (h : Irredu
   rw [map_poly]; exact irreducible_map_ringEquiv e h
 
 end ExtensionParams
+
+/-- Transport an extension along a base-field isomorphism when its modulus maps to the
+target modulus. -/
+noncomputable def Ext.ringEquivOfMapPoly (e : F ≃+* G) (P : ExtensionParams F)
+    (Q : ExtensionParams G) (h : P.poly.map e = Q.poly) : Ext P ≃+* Ext Q :=
+  (Ext.ringEquivQuot P).trans
+    ((AdjoinRoot.mapRingEquiv e P.poly Q.poly (h ▸ Associated.refl _)).trans
+      (Ext.ringEquivQuot Q).symm)
 
 end CompPoly.Extension

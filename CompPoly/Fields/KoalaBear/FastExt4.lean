@@ -42,4 +42,17 @@ theorem irreducible_X_pow_four_sub_three : Irreducible (X ^ 4 - C 3 : Field[X]) 
 /-- The degree-4 extension of KoalaBear with fast coefficients. -/
 abbrev Ext4 : Type := Montgomery.Native32.Ext4 KoalaBear.fieldSize
 
+/-- The fast quartic extension is isomorphic to the quartic extension over `KoalaBear.Field`. -/
+noncomputable def Ext4.ringEquivZMod : Ext4 ≃+* KoalaBear.Ext4 :=
+  (Montgomery.Native32.Ext4.specEquiv KoalaBear.fieldSize).trans
+    (Ext.ringEquivOfMapPoly ringEquiv.symm ext4Params.toExtensionParams
+      (Montgomery.Native32.Ext4.P KoalaBear.fieldSize) (by
+        change ext4Params.toExtensionParams.poly.map ringEquiv.symm =
+          (Montgomery.Native32.Ext4.params KoalaBear.fieldSize).toExtensionParams.poly
+        rw [BinomialParams.toExtensionParams_poly, BinomialParams.poly, ext4Params_d,
+          ext4Params_W, BinomialParams.toExtensionParams_poly,
+          Montgomery.Native32.Ext4.params_poly]
+        change (X ^ 4 - C (3 : KoalaBear.Field)).map ringEquiv.symm = X ^ 4 - C (3 : Field)
+        rw [Polynomial.map_sub, Polynomial.map_pow, map_X, map_C, map_ofNat])).symm
+
 end KoalaBear.Fast
