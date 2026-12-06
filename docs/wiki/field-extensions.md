@@ -626,6 +626,11 @@ Known answers from Plonky3's `BinomialExtensionField<KoalaBear, 4>` and `Binomia
 
 Known answers from Plonky3's `QuinticTrinomialExtensionField<KoalaBear>` are checked in [`tests/CompPolyTests/Fields/KoalaBear/FastExt5.lean`](../../tests/CompPolyTests/Fields/KoalaBear/FastExt5.lean).
 
+The `fields-extension-koalabear-ext5-mul` and `fields-extension-koalabear-ext5-inv` groups
+compare the fast type with `KoalaBear.Ext5` over `ZMod`. Both rows use the same operand pool
+and validate the canonical coefficients in order. The timed loops consume the stored
+coefficient words without converting the result. Both inversion rows use Fermat exponentiation.
+
 `KoalaBear.Fast.Ext4.ringEquivZMod` and `KoalaBear.Fast.Ext5.ringEquivZMod` connect the fast types to `KoalaBear.Ext4` and `KoalaBear.Ext5` over `ZMod`. They compose `specEquiv` with the quotient isomorphism induced by mapping the defining polynomial along the base-field isomorphism. The shared construction is `Ext.ringEquivOfMapPoly` in [`Extension/Map.lean`](../../CompPoly/Fields/Extension/Map.lean).
 
 ## Base Field Caveats
