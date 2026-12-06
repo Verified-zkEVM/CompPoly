@@ -13,6 +13,7 @@ import tomllib
 import bench_interpolate
 import bench_lde
 import bench_ntt
+import bench_poly_eval
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITES = {
@@ -43,7 +44,7 @@ BUILD_RECORD = ROOT / ".lake/build/field-bench-build.json"
 # Timed runs compile Lean's C output for the build CPU, like Rust's `-C target-cpu=native`
 # (see lakefile.lean). Validation keeps the default build CI already has.
 LAKE_NATIVE = ["-Knative=true"]
-LEAN_TARGETS = ("CompPolyBench", "CompPolyFieldFixtures", "CompPolyNTTBench",
+LEAN_TARGETS = ("CompPolyBench", "CompPolyFieldFixtures", "CompPolyEvalBench", "CompPolyNTTBench",
                "CompPolyInterpolateBench", "CompPolyLdeBench")
 LEAN_EXECUTABLES = tuple(f".lake/build/bin/{target}" for target in LEAN_TARGETS)
 RUST_PACKAGE = "comppoly-field-bench"
@@ -228,11 +229,12 @@ def report(out, measurements, manifest, fields, expected):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", choices=[*SUITES, "ntt", "interpolate", "lde", "all"], default="small-prime")
+    parser.add_argument("--suite", choices=[*SUITES, "poly-eval", "ntt", "interpolate", "lde", "all"],
+                        default="small-prime")
     parser.add_argument("--validate-only", action="store_true")
     parser.add_argument("--skip-build", action="store_true", help="reuse executables only if recorded build metadata and hashes match")
     parser.add_argument("--cpu", type=int, help="logical CPU; default: first allowed CPU")
-    parser.add_argument("--cpus", help="distinct logical CPU IDs for the NTT (one worker each; SMT allowed), e.g. 8,9,10,11")
+    parser.add_argument("--cpus", help="distinct logical CPU IDs for the parallel suites (one worker per CPU), e.g. 8,9,10,11")
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--out-dir", type=Path)
     args = parser.parse_args()
@@ -250,6 +252,10 @@ def main():
     if args.suite == "lde":
         import sys
         bench_lde.run(args, sys.modules[__name__], allowed)
+        return
+    if args.suite == "poly-eval":
+        import sys
+        bench_poly_eval.run(args, sys.modules[__name__], allowed)
         return
     fields, groups, expected = selection(args.suite)
     cpu = min(allowed) if args.cpu is None else args.cpu
@@ -342,6 +348,10 @@ def main():
 def run_remaining_suites(args, allowed, out):
     import copy
     import sys
+    poly_args = copy.copy(args)
+    poly_args.out_dir = out / "poly-eval"
+    poly_args.skip_build = True
+    bench_poly_eval.run(poly_args, sys.modules[__name__], allowed, source_exclude=out)
     ntt_args = copy.copy(args)
     ntt_args.out_dir = out / "ntt"
     ntt_args.skip_build = True

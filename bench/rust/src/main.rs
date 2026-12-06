@@ -1,10 +1,11 @@
 //! Matched CompPoly field workloads using Plonky3, arkworks, Binius and Binius64.
 mod binary;
 mod harness;
-mod large_prime;
 mod interpolate;
+mod large_prime;
 mod lde;
 mod ntt;
+mod poly_eval;
 mod small_prime;
 use serde::Deserialize;
 
@@ -47,6 +48,10 @@ fn main() {
     }
     if args.first().map(String::as_str) == Some("--lde") {
         lde::run(&args[1..]);
+        return;
+    }
+    if args.first().map(String::as_str) == Some("--poly-eval") {
+        poly_eval::run(&args[1..]);
         return;
     }
     if args.first().map(String::as_str) == Some("--ntt") {

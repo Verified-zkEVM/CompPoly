@@ -496,3 +496,16 @@ These also apply to the packed NTT kernels, which share them:
 - **Last layers as passes.** The four final DIF layers of a forward leaf are four passes over the leaf (`leafStage8`, `leafStage4`, `leafStage2`, `leafStage1`), each kernel handling four sixteen-word blocks with one vector operation per lane group; they take about half the time of one kernel running all four layers. Their models splice with `splice8`, which keeps the size whatever the bounds.
 
 Measured and not kept: eight-lane kernels, row-wise transforms over many columns at once, grouping several columns per task, `8 × 8` tiles for the input transpose, nested parallel transforms inside column tasks, and quotient factors `w p⁻¹` precomputed per twiddle.
+
+## Polynomial evaluation against arkworks
+
+`python3 scripts/bench-fields.py --suite poly-eval` compares sequential `CPolynomial.evalHorner` and multicore `CPolynomial.evalFast` with arkworks' stock `DensePolynomial::evaluate` (`ark-poly` 0.5.0, `parallel` feature), for one polynomial at one point, over KoalaBear, Goldilocks and BN254 scalar; [the benchmark README](../../bench/README.md#one-polynomial-at-one-point) has the command, worker selection, timing boundaries and fixture format.
+
+`CompPoly/Univariate/EvalFast.lean` evaluates contiguous coefficient ranges as a task tree without copying them, and `evalFast_eq_evalHorner` and `evalFast_eq_eval` prove it correct over any semiring. `CompPoly.Univariate.EvalFastFields` provides proved `EvalKernel` instances whose leaves defer normalization: Goldilocks keeps an arbitrary 64-bit accumulator, KoalaBear a residue below `2p`, and BN254 a residue below `3p` through `Native64x4.mulUnreduced`. Each leaf returns a canonical value to the shared power-and-join tree.
+
+### Scheduling and code-generation rules
+
+- **The caller evaluates a leaf.** The benchmark gives Lean as many CPUs as workers, and the calling thread is still running when it spawns the leaves, so a woken worker can queue behind another until the first leaf finishes. The caller therefore walks the tree's lower edge, spawning each upper subtree, and evaluates the lowest leaf itself: `2 ^ depth` leaves need `2 ^ depth - 1` tasks.
+- **Leaves have a minimum size.** A task costs more than a few thousand small-field Horner steps. `EvalKernel.minLeaf` (8,192 coefficients by default, 1,024 for BN254) caps the tree depth, and below twice that size the calling thread evaluates the whole range with the leaf kernel.
+- **Keep BN254's modulus a parameter.** The BN254 leaf loops over four `UInt64` accumulator words with `USize` indices, behind a `@[noinline]` boundary that keeps the modulus limbs and Montgomery inverse dynamic. Embedding them as constants stops Clang from recognising the widening products, as for `FastField.mulKernel`.
+- **Warm up parallel runs.** Both sides use the large preset's 200 ms warmup, as in the NTT suite.
