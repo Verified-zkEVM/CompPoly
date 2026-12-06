@@ -182,6 +182,9 @@ come from the on-demand Benchmarks workflow. See
   compiled. The restored `.lake/build` may come from a runner with another CPU, so
   `scripts/drop-native-objects.sh` deletes its `-march=native` objects and executables
   before building.
+  After the Lean build job passes, **Lean and Rust benchmark agreement** runs the
+  pinned Rust tests and the cross-language digest checks in a separate job. The Lean
+  build job uses only the Lean benchmark runner.
 - [`../../.github/workflows/linting.yml`](../../.github/workflows/linting.yml) runs
   the style linter on changed `.lean` files in PRs and push builds.
 - [`../../.github/workflows/check_imports.yml`](../../.github/workflows/check_imports.yml)

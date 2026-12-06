@@ -283,12 +283,12 @@ as regression fixtures. The digest length is the period of the group's bodies in
 the iteration index, which is a property of the benchmark rather than of the
 preset or the machine it runs on.
 
-## The two CI tracks
+## Validation and timing in CI
 
 Correctness and timing are separated, because only one of them is trustworthy on
 a shared runner.
 
-**Correctness gates every PR.** `lean_action_ci.yml` runs
+**Lean benchmark correctness gates every PR.** `lean_action_ci.yml` runs
 
 ```bash
 lake exe CompPolyBench --medium --validate-only --groups "<curated set>"
@@ -299,6 +299,10 @@ samples. It takes about 29 seconds of CPU over the curated set and fails the run
 digest mismatch or a collapsed harness canary. `--validate-only` is worth running
 locally for the same reason: it is the fast way to ask whether an implementation
 is still correct.
+
+**Lean and Rust agreement has its own job.** After the Lean build passes, the
+`Lean and Rust benchmark agreement` job runs the pinned Rust tests and compares
+digests with `bench-fields.py --suite all --validate-only`.
 
 **Timings run on demand.** `benchmarks.yml` produces them three ways: **Actions →
 Benchmarks → Run workflow** with a preset and optional group list, a `/bench`
@@ -337,7 +341,9 @@ Run `python3 scripts/bench-fields.py --suite all --cpu 0` from the repository ro
 | `lde` | KoalaBear batched coset low-degree extension in commitment order; 2^14 to 2^20 rows × 8 to 256 columns, blowup 2 and 4 | Plonky3 0.4.2 (`p3-dft`, `p3-monty-31`, parallel feature) |
 | `all` | The 40 scalar cases plus polynomial evaluation, NTT, coset interpolation and LDE | All four libraries |
 
-One Cargo project under `bench/rust/` shares the measurement and chain harness. Library-specific modules decode inputs and supply canonical checksums and cheap result sinks. Rust nightly-2026-02-26 is pinned for Binius’s x86 support, and Cargo.lock pins dependencies. The driver defaults `RUSTFLAGS` to `-C target-cpu=native` and, for timed runs, builds Lean with `lake build -Knative=true`, which compiles Lean's C output with `-march=native`, so both sides use every instruction the host offers. It records the flags and the host instruction features. `--validate-only`, which CI runs, uses the default Lean build. CI validates all selected suites on every PR; it does not gate on relative speed. Tables show fast Lean against Rust. The Lean harness also runs and validates the reference rows, including the GHASH specification and the recursive tower kernels, wherever those groups have a reference implementation.
+One Cargo project under `bench/rust/` shares the measurement and chain harness. Library-specific modules decode inputs and supply canonical checksums and cheap result sinks. Rust nightly-2026-02-26 is pinned for Binius’s x86 support, and Cargo.lock pins dependencies. The driver defaults `RUSTFLAGS` to `-C target-cpu=native` and, for timed runs, builds Lean with `lake build -Knative=true` to enable `-march=native`. It records the flags and the host instruction features. The separate cross-language CI job uses `--validate-only` with the default Lean build. Tables show fast Lean against Rust. The Lean harness also runs and validates the reference rows, including the GHASH specification and the recursive tower kernels, wherever those groups have a reference implementation.
+
+The published cross-language timing reports for this stack use x86 hosts. Apple Silicon validation and the corresponding timing work are tracked in [#448](https://github.com/Verified-zkEVM/CompPoly/issues/448).
 
 Each run creates an ignored `bench/out/fields-*` directory containing exact fixtures, raw samples, a machine/toolchain manifest, and `report.md` suitable for a PR comment. Timings are advisory, especially on a shared host.
 
@@ -392,7 +398,7 @@ python3 scripts/bench-fields.py --suite ntt
 python3 scripts/bench-fields.py --suite ntt --validate-only
 ```
 
-This suite measures the proved Lean NTT `NTTFast.Packed` (`forwardPacked`/`inversePacked`) against Plonky3's `Radix2DFTSmallBatch<KoalaBear>` public `dft`/`idft` API, pinned to `p3-dft` 0.4.2. The Lean NTT is parallel, takes and returns packed Montgomery words, stored with the `ByteArray` word accessors proposed for Lean core, and has complete forward/inverse refinement theorems. Rust uses the library's optimized algorithm and native packed arithmetic; there is no custom Rust transform. Six workloads cover forward and inverse transforms at 2^12, 2^16 and 2^20 elements, with both implementations displayed in the report. The default budget is one worker per available physical core, at most sixteen and rounded down to a power of two; SMT siblings are not used, because they measure how each implementation shares a core rather than how it scales. `--cpus` chooses a power-of-two worker allocation; `--cpu` selects one worker. Plonky3's `parallel` feature and native SIMD are enabled. This suite is included in `--suite all` and its CI validation gate.
+This suite measures the proved Lean NTT `NTTFast.Packed` (`forwardPacked`/`inversePacked`) against Plonky3's `Radix2DFTSmallBatch<KoalaBear>` public `dft`/`idft` API, pinned to `p3-dft` 0.4.2. The Lean NTT is parallel, takes and returns packed Montgomery words, stored with the `ByteArray` word accessors proposed for Lean core, and has complete forward/inverse refinement theorems. Rust uses the library's optimized algorithm and native packed arithmetic; there is no custom Rust transform. Six workloads cover forward and inverse transforms at 2^12, 2^16 and 2^20 elements, with both implementations displayed in the report. The default budget is one worker per available physical core, at most sixteen and rounded down to a power of two; SMT siblings are not used, because they measure how each implementation shares a core rather than how it scales. `--cpus` chooses a power-of-two worker allocation; `--cpu` selects one worker. Plonky3's `parallel` feature and native SIMD are enabled. The separate cross-language CI job includes this NTT suite through `--suite all`.
 
 Both sides consume and return natural-order arrays. Lean's transform internally uses bit-reversed spectra, so its ordering adapter is included in timing. Plonky3's public API includes its own ordering work. Twiddle tables and fixture decoding are outside timing; input copying, output disposal and inverse normalization are inside. This compares optimized implementations of the same mathematical transform, allowing different algorithms and arithmetic schedules.
 
