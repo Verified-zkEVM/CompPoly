@@ -183,8 +183,9 @@ come from the on-demand Benchmarks workflow. See
   `scripts/drop-native-objects.sh` deletes its `-march=native` objects and executables
   before building.
   After the Lean build job passes, **Lean and Rust benchmark agreement** runs the
-  pinned Rust tests and the cross-language digest checks in a separate job. The Lean
-  build job uses only the Lean benchmark runner.
+  pinned Rust tests and the cross-language digest checks in a separate job. The required
+  Lean build job compiles the Lean fixture generator and all Lean benchmark executables
+  without building Rust.
 - [`../../.github/workflows/linting.yml`](../../.github/workflows/linting.yml) runs
   the style linter on changed `.lean` files in PRs and push builds.
 - [`../../.github/workflows/check_imports.yml`](../../.github/workflows/check_imports.yml)
