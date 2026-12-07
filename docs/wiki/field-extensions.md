@@ -535,6 +535,9 @@ in. The current instantiation over `ZMod`, however, is **not** fast. Measured wi
 | `fields-extension-koalabear-ext6-mul` | `mul` | ~64 us |
 | `fields-extension-koalabear-ext6-inv` | `inv` | ~15 ms |
 
+The degree-5 figures predate the fast rows in these groups. The groups now end each timed
+iteration with a cheaper sink, so new degree-5 measurements are not comparable with them.
+
 For scale, a hand-written Rust degree-4 BabyBear multiply is a few nanoseconds. Do not quote
 this framework as performance-ready until the items below are done.
 
@@ -630,6 +633,10 @@ The `fields-extension-koalabear-ext5-mul` and `fields-extension-koalabear-ext5-i
 compare the fast type with `KoalaBear.Ext5` over `ZMod`. Both rows use the same operand pool
 and validate the canonical coefficients in order. The timed loops consume the stored
 coefficient words without converting the result. Both inversion rows use Fermat exponentiation.
+Validation covers every operand pair on both rows. Timing does not: each sample replays the
+iteration indices from zero, so a row with fewer iterations per sample times a shorter prefix
+of the pool. At the presets used so far, specification inversion timed only the first pair.
+The spec-to-fast ratios are therefore illustrative.
 
 `KoalaBear.Fast.Ext4.ringEquivZMod` and `KoalaBear.Fast.Ext5.ringEquivZMod` connect the fast types to `KoalaBear.Ext4` and `KoalaBear.Ext5` over `ZMod`. They compose `specEquiv` with the quotient isomorphism induced by mapping the defining polynomial along the base-field isomorphism. The shared construction is `Ext.ringEquivOfMapPoly` in [`Extension/Map.lean`](../../CompPoly/Fields/Extension/Map.lean).
 

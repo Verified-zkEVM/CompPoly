@@ -206,7 +206,8 @@ BabyBear and KoalaBear extensions and the degree-5 and degree-6 KoalaBear
 extensions (`CompPoly/Fields/Extension/Arithmetic.lean`). `mul` is the
 table-driven `mulTbl`, swapped in for the specification `mul` by `@[csimp]`;
 `inv` is Fermat, so it is a chain of multiplications through `npowBinRec`.
-Single-row groups: the digest across builds and the build itself are the gates.
+The KoalaBear degree-4 and degree-5 groups also time the fast types on the same operand pool.
+The other groups have one row, so the digest across builds and the build itself are the gates.
 
 *State.* The first optimisation pass (`docs/bench-audit-2026.md` §12.9) took
 `mul` from `Finset.sum` to `Fin.foldl` loops and the reduction table from
@@ -227,6 +228,11 @@ Plonky3's BabyBear and KoalaBear quartic extensions.
 | `fields-extension-koalabear-ext5-inv` | `extension-inv` · inv (Fermat) · Extension.Ext | 64 random degree-5 elements, pairwise | 2.11 ms | - | ±1.2% | `1247810` |
 | `fields-extension-koalabear-ext6-mul` | `extension-mul` · mul · Extension.Ext | 64 random degree-6 elements, pairwise | 19.4 µs | - | ±2.8% | `1247810` |
 | `fields-extension-koalabear-ext6-inv` | `extension-inv` · inv (Fermat) · Extension.Ext | 64 random degree-6 elements, pairwise | 4.03 ms | - | ±1.2% | `1247810` |
+
+The degree-5 rows at `1247810` come from the earlier harness, which computed the full checksum
+inside the timed loop. The groups now end each iteration with a cheaper sink and label the
+specification methods `mul (table reduction)` and `inv (Fermat, ZMod)`, so these rows describe
+the old workload.
 
 ## Binary tower fields
 
