@@ -65,6 +65,8 @@ fields-tower-bt128-inv-reference
 fields-tower-bt128-coeff-eval
 fields-extension-koalabear-ext4-mul
 fields-extension-koalabear-ext4-inv
+fields-extension-koalabear-ext5-mul
+fields-extension-koalabear-ext5-inv
 fields-extension-babybear-ext4-mul
 fields-extension-babybear-ext4-inv
 fields-extension-bf64-ext2-mul

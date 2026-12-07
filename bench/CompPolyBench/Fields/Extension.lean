@@ -10,6 +10,7 @@ public import CompPoly.Fields.BabyBear.Ext4
 public import CompPoly.Fields.KoalaBear.Ext4
 public import CompPoly.Fields.KoalaBear.FastExt4
 public import CompPoly.Fields.KoalaBear.Ext5
+public import CompPoly.Fields.KoalaBear.FastExt5
 public import CompPoly.Fields.KoalaBear.Ext6
 public import CompPoly.Fields.Binary.BF64.Ext2
 
@@ -53,9 +54,13 @@ def checksumKoalaBearExt4 (x : KoalaBear.Ext4) : Nat :=
 def checksumBabyBearExt4 (x : BabyBear.Ext4) : Nat :=
   x.coeffs.toArray.foldl (fun acc z ↦ acc + z.val) 0
 
+/-- Encode the five canonical coefficients in order for the untimed validation pass. -/
+private def checksumExt5Coords (coeff : Nat → Nat) : Nat :=
+  (List.range 5).foldl (fun acc i ↦ acc * KoalaBear.fieldSize + coeff i) 0
+
 /-- Checksum for KoalaBear degree-5 extension elements. -/
 def checksumKoalaBearExt5 (x : KoalaBear.Ext5) : Nat :=
-  x.coeffs.toArray.foldl (fun acc z ↦ acc + z.val) 0
+  checksumExt5Coords fun i ↦ (Ext.coeffNat x i).val
 
 /-- Checksum for KoalaBear degree-6 extension elements. -/
 def checksumKoalaBearExt6 (x : KoalaBear.Ext6) : Nat :=
@@ -166,25 +171,53 @@ private def runBabyBearExt4Inv (preset : BenchPreset) (gen : StdGen) :
       (fun a _ ↦ a⁻¹)
     preset gen
 
+/-- The fast element with the coordinates of a spec `KoalaBear.Ext5` element. -/
+private def toFastExt5 (a : KoalaBear.Ext5) : KoalaBear.Fast.Ext5 :=
+  ⟨KoalaBear.Fast.ofField (Ext.coeffNat a 0), KoalaBear.Fast.ofField (Ext.coeffNat a 1),
+    KoalaBear.Fast.ofField (Ext.coeffNat a 2), KoalaBear.Fast.ofField (Ext.coeffNat a 3),
+    KoalaBear.Fast.ofField (Ext.coeffNat a 4)⟩
+
+/-- Time the same quintic operands in both representations. Validation uses canonical
+coefficients in order. The timed sinks only XOR the stored coefficient words. -/
+private def runKoalaBearExt5Pair (groupKey title name specMethod fastMethod : String)
+    (specOp : KoalaBear.Ext5 → KoalaBear.Ext5 → KoalaBear.Ext5)
+    (fastOp : KoalaBear.Fast.Ext5 → KoalaBear.Fast.Ext5 → KoalaBear.Fast.Ext5)
+    (preset : BenchPreset) (gen : StdGen) : IO (BenchGroup × StdGen) := do
+  let (values, gen) := (koalaBearArray 256 false).run gen
+  let sample := extSampler (P := KoalaBear.ext5Params) values
+  let specXs : Array (KoalaBear.Ext5 × KoalaBear.Ext5) :=
+    Array.ofFn (n := extPoolSize) fun i ↦ sample i.val
+  let fastXs := specXs.map fun (a, b) ↦ (toFastExt5 a, toFastExt5 b)
+  let spec ← runTimedSpec
+    { name := name, representation := "Extension.Ext", method := specMethod,
+      field := "KoalaBear.Ext5", inputShape := extShape 5,
+      digestIterations := digestPeriod extPoolSize }
+    preset (fun i ↦ let (a, b) := specXs[i % extPoolSize]!; specOp a b)
+    checksumKoalaBearExt5
+    (sink := fun x ↦ x.coeffs.toArray.foldl (fun acc z ↦ acc ^^^ z.val.toUInt64) 0)
+  let fast ← runTimedSpec
+    { name := name ++ "-fast", representation := "KoalaBear.Fast.Ext5", method := fastMethod,
+      field := "KoalaBear.Ext5", inputShape := extShape 5,
+      digestIterations := digestPeriod extPoolSize }
+    preset (fun i ↦ let (a, b) := fastXs[i % extPoolSize]!; fastOp a b)
+    (fun x ↦ checksumExt5Coords fun i ↦ (x.coord i).toNat)
+    (sink := fun x ↦ (x.c0.val ^^^ x.c1.val ^^^ x.c2.val ^^^ x.c3.val ^^^ x.c4.val).toUInt64)
+  pure ({ groupKey := groupKey, title := title, records := #[spec, fast] }, gen)
+
 /-- Run the KoalaBear degree-5 multiplication benchmark. -/
 private def runKoalaBearExt5Mul (preset : BenchPreset) (gen : StdGen) :
-    IO (BenchGroup × StdGen) := do
-  let (values, gen) := (koalaBearArray 256 false).run gen
-  runExtOp "fields-extension-koalabear-ext5-mul"
-    "Degree-5 extension multiplication (KoalaBear)" "extension-mul" "mul" "KoalaBear.Ext5"
-    (extShape 5)
-    checksumKoalaBearExt5 (extSampler (P := KoalaBear.ext5Params) values) (· * ·)
-    preset gen
+    IO (BenchGroup × StdGen) :=
+  runKoalaBearExt5Pair "fields-extension-koalabear-ext5-mul"
+    "Degree-5 extension multiplication (KoalaBear)" "extension-mul" "mul (table reduction)"
+    "mul (fused reduction)" (· * ·) (· * ·) preset gen
 
 /-- Run the KoalaBear degree-5 inversion benchmark. -/
 private def runKoalaBearExt5Inv (preset : BenchPreset) (gen : StdGen) :
-    IO (BenchGroup × StdGen) := do
-  let (values, gen) := (koalaBearArray 256 false).run gen
-  runExtOp "fields-extension-koalabear-ext5-inv"
-    "Degree-5 extension inversion (KoalaBear)" "extension-inv" "inv (Fermat)" "KoalaBear.Ext5"
-    (extShape 5)
-    checksumKoalaBearExt5 (extSampler (P := KoalaBear.ext5Params) values) (fun a _ ↦ a⁻¹)
-    preset gen
+    IO (BenchGroup × StdGen) :=
+  runKoalaBearExt5Pair "fields-extension-koalabear-ext5-inv"
+    "Degree-5 extension inversion (KoalaBear)" "extension-inv"
+    "inv (Fermat, ZMod)" "inv (Fermat, Montgomery)"
+    (fun a _ ↦ a⁻¹) (fun a _ ↦ a⁻¹) preset gen
 
 /-- Run the KoalaBear degree-6 multiplication benchmark. -/
 private def runKoalaBearExt6Mul (preset : BenchPreset) (gen : StdGen) :
