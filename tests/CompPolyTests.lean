@@ -101,6 +101,7 @@ public import CompPolyTests.Fields.Mersenne31.Fast
 public import CompPolyTests.Fields.Mersenne31.Instances
 public import CompPolyTests.Fields.Mersenne31.LineFold
 public import CompPolyTests.Fields.Montgomery.Bytes
+public import CompPolyTests.Fields.Montgomery.Divstep
 public import CompPolyTests.Fields.Pasta.Fast
 public import CompPolyTests.Fields.PrattCertificate
 public import CompPolyTests.Fields.Secp256k1.Fast

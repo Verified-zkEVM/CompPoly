@@ -59,7 +59,7 @@ This directory contains formally verified field infrastructure used in zero-know
 | **Mersenne31/LineFold.lean** | Canonical line-to-line fold, opposite-coordinate pairing, and the evaluation identity on the smaller domain. See the [line-to-line fold guide](../../docs/wiki/field-extensions.md#folding-the-projected-line). |
 | **Montgomery/Basic.lean** | Radix-generic Montgomery reduction, field-agnostic number theory shared by the fast prime fields. |
 | **Montgomery/DivstepDefs.lean** | Zero-import word-sized divstep loop (`gcdInner`, and `gcdInnerFast` on signed-word coefficients for the checked candidate) and bit-length helper of the binary-GCD inversion, kept apart from the four-limb runtime because they act on single words. |
-| **Montgomery/Divstep.lean** | Unfolding lemmas for `gcdInner` and the divstep coefficient bound (`gcdInner_natAbs_le_31`). |
+| **Montgomery/Divstep.lean** | Unfolding lemmas for `gcdInner`, the divstep coefficient bound (`gcdInner_natAbs_le_31`), and signed-word agreement (`gcdInnerWord_eq_gcdInner`, `gcdInnerFast_eq_gcdInner`, `gcdInnerFast_eq_gcdInner_31`). |
 | **Montgomery/Native32.lean** | Raw `UInt32`/`UInt64` Montgomery reduction over explicit word constants, including bounds and correctness. |
 | **Montgomery/Native32Field.lean** | Per-field parameters, the shared `FastField` carrier, arithmetic, instances, and canonical-field bridge. |
 | **Montgomery/Native32Ext4.lean** | The fast quartic binomial extension `Ext4 p` over any `Mont32Field p` with a `Binomial4 p` instance: one-reduction multiplication, norm-based inversion, `specEquiv` with the spec field `Ext4.Spec p` over `FastField p`, and the byte codec. |
@@ -72,7 +72,7 @@ This directory contains formally verified field infrastructure used in zero-know
 | **Montgomery/Native64x4Field.lean** | The `Mont64x4Field` class, `FastField` carrier, arithmetic, instances, and canonical-field bridge for any prime modulus below `2^256`. |
 | **Montgomery/Native64x4Bytes.lean** | Byte codec of the four-limb carrier, agreeing with the `ZMod` codec. |
 | **Montgomery/Native64x4InvDefs.lean** | Mathlib-free binary-GCD inversion runtime ([eprint 2020/972](https://eprint.iacr.org/2020/972)) over four limbs: the `GcdData` schedule, the candidate, and the checked `invGcdRaw`. |
-| **Montgomery/Native64x4Inv.lean** | Correctness of the checked four-limb inversion (`invGcdRaw`, wrapper `FastField.invGcd`) and the candidate's mac-width safety. |
+| **Montgomery/Native64x4Inv.lean** | Correctness of the checked four-limb inversion (`invGcdRaw`, wrapper `FastField.invGcd`), the candidate's mac-width safety, and signed-word divstep agreement for the main loop, final chunks, and candidate (`gcdInvCandidate_gcdInnerFast`). |
 | **Pasta.lean** | Facade for the Pasta modules, re-exporting the canonical Pallas/Vesta base fields and their fast native-word implementations. |
 | **Pasta/Basic.lean** | The two 255-bit Pasta base primes (Pallas base = Vesta scalar and vice versa), with Pratt primality certificates. |
 | **Pasta/Fast.lean** | Pallas- and Vesta-namespaced API over the shared four-limb fast-field implementation, with per-field constants and canonical-field bridges. |
