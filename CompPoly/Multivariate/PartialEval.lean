@@ -13,7 +13,19 @@ public import Mathlib.Algebra.MvPolynomial.Degrees
 
 `partialEvalFirst a p` fixes variable `0` of a multivariate computable
 polynomial to a scalar value, together with its evaluation lemma and the
-per-variable degree-bound lemma.
+per-variable degree-bound lemmas.
+
+## Ring structure
+
+`partialEvalFirstHom a` bundles `partialEvalFirst a` as a ring homomorphism. It is
+`eval₂Hom CHom (Fin.cons (C a) X)`, and `partialEvalFirstHom_apply` shows that it agrees with
+`partialEvalFirst a`, which stays the computable `bind₁` substitution. The lemmas
+`partialEvalFirst_zero`, `partialEvalFirst_one`, `partialEvalFirst_add`, `partialEvalFirst_mul`,
+`partialEvalFirst_neg` and `partialEvalFirst_sub` are `map_*` of this homomorphism. A
+homomorphism keeps these lemmas valid if `bind₁` changes, and gives the rest of the `map_*` API
+(`map_pow`, `map_sum`, `map_prod`) through `partialEvalFirstHom_apply`. It is a ring
+homomorphism rather than an algebra homomorphism because the `Algebra R (CMvPolynomial n R)`
+instance is noncomputable, while `eval₂Hom` and `CHom` are computable.
 -/
 
 @[expose] public section
@@ -114,6 +126,83 @@ private lemma partialEvalFirst_eval₂_degreeOf_le [Nontrivial R] {deg : ℕ}
 def partialEvalFirst (a : R) (p : CMvPolynomial (n + 1) R) : CMvPolynomial n R :=
   bind₁ (Fin.cons (C a) X) p
 
+/-- `partialEvalFirst a` bundled as a ring homomorphism. -/
+def partialEvalFirstHom (a : R) : CMvPolynomial (n + 1) R →+* CMvPolynomial n R :=
+  eval₂Hom CHom (Fin.cons (C a) X)
+
+/-- The ring homomorphism `partialEvalFirstHom a` computes `partialEvalFirst a`.
+
+It has low `simp` priority, following the Mathlib library note «hom simp lemma priority».
+`simp` then first applies `map_pow`, `map_sum` and the other `map_*` lemmas to
+`partialEvalFirstHom a`, and only then unfolds it to `partialEvalFirst a`. -/
+@[simp low]
+theorem partialEvalFirstHom_apply (a : R) (p : CMvPolynomial (n + 1) R) :
+    partialEvalFirstHom a p = partialEvalFirst a p := by
+  rw [partialEvalFirst, bind₁_eq_aeval]
+  rfl
+
+/-! ## Action on ring operations and generators -/
+
+/-- Fixing variable `0` sends `0` to `0`. -/
+@[simp]
+theorem partialEvalFirst_zero (a : R) :
+    partialEvalFirst a (0 : CMvPolynomial (n + 1) R) = 0 := by
+  rw [← partialEvalFirstHom_apply, _root_.map_zero]
+
+/-- Fixing variable `0` sends `1` to `1`. -/
+@[simp]
+theorem partialEvalFirst_one (a : R) :
+    partialEvalFirst a (1 : CMvPolynomial (n + 1) R) = 1 := by
+  rw [← partialEvalFirstHom_apply, _root_.map_one]
+
+/-- Fixing variable `0` commutes with addition. -/
+@[simp]
+theorem partialEvalFirst_add (a : R) (p q : CMvPolynomial (n + 1) R) :
+    partialEvalFirst a (p + q) = partialEvalFirst a p + partialEvalFirst a q := by
+  simp only [← partialEvalFirstHom_apply, _root_.map_add]
+
+/-- Fixing variable `0` commutes with multiplication. -/
+@[simp]
+theorem partialEvalFirst_mul (a : R) (p q : CMvPolynomial (n + 1) R) :
+    partialEvalFirst a (p * q) = partialEvalFirst a p * partialEvalFirst a q := by
+  simp only [← partialEvalFirstHom_apply, _root_.map_mul]
+
+/-- Fixing variable `0` leaves a constant unchanged. -/
+@[simp]
+theorem partialEvalFirst_C (a c : R) :
+    partialEvalFirst a (C c : CMvPolynomial (n + 1) R) = C c := by
+  rw [partialEvalFirst, bind₁_C]
+
+/-- Fixing variable `0` to `a` turns `X 0` into the constant `a`. -/
+@[simp]
+theorem partialEvalFirst_X_zero (a : R) :
+    partialEvalFirst a (X 0 : CMvPolynomial (n + 1) R) = C a := by
+  rw [partialEvalFirst, bind₁_X, Fin.cons_zero]
+
+/-- Fixing variable `0` shifts every other variable down by one. -/
+@[simp]
+theorem partialEvalFirst_X_succ (a : R) (j : Fin n) :
+    partialEvalFirst a (X j.succ : CMvPolynomial (n + 1) R) = X j := by
+  rw [partialEvalFirst, bind₁_X, Fin.cons_succ]
+
+section CommRing
+
+variable {R : Type*} [CommRing R] [BEq R] [LawfulBEq R]
+
+/-- Fixing variable `0` commutes with negation. -/
+@[simp]
+theorem partialEvalFirst_neg (a : R) (p : CMvPolynomial (n + 1) R) :
+    partialEvalFirst a (-p) = -partialEvalFirst a p := by
+  simp only [← partialEvalFirstHom_apply, _root_.map_neg]
+
+/-- Fixing variable `0` commutes with subtraction. -/
+@[simp]
+theorem partialEvalFirst_sub (a : R) (p q : CMvPolynomial (n + 1) R) :
+    partialEvalFirst a (p - q) = partialEvalFirst a p - partialEvalFirst a q := by
+  simp only [← partialEvalFirstHom_apply, _root_.map_sub]
+
+end CommRing
+
 /-! ## Evaluation lemma -/
 
 /-- `partialEvalFirst a p` correctly implements partial evaluation. -/
@@ -181,6 +270,21 @@ theorem partialEvalFirst_degreeOf_le [Nontrivial R] {deg : ℕ} (a : R)
   rw [← hdegree] at hEval
   exact (Finset.le_sup (s := (Lawful.monomials (partialEvalFirst a p)).toFinset)
     (f := fun m => m.degreeOf i) (by simpa using hmono)).trans hEval
+
+/-- Fixing variable `0` does not raise the degree of a remaining variable: the degree of
+`partialEvalFirst a p` in variable `j` is at most the degree of `p` in variable `j.succ`. -/
+theorem degreeOf_partialEvalFirst_le (a : R) (j : Fin n) (p : CMvPolynomial (n + 1) R) :
+    (partialEvalFirst a p).degreeOf j ≤ p.degreeOf j.succ := by
+  rcases subsingleton_or_nontrivial R with hR | hR
+  · rw [congrFun (degreeOf_equiv (S := R) (p := partialEvalFirst a p)) j,
+      Subsingleton.elim (fromCMvPolynomial (partialEvalFirst a p)) 0,
+      MvPolynomial.degreeOf_zero]
+    exact Nat.zero_le _
+  · refine Finset.sup_le fun mono hmono => ?_
+    refine partialEvalFirst_degreeOf_le a j p (fun mono' hmono' => ?_) mono
+      (List.mem_toFinset.mp hmono)
+    exact Finset.le_sup (f := fun m : CMvMonomial (n + 1) => m.degreeOf j.succ)
+      (List.mem_toFinset.mpr hmono')
 
 end CMvPolynomial
 

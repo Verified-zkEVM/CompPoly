@@ -6,11 +6,13 @@ Authors: Quang Dao
 module
 
 public import CompPoly.Multivariate.Operations
+public import CompPoly.Multivariate.VarsDegrees
 
 /-!
   # Multivariate Typeclass-Minimization Tests
 
-  Compile-time regressions for the weakened multivariate core assumptions.
+  Compile-time regressions for the weakened multivariate core assumptions, including
+  the per-variable degree bounds of `VarsDegrees.lean`.
   The coefficient type below intentionally has `Zero`, `One`, `Add`, `Neg`, and `Mul`,
   but no semiring or ring structure, so these examples fail if stronger assumptions
   creep back into the API.
@@ -100,6 +102,33 @@ example (p : CMvPolynomial 1 MinimalCoeff) (q : CMvPolynomial 2 MinimalCoeff) :
 example (p : CMvPolynomial 1 MinimalCoeff) (q : CMvPolynomial 2 MinimalCoeff) :
     CMvPolynomial 2 MinimalCoeff :=
   p * q
+
+/-! ### Per-variable degree bounds -/
+
+instance : NeZero (1 : MinimalCoeff) :=
+  ⟨fun h => absurd (congrArg MinimalCoeff.val h) (by decide)⟩
+
+example : (C (R := MinimalCoeff) 1 : CMvPolynomial 2 MinimalCoeff).degreeOf x0 = 0 :=
+  degreeOf_C 1 x0
+
+example : (X (R := MinimalCoeff) x1 : CMvPolynomial 2 MinimalCoeff).degreeOf x1 = 1 := by
+  rw [degreeOf_X]
+  rfl
+
+example (p q : CMvPolynomial 2 MinimalCoeff) :
+    (p + q).degreeOf x0 ≤ max (p.degreeOf x0) (q.degreeOf x0) :=
+  degreeOf_add_le x0 p q
+
+example (p q : CMvPolynomial 2 MinimalCoeff) :
+    (p * q).degreeOf x0 ≤ p.degreeOf x0 + q.degreeOf x0 :=
+  degreeOf_mul_le x0 p q
+
+-- `MinimalCoeff` has no `NatCast`, which `p ^ k` needs, so the power bound is
+-- checked over a coefficient type with only the operations its statement uses.
+example {R : Type} [Zero R] [Add R] [Mul R] [NatCast R] [BEq R] [LawfulBEq R]
+    (p : CMvPolynomial 2 R) (k : ℕ) :
+    (p ^ k).degreeOf x0 ≤ k * p.degreeOf x0 :=
+  degreeOf_pow_le x0 p k
 
 end CMvPolynomial
 
