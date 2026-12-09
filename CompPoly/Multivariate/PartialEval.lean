@@ -130,8 +130,12 @@ def partialEvalFirst (a : R) (p : CMvPolynomial (n + 1) R) : CMvPolynomial n R :
 def partialEvalFirstHom (a : R) : CMvPolynomial (n + 1) R →+* CMvPolynomial n R :=
   eval₂Hom CHom (Fin.cons (C a) X)
 
-/-- The ring homomorphism `partialEvalFirstHom a` computes `partialEvalFirst a`. -/
-@[simp]
+/-- The ring homomorphism `partialEvalFirstHom a` computes `partialEvalFirst a`.
+
+It has low `simp` priority, following the Mathlib library note «hom simp lemma priority».
+`simp` then first applies `map_pow`, `map_sum` and the other `map_*` lemmas to
+`partialEvalFirstHom a`, and only then unfolds it to `partialEvalFirst a`. -/
+@[simp low]
 theorem partialEvalFirstHom_apply (a : R) (p : CMvPolynomial (n + 1) R) :
     partialEvalFirstHom a p = partialEvalFirst a p := by
   rw [partialEvalFirst, bind₁_eq_aeval]

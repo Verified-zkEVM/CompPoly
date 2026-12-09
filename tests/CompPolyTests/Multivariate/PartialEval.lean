@@ -51,30 +51,25 @@ example (a : ℚ) (i : Fin 1) :
     partialEvalFirst a (CMvPolynomial.X i.succ) = CMvPolynomial.X i := by
   simp only [partialEvalFirst, Nat.reduceAdd, bind₁_X, Fin.cons_succ]
 
--- The named generator lemmas give the same results.
-example (a c : ℚ) :
-    partialEvalFirst (n := 1) a (CMvPolynomial.C c) = CMvPolynomial.C c :=
-  partialEvalFirst_C a c
-
-example (a : ℚ) :
-    partialEvalFirst (n := 1) a (CMvPolynomial.X 0) = CMvPolynomial.C a :=
-  partialEvalFirst_X_zero a
-
-example (a : ℚ) (i : Fin 1) :
-    partialEvalFirst a (CMvPolynomial.X i.succ) = CMvPolynomial.X i :=
-  partialEvalFirst_X_succ a i
-
 /-! ## Action on ring operations -/
 
--- `simp` pushes `partialEvalFirst` through a product, a sum, and a constant. This is
--- the shape of a Sum-check summand `eq(τ, ·) * G`.
-example (a : ℚ) (p q : CMvPolynomial 3 ℚ) :
-    partialEvalFirst a (p * q + CMvPolynomial.C 2)
-      = partialEvalFirst a p * partialEvalFirst a q + CMvPolynomial.C 2 := by
-  simp only [partialEvalFirst_add, partialEvalFirst_mul, partialEvalFirst_C]
+-- Bare `simp` uses the generator and ring-operation lemmas: a constant, `X 0`, and
+-- `X j.succ` for a symbolic `j`, combined by a product and a sum. This is the shape
+-- of a Sum-check summand `eq(τ, ·) * G`.
+example (a c : ℚ) (j : Fin 2) (p : CMvPolynomial 3 ℚ) :
+    partialEvalFirst a (CMvPolynomial.C c * CMvPolynomial.X 0 * p + CMvPolynomial.X j.succ)
+      = CMvPolynomial.C c * CMvPolynomial.C a * partialEvalFirst a p + CMvPolynomial.X j := by
+  simp
 
--- On the concrete polynomial `(X 0 - X 1) * X 1`, fixing variable `0` to `2`
--- gives `(C 2 - X 0) * X 0`.
+-- Bare `simp` also handles zero, one, negation and subtraction.
+example (a : ℚ) (p q : CMvPolynomial 2 ℚ) :
+    partialEvalFirst a (-p + 1 - q + 0) = -partialEvalFirst a p + 1 - partialEvalFirst a q := by
+  simp
+
+-- A literal index such as `1 : Fin 2` is not syntactically a successor, so
+-- `partialEvalFirst_X_succ` needs the rewrite `1 = Fin.succ 0` first. That rewrite
+-- is not a `simp` lemma because it loops against `Fin.succ_zero_eq_one`. On
+-- `(X 0 - X 1) * X 1`, fixing variable `0` to `2` gives `(C 2 - X 0) * X 0`.
 example :
     partialEvalFirst (2 : ℚ)
         ((CMvPolynomial.X 0 - CMvPolynomial.X 1) * CMvPolynomial.X 1 : CMvPolynomial 2 ℚ)
@@ -82,18 +77,20 @@ example :
   simp only [partialEvalFirst_mul, partialEvalFirst_sub, partialEvalFirst_X_zero,
     show (1 : Fin 2) = Fin.succ 0 from rfl, partialEvalFirst_X_succ]
 
--- `partialEvalFirst_one` and `partialEvalFirst_neg`.
-example (a : ℚ) (p : CMvPolynomial 2 ℚ) :
-    partialEvalFirst a (-p + 1) = -partialEvalFirst a p + 1 := by
-  simp only [partialEvalFirst_add, partialEvalFirst_neg, partialEvalFirst_one]
+/-! ## The bundled homomorphism -/
 
-example (a : ℚ) : partialEvalFirst a (0 : CMvPolynomial 2 ℚ) = 0 :=
-  partialEvalFirst_zero a
+-- `partialEvalFirstHom_apply` has low `simp` priority, so bare `simp` applies `map_pow`
+-- to the homomorphism before it unfolds the homomorphism.
+example (a : ℚ) (p : CMvPolynomial 2 ℚ) (k : ℕ) :
+    partialEvalFirstHom a (p ^ k) = partialEvalFirstHom a p ^ k := by
+  simp
 
--- The bundled homomorphism gives the rest of the `map_*` API, such as `map_pow`.
-example (a : ℚ) (p : CMvPolynomial 2 ℚ) :
-    partialEvalFirst a (p ^ 3) = partialEvalFirst a p ^ 3 := by
-  simp only [← partialEvalFirstHom_apply, _root_.map_pow]
+-- A mixed goal with a power, a product, a finite sum and a constant.
+example (a : ℚ) (p q : CMvPolynomial 2 ℚ) (f : Fin 3 → CMvPolynomial 2 ℚ) (k : ℕ) :
+    partialEvalFirstHom a (p ^ k * q + ∑ i, f i + CMvPolynomial.C 5)
+      = partialEvalFirst a p ^ k * partialEvalFirst a q
+        + ∑ i, partialEvalFirst a (f i) + CMvPolynomial.C 5 := by
+  simp
 
 /-! ## Agreement with direct evaluation -/
 
