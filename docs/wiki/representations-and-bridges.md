@@ -118,6 +118,16 @@ On `KoalaBear.Fast.Field`, the fold is faster than `evalMle`. On the `ZMod` carr
 once per layer. Use `evalMle` on `ZMod` carriers. The `multilinear-lagrange-basis-koalabear`
 group times `lagrangeBasisFast` against `lagrangeBasis`.
 
+[`../../CompPoly/Multilinear/Hypercube.lean`](../../CompPoly/Multilinear/Hypercube.lean)
+splits a hypercube table into slices along its high or low coordinates. A Boolean high
+coordinate selects a slice (`evalMle_append_vertex`), and `placeSlice` is the converse.
+[`../../CompPoly/Multilinear/Stacking.lean`](../../CompPoly/Multilinear/Stacking.lean)
+lays tables of different sizes, largest first, into one table. Each table then sits on the
+subcube of its selector bits, so evaluating the stack at those bits evaluates the table
+(`Blocks.stack_eval₂`).
+[`../../CompPoly/Multilinear/AmbientStacking.lean`](../../CompPoly/Multilinear/AmbientStacking.lean)
+gives the stack's value at any point (`Blocks.stack_eval_ambient`).
+
 `CMlPolynomial.evalWithProducts` supports coefficient evaluation through a separate
 product accumulator. It returns a value in the coefficient type after reducing the
 accumulated products with an additive homomorphism. Its correctness theorem requires
