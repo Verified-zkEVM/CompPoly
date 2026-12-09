@@ -150,14 +150,6 @@ private lemma mem_of_mem_toList {u : Unlawful n R} {b : CMvMonomial n × R}
   rw [ExtTreeMap.mem_iff_isSome_getElem?, h]
   rfl
 
-/-- A predicate preserved by every step of a left fold holds for the result. -/
-private lemma foldl_induction {α β : Type*} (P : α → Prop) (f : α → β → α) :
-    ∀ (l : List β) (init : α), P init → (∀ a, P a → ∀ b ∈ l, P (f a b)) → P (l.foldl f init)
-  | [], _, h0, _ => h0
-  | b :: l, init, h0, hs =>
-      foldl_induction P f l (f init b) (hs init h0 b List.mem_cons_self)
-        (fun a ha b' hb' => hs a ha b' (List.mem_cons_of_mem _ hb'))
-
 /-- Multiplying monomials adds their exponents. -/
 private lemma degreeOf_add_monomial (m₁ m₂ : CMvMonomial n) (i : Fin n) :
     (m₁ + m₂).degreeOf i = m₁.degreeOf i + m₂.degreeOf i := by
@@ -229,9 +221,9 @@ lemma degreeOf_mul_le [Zero R] [Add R] [Mul R] [BEq R] [LawfulBEq R] (i : Fin n)
     change P (Unlawful.mul p.1 q.1)
     unfold Unlawful.mul
     rw [ExtTreeMap.foldl_eq_foldl_toList]
-    refine foldl_induction P _ _ _ h0 fun a ha b hb => hadd _ _ ha ?_
+    refine List.foldlRecOn (motive := P) _ _ h0 fun a ha b hb => hadd _ _ ha ?_
     rw [ExtTreeMap.foldl_eq_foldl_toList]
-    refine foldl_induction P _ _ _ h0 fun a' ha' b' hb' => hadd _ _ ha' ?_
+    refine List.foldlRecOn (motive := P) _ _ h0 fun a' ha' b' hb' => hadd _ _ ha' ?_
     intro m hm
     rw [mem_singleton_unlawful hm, degreeOf_add_monomial]
     exact Nat.add_le_add (degreeOf_le_of_mem (mem_of_mem_toList hb))

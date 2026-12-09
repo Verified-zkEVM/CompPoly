@@ -61,9 +61,14 @@ example (a c : ℚ) (j : Fin 2) (p : CMvPolynomial 3 ℚ) :
       = CMvPolynomial.C c * CMvPolynomial.C a * partialEvalFirst a p + CMvPolynomial.X j := by
   simp
 
--- Bare `simp` also handles zero, one, negation and subtraction.
+-- Bare `simp` also handles one, negation and subtraction.
 example (a : ℚ) (p q : CMvPolynomial 2 ℚ) :
-    partialEvalFirst a (-p + 1 - q + 0) = -partialEvalFirst a p + 1 - partialEvalFirst a q := by
+    partialEvalFirst a (-p + 1 - q) = -partialEvalFirst a p + 1 - partialEvalFirst a q := by
+  simp
+
+-- Bare `simp` sends the zero polynomial to zero. Inside a sum, `add_zero` would remove
+-- the zero first, so this goal is standalone.
+example (a : ℚ) : partialEvalFirst a (0 : CMvPolynomial 2 ℚ) = 0 := by
   simp
 
 -- A literal index such as `1 : Fin 2` is not syntactically a successor, so
