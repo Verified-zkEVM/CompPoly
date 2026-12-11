@@ -49,6 +49,10 @@ on top (root finding and Reed-Solomon coding).
   `ofFnEquiv` identifies `degreeLT n` with coefficient functions on `Fin n`.
   Over a finite coefficient type, `instFintypeDegreeLT` uses this equivalence to enumerate the
   subtype, and `card_degreeLT` gives its cardinality.
+- **DegreeLT.lean** — `DegreeLT R n`, a short name for the subtype `degreeLT n`, with its
+  Mathlib view `DegreeLT.toPoly` (a bijection onto `Polynomial.degreeLT R n`), closure under
+  negation, subtraction and multiplication, and the computable `DegreeLT.interpolate` and
+  `DegreeLT.divByMonic` into the carrier.
 - **Deriv.lean** — Formal derivative `CPolynomial.derivative` and the Taylor shift `CPolynomial.taylor`.
 - **Modular.lean** — Executable modular arithmetic over the `MulContext` / `ModContext` backends.
 - **DivisionCorrectness.lean** — Correctness theorems for the division-style algorithms.
@@ -58,7 +62,8 @@ on top (root finding and Reed-Solomon coding).
 
 ## Interpolation and evaluation
 
-- **Lagrange.lean** — Lagrange interpolation: `nodal`, `interpolate`, `interpolatePow`.
+- **Lagrange.lean** — Lagrange interpolation: `nodal`, `interpolate`, `interpolatePow`, with the
+  degree bound `interpolate_mem_degreeLT` and the node values `eval_interpolate_at_node`.
 - **LagrangeArray.lean** — Finite-index array adapters for `CLagrange.interpolate`.
 - **CoefficientInterpolation.lean** — Coefficient-form interpolation from the node vanishing polynomial, via `R = ∑ᵢ yᵢ / G'(xᵢ) · G / (X - xᵢ)`.
 - **Barycentric.lean** — Fixed-domain barycentric interpolation with precomputed weights, for repeated queries over one node set.

@@ -344,6 +344,7 @@ public import CompPoly.Univariate.Bytes
 public import CompPoly.Univariate.CMvEquiv
 public import CompPoly.Univariate.CoefficientInterpolation
 public import CompPoly.Univariate.Context
+public import CompPoly.Univariate.DegreeLT
 public import CompPoly.Univariate.Deriv
 public import CompPoly.Univariate.DivisionCorrectness
 public import CompPoly.Univariate.EuclideanAlgorithm
