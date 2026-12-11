@@ -229,6 +229,22 @@ lemma cinterpolate_eq_interpolate
   show (interpolateRaw s x y).toPoly = _
   rw [toPoly_interpolateRaw, Lagrange.interpolate_apply]
 
+/-- If the nodes `x` are injective on `s`, the interpolant of any values `y` on `s` has degree
+less than `#s`. For `s = ∅` the interpolant is zero. -/
+theorem interpolate_mem_degreeLT {ι : Type*} [DecidableEq ι] {s : Finset ι} {x : ι → R}
+    (hx : Set.InjOn x s) (y : ι → R) :
+    interpolate s x y ∈ degreeLT (R := R) s.card := by
+  rw [degreeLT_toPoly, cinterpolate_eq_interpolate, Polynomial.mem_degreeLT]
+  exact Lagrange.degree_interpolate_lt y hx
+
+/-- If the nodes `x` are injective on `s`, the interpolant of `y` takes the value `y i` at the
+node `x i` of each `i ∈ s`. -/
+theorem eval_interpolate_at_node {ι : Type*} [DecidableEq ι] {s : Finset ι} {x : ι → R}
+    (y : ι → R) (hx : Set.InjOn x s) {i : ι} (hi : i ∈ s) :
+    (interpolate s x y).eval (x i) = y i := by
+  rw [eval_toPoly, cinterpolate_eq_interpolate]
+  exact Lagrange.eval_interpolate_at_node y hx hi
+
 /-- Produces the unique polynomial of degree at most n-1 that equals r[i] at ω^i
     for i = 0, 1, ..., n-1.
 
