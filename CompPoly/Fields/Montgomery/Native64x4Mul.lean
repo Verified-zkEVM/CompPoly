@@ -225,5 +225,265 @@ theorem squareCached_eq_mul (q : Limbs4) (negInv : UInt64) (a : Limbs4) :
   simp only [squareCached, mul, mulUnreduced, mulRound, mulAccum, macWords_mul,
     h01, h02, h03, h12, h13, h23]
 
+/-! ### Separated operand scanning (SOS) squaring -/
+
+private theorem shl1_toNat (x : UInt64) : (x <<< 1).toNat = 2 * (x.toNat % 2 ^ 63) := by
+  have hx := UInt64.toNat_lt x
+  rw [UInt64.toNat_shiftLeft, show ((1 : UInt64).toNat % 64) = 1 from by decide,
+    Nat.shiftLeft_eq]
+  omega
+
+private theorem shr63_toNat (x : UInt64) : (x >>> 63).toNat = x.toNat / 2 ^ 63 := by
+  rw [UInt64.toNat_shiftRight, show ((63 : UInt64).toNat % 64) = 63 from by decide,
+    Nat.shiftRight_eq_div_pow]
+
+private theorem even_lor_bit {a b : ℕ} (hb : b ≤ 1) : (2 * a) ||| b = 2 * a + b := by
+  rcases (show b = 0 ∨ b = 1 by omega) with rfl | rfl
+  · simp only [Nat.or_zero, Nat.add_zero]
+  · apply Nat.eq_of_testBit_eq
+    intro i
+    rw [Nat.testBit_or]
+    cases i with
+    | zero =>
+      simp only [Nat.testBit_zero, Nat.mul_mod_right]
+      have hmod : (2 * a + 1) % 2 = 1 := by omega
+      rw [hmod]
+      decide
+    | succ n =>
+      have h1n : (1 : ℕ).testBit (n + 1) = false := by
+        simp only [Nat.testBit_succ, Nat.div_eq_of_lt (by decide : 1 < 2), Nat.zero_testBit]
+      have h2a : (2 * a).testBit (n + 1) = a.testBit n := by
+        rw [Nat.testBit_succ, Nat.mul_div_right _ (by decide)]
+      have h2a1 : (2 * a + 1).testBit (n + 1) = a.testBit n := by
+        rw [Nat.testBit_succ, show (2 * a + 1) / 2 = a by omega]
+      rw [h1n, Bool.or_false, h2a, h2a1]
+
+private theorem shl1_or_shr63_toNat (x y : UInt64) :
+    ((x <<< 1) ||| (y >>> 63)).toNat = 2 * (x.toNat % 2 ^ 63) + y.toNat / 2 ^ 63 := by
+  have hy := UInt64.toNat_lt y
+  rw [UInt64.toNat_or, shl1_toNat, shr63_toNat]
+  exact even_lor_bit (by omega)
+
+/-- One round of in-place low-half Montgomery reduction cancels the low limb and divides
+by `2 ^ 64` exactly. -/
+theorem reduceLowRound_spec (q : Limbs4) (negInv : UInt64) (t : Limbs4)
+    (hnq : negInv.toNat * q.toNat % 2 ^ 64 = 2 ^ 64 - 1) :
+    2 ^ 64 * (reduceLowRound q negInv t).toNat =
+      t.toNat + (montM t.l0 negInv).toNat * q.toNat := by
+  have hmv : (montM t.l0 negInv).toNat = t.l0.toNat * negInv.toNat % 2 ^ 64 :=
+    montM_toNat _ _
+  obtain ⟨w0, u0, f0, g0⟩ := mac_spec t.l0 (montM t.l0 negInv) q.l0 0
+  obtain ⟨w1, u1, f1, g1⟩ := mac_spec t.l1 (montM t.l0 negInv) q.l1 u0
+  obtain ⟨w2, u2, f2, g2⟩ := mac_spec t.l2 (montM t.l0 negInv) q.l2 u1
+  obtain ⟨w3, u3, f3, g3⟩ := mac_spec t.l3 (montM t.l0 negInv) q.l3 u2
+  rw [UInt64.toNat_zero] at g0
+  have hw0 : w0.toNat = 0 := by
+    have hw := UInt64.toNat_lt w0
+    rw [hmv] at g0
+    exact montM_low_zero (UInt64.toNat_lt t.l0) (Limbs4.toNat_mod q) hnq
+      (by rw [Nat.add_zero] at g0; exact g0) hw
+  have hchain := carry_chain_sum g0 g1 g2 g3
+  have hmul := mul_sum4 (montM t.l0 negInv).toNat q.l0.toNat q.l1.toNat q.l2.toNat q.l3.toNat
+  change (montM t.l0 negInv).toNat * q.toNat = _ at hmul
+  have hdef : reduceLowRound q negInv t = ⟨w1, w2, w3, u3⟩ := by
+    simp only [reduceLowRound, f0, f1, f2, f3]
+  rw [hdef]
+  change 2 ^ 64 * (w1.toNat + 2 ^ 64 * w2.toNat + 2 ^ 128 * w3.toNat + 2 ^ 192 * u3.toNat) =
+    (t.l0.toNat + 2 ^ 64 * t.l1.toNat + 2 ^ 128 * t.l2.toNat + 2 ^ 192 * t.l3.toNat) +
+      (montM t.l0 negInv).toNat * q.toNat
+  omega
+
+/-- Four low-half Montgomery reduction rounds produce a four-limb value satisfying
+`2 ^ 256 * t₄ = t₀ + M * q` with `M < 2 ^ 256`. -/
+private theorem reduceLow4_spec (q : Limbs4) (negInv : UInt64) (t0 : Limbs4)
+    (hnq : negInv.toNat * q.toNat % 2 ^ 64 = 2 ^ 64 - 1) :
+    ∃ M : ℕ, M < 2 ^ 256 ∧
+      2 ^ 256 * (reduceLowRound q negInv (reduceLowRound q negInv
+        (reduceLowRound q negInv (reduceLowRound q negInv t0)))).toNat =
+        t0.toNat + M * q.toNat := by
+  set t1 := reduceLowRound q negInv t0
+  set t2 := reduceLowRound q negInv t1
+  set t3 := reduceLowRound q negInv t2
+  set t4 := reduceLowRound q negInv t3
+  have h0 : 2 ^ 64 * t1.toNat = t0.toNat + (montM t0.l0 negInv).toNat * q.toNat :=
+    reduceLowRound_spec q negInv t0 hnq
+  have h1 : 2 ^ 64 * t2.toNat = t1.toNat + (montM t1.l0 negInv).toNat * q.toNat :=
+    reduceLowRound_spec q negInv t1 hnq
+  have h2 : 2 ^ 64 * t3.toNat = t2.toNat + (montM t2.l0 negInv).toNat * q.toNat :=
+    reduceLowRound_spec q negInv t2 hnq
+  have h3 : 2 ^ 64 * t4.toNat = t3.toNat + (montM t3.l0 negInv).toNat * q.toNat :=
+    reduceLowRound_spec q negInv t3 hnq
+  have hm0 := UInt64.toNat_lt (montM t0.l0 negInv)
+  have hm1 := UInt64.toNat_lt (montM t1.l0 negInv)
+  have hm2 := UInt64.toNat_lt (montM t2.l0 negInv)
+  have hm3 := UInt64.toNat_lt (montM t3.l0 negInv)
+  refine ⟨(montM t0.l0 negInv).toNat + 2 ^ 64 * (montM t1.l0 negInv).toNat +
+      2 ^ 128 * (montM t2.l0 negInv).toNat + 2 ^ 192 * (montM t3.l0 negInv).toNat, by omega, ?_⟩
+  have hmul : ((montM t0.l0 negInv).toNat + 2 ^ 64 * (montM t1.l0 negInv).toNat +
+      2 ^ 128 * (montM t2.l0 negInv).toNat + 2 ^ 192 * (montM t3.l0 negInv).toNat) * q.toNat =
+      (montM t0.l0 negInv).toNat * q.toNat + 2 ^ 64 * ((montM t1.l0 negInv).toNat * q.toNat) +
+      2 ^ 128 * ((montM t2.l0 negInv).toNat * q.toNat) +
+      2 ^ 192 * ((montM t3.l0 negInv).toNat * q.toNat) := by ring
+  rw [hmul]
+  omega
+
+private theorem square4_expand (a0 a1 a2 a3 B : ℕ) :
+    (a0 + B * a1 + B ^ 2 * a2 + B ^ 3 * a3) * (a0 + B * a1 + B ^ 2 * a2 + B ^ 3 * a3) =
+      B * (2 * (a0 * a1 + B * (a0 * a2) + B ^ 2 * (a0 * a3 + a1 * a2) +
+        B ^ 3 * (a1 * a3) + B ^ 4 * (a2 * a3))) +
+      a0 * a0 + B ^ 2 * (a1 * a1) + B ^ 4 * (a2 * a2) + B ^ 6 * (a3 * a3) := by
+  ring
+
+/-- SOS Montgomery squaring is canonical and computes `a ^ 2 * (2 ^ 256)⁻¹ mod q`. -/
+theorem squareSos_spec (q : Limbs4) (negInv : UInt64) (a : Limbs4)
+    (hnq : negInv.toNat * q.toNat % 2 ^ 64 = 2 ^ 64 - 1) (haq : a.toNat < q.toNat) :
+    (squareSos q negInv a).toNat < q.toNat ∧
+      2 ^ 256 * (squareSos q negInv a).toNat ≡ a.toNat * a.toNat [MOD q.toNat] := by
+  have hp01 := mulHi_spec a.l0 a.l1
+  obtain ⟨r2, c2, e2, h2⟩ := mac_spec 0 a.l0 a.l2 (mulHi a.l0 a.l1)
+  obtain ⟨r3a, r4a, e3a, h3a⟩ := mac_spec 0 a.l0 a.l3 c2
+  obtain ⟨r3b, c3b, e3b, h3b⟩ := mac_spec r3a a.l1 a.l2 0
+  obtain ⟨r4b, r5a, e4b, h4b⟩ := mac_spec r4a a.l1 a.l3 c3b
+  obtain ⟨r5b, r6a, e5b, h5b⟩ := mac_spec r5a a.l2 a.l3 0
+  rw [UInt64.toNat_zero] at h2 h3a h3b h5b
+  have hoff : (a.l0 * a.l1).toNat + 2 ^ 64 * r2.toNat + 2 ^ 128 * r3b.toNat +
+      2 ^ 192 * r4b.toNat + 2 ^ 256 * r5b.toNat + 2 ^ 320 * r6a.toNat =
+      a.l0.toNat * a.l1.toNat + 2 ^ 64 * (a.l0.toNat * a.l2.toNat) +
+      2 ^ 128 * (a.l0.toNat * a.l3.toNat + a.l1.toNat * a.l2.toNat) +
+      2 ^ 192 * (a.l1.toNat * a.l3.toNat) + 2 ^ 256 * (a.l2.toNat * a.l3.toNat) := by
+    omega
+  let d7 := r6a >>> 63
+  let d6 := (r6a <<< 1) ||| (r5b >>> 63)
+  let d5 := (r5b <<< 1) ||| (r4b >>> 63)
+  let d4 := (r4b <<< 1) ||| (r3b >>> 63)
+  let d3 := (r3b <<< 1) ||| (r2 >>> 63)
+  let d2 := (r2 <<< 1) ||| ((a.l0 * a.l1) >>> 63)
+  let d1 := (a.l0 * a.l1) <<< 1
+  have hd7 : d7.toNat = r6a.toNat / 2 ^ 63 := shr63_toNat r6a
+  have hd6 : d6.toNat = 2 * (r6a.toNat % 2 ^ 63) + r5b.toNat / 2 ^ 63 :=
+    shl1_or_shr63_toNat r6a r5b
+  have hd5 : d5.toNat = 2 * (r5b.toNat % 2 ^ 63) + r4b.toNat / 2 ^ 63 :=
+    shl1_or_shr63_toNat r5b r4b
+  have hd4 : d4.toNat = 2 * (r4b.toNat % 2 ^ 63) + r3b.toNat / 2 ^ 63 :=
+    shl1_or_shr63_toNat r4b r3b
+  have hd3 : d3.toNat = 2 * (r3b.toNat % 2 ^ 63) + r2.toNat / 2 ^ 63 :=
+    shl1_or_shr63_toNat r3b r2
+  have hd2 : d2.toNat = 2 * (r2.toNat % 2 ^ 63) + (a.l0 * a.l1).toNat / 2 ^ 63 :=
+    shl1_or_shr63_toNat r2 (a.l0 * a.l1)
+  have hd1 : d1.toNat = 2 * ((a.l0 * a.l1).toNat % 2 ^ 63) := shl1_toNat (a.l0 * a.l1)
+  have hdbl : d1.toNat + 2 ^ 64 * d2.toNat + 2 ^ 128 * d3.toNat + 2 ^ 192 * d4.toNat +
+      2 ^ 256 * d5.toNat + 2 ^ 320 * d6.toNat + 2 ^ 384 * d7.toNat =
+      2 * ((a.l0 * a.l1).toNat + 2 ^ 64 * r2.toNat + 2 ^ 128 * r3b.toNat +
+        2 ^ 192 * r4b.toNat + 2 ^ 256 * r5b.toNat + 2 ^ 320 * r6a.toNat) := by
+    omega
+  have hp00 := mulHi_spec a.l0 a.l0
+  have hp11 := mulHi_spec a.l1 a.l1
+  have hp22 := mulHi_spec a.l2 a.l2
+  have hp33 := mulHi_spec a.l3 a.l3
+  obtain ⟨s1, k1, f1, g1, hk1⟩ := adc_spec d1 (mulHi a.l0 a.l0) 0 (by decide)
+  obtain ⟨s2, k2, f2, g2, hk2⟩ := adc_spec d2 (a.l1 * a.l1) k1 hk1
+  obtain ⟨s3, k3, f3, g3, hk3⟩ := adc_spec d3 (mulHi a.l1 a.l1) k2 hk2
+  obtain ⟨s4, k4, f4, g4, hk4⟩ := adc_spec d4 (a.l2 * a.l2) k3 hk3
+  obtain ⟨s5, k5, f5, g5, hk5⟩ := adc_spec d5 (mulHi a.l2 a.l2) k4 hk4
+  obtain ⟨s6, k6, f6, g6, hk6⟩ := adc_spec d6 (a.l3 * a.l3) k5 hk5
+  rw [UInt64.toNat_zero] at g1
+  have hdiag : (a.l0 * a.l0).toNat + 2 ^ 64 * s1.toNat + 2 ^ 128 * s2.toNat +
+      2 ^ 192 * s3.toNat + 2 ^ 256 * s4.toNat + 2 ^ 320 * s5.toNat +
+      2 ^ 384 * s6.toNat + 2 ^ 448 * (d7.toNat + (mulHi a.l3 a.l3).toNat + k6.toNat) =
+      2 ^ 64 * (d1.toNat + 2 ^ 64 * d2.toNat + 2 ^ 128 * d3.toNat + 2 ^ 192 * d4.toNat +
+        2 ^ 256 * d5.toNat + 2 ^ 320 * d6.toNat + 2 ^ 384 * d7.toNat) +
+      a.l0.toNat * a.l0.toNat + 2 ^ 128 * (a.l1.toNat * a.l1.toNat) +
+      2 ^ 256 * (a.l2.toNat * a.l2.toNat) + 2 ^ 384 * (a.l3.toNat * a.l3.toNat) := by
+    omega
+  have hsq : a.toNat * a.toNat =
+      2 ^ 64 * (2 * (a.l0.toNat * a.l1.toNat + 2 ^ 64 * (a.l0.toNat * a.l2.toNat) +
+        2 ^ 128 * (a.l0.toNat * a.l3.toNat + a.l1.toNat * a.l2.toNat) +
+        2 ^ 192 * (a.l1.toNat * a.l3.toNat) + 2 ^ 256 * (a.l2.toNat * a.l3.toNat))) +
+      a.l0.toNat * a.l0.toNat + 2 ^ 128 * (a.l1.toNat * a.l1.toNat) +
+      2 ^ 256 * (a.l2.toNat * a.l2.toNat) + 2 ^ 384 * (a.l3.toNat * a.l3.toNat) := by
+    have hpow2 : (2 ^ 64 : ℕ) ^ 2 = 2 ^ 128 := by
+      rw [show (128 : ℕ) = 64 * 2 from rfl, Nat.pow_mul]
+    have hpow3 : (2 ^ 64 : ℕ) ^ 3 = 2 ^ 192 := by
+      rw [show (192 : ℕ) = 64 * 3 from rfl, Nat.pow_mul]
+    have hpow4 : (2 ^ 64 : ℕ) ^ 4 = 2 ^ 256 := by
+      rw [show (256 : ℕ) = 64 * 4 from rfl, Nat.pow_mul]
+    have hpow6 : (2 ^ 64 : ℕ) ^ 6 = 2 ^ 384 := by
+      rw [show (384 : ℕ) = 64 * 6 from rfl, Nat.pow_mul]
+    have h := square4_expand a.l0.toNat a.l1.toNat a.l2.toNat a.l3.toNat (2 ^ 64)
+    rw [hpow2, hpow3, hpow4, hpow6] at h
+    rw [Limbs4.toNat]
+    exact h
+  have hwide : (a.l0 * a.l0).toNat + 2 ^ 64 * s1.toNat + 2 ^ 128 * s2.toNat +
+      2 ^ 192 * s3.toNat + 2 ^ 256 * s4.toNat + 2 ^ 320 * s5.toNat +
+      2 ^ 384 * s6.toNat + 2 ^ 448 * (d7.toNat + (mulHi a.l3 a.l3).toNat + k6.toNat) =
+      a.toNat * a.toNat := by
+    rw [hdiag, hdbl, hoff, ← hsq]
+  have ha_lt : a.toNat < 2 ^ 256 := Limbs4.toNat_lt a
+  have hsq_lt : a.toNat * a.toNat < 2 ^ 512 := by
+    rw [show (512 : ℕ) = 256 + 256 from rfl, Nat.pow_add]
+    exact Nat.mul_lt_mul_of_lt_of_lt ha_lt ha_lt
+  have hs7_lt : d7.toNat + (mulHi a.l3 a.l3).toNat + k6.toNat < 2 ^ 64 := by omega
+  have hs7 : (d7 + mulHi a.l3 a.l3 + k6).toNat =
+      d7.toNat + (mulHi a.l3 a.l3).toNat + k6.toNat := by
+    rw [UInt64.toNat_add, UInt64.toNat_add,
+      Nat.mod_eq_of_lt (by omega : d7.toNat + (mulHi a.l3 a.l3).toNat < 2 ^ 64),
+      Nat.mod_eq_of_lt hs7_lt]
+  let lo4 : Limbs4 := ⟨a.l0 * a.l0, s1, s2, s3⟩
+  let hi4 : Limbs4 := ⟨s4, s5, s6, d7 + mulHi a.l3 a.l3 + k6⟩
+  have hsplit : lo4.toNat + 2 ^ 256 * hi4.toNat = a.toNat * a.toNat := by
+    change ((a.l0 * a.l0).toNat + 2 ^ 64 * s1.toNat + 2 ^ 128 * s2.toNat + 2 ^ 192 * s3.toNat) +
+      2 ^ 256 * (s4.toNat + 2 ^ 64 * s5.toNat + 2 ^ 128 * s6.toNat +
+        2 ^ 192 * (d7 + mulHi a.l3 a.l3 + k6).toNat) = a.toNat * a.toNat
+    rw [hs7]
+    omega
+  obtain ⟨M, hM, hred⟩ := reduceLow4_spec q negInv lo4 hnq
+  set t4 := reduceLowRound q negInv (reduceLowRound q negInv
+    (reduceLowRound q negInv (reduceLowRound q negInv lo4)))
+  obtain ⟨z0, z1, z2, z3, z4, eadd, _, hadd⟩ := addLimbs_spec t4 hi4
+  have hst : (⟨z0, z1, z2, z3, z4⟩ : State5).toNat = t4.toNat + hi4.toNat := by
+    rw [State5.toNat]
+    exact hadd
+  have hcomb : 2 ^ 256 * (⟨z0, z1, z2, z3, z4⟩ : State5).toNat =
+      a.toNat * a.toNat + M * q.toNat := by
+    rw [hst, Nat.mul_add, hred]
+    omega
+  have hq_lt : q.toNat < 2 ^ 256 := Limbs4.toNat_lt q
+  have hbound : (⟨z0, z1, z2, z3, z4⟩ : State5).toNat < 2 * q.toNat := by
+    have h1 : a.toNat * a.toNat < 2 ^ 256 * q.toNat :=
+      Nat.mul_lt_mul_of_lt_of_lt (haq.trans hq_lt) haq
+    have h2 : M * q.toNat < 2 ^ 256 * q.toNat :=
+      Nat.mul_lt_mul_of_pos_right hM (by omega)
+    omega
+  have hmod : 2 ^ 256 * (⟨z0, z1, z2, z3, z4⟩ : State5).toNat ≡
+      a.toNat * a.toNat [MOD q.toNat] := by
+    change (2 ^ 256 * (⟨z0, z1, z2, z3, z4⟩ : State5).toNat) % q.toNat = _
+    rw [hcomb, Nat.add_mul_mod_self_right]
+  have hdef : squareSos q negInv a = condSubWide q ⟨z0, z1, z2, z3, z4⟩ := by
+    dsimp only [d1, d2, d3, d4, d5, d6, d7, lo4, hi4, t4] at f1 f2 f3 f4 f5 f6 eadd
+    simp only [squareSos, e2, e3a, e3b, e4b, e5b, f1, f2, f3, f4, f5, f6, eadd]
+  rw [hdef]
+  exact mul_finish q ⟨z0, z1, z2, z3, z4⟩ hbound hmod
+
+/-- SOS squaring agrees with CIOS self-multiplication on canonical inputs. -/
+theorem squareSos_eq_mul (q : Limbs4) (negInv : UInt64) (a : Limbs4)
+    (hnq : negInv.toNat * q.toNat % 2 ^ 64 = 2 ^ 64 - 1) (haq : a.toNat < q.toNat) :
+    squareSos q negInv a = mul q negInv a a := by
+  obtain ⟨hsq_lt, hsq_mod⟩ := squareSos_spec q negInv a hnq haq
+  obtain ⟨hmul_lt, hmul_mod⟩ := mul_spec q negInv a a hnq haq
+  have hodd : q.toNat % 2 = 1 := by
+    by_contra h
+    have heven : q.toNat = 2 * (q.toNat / 2) := by omega
+    have hmul2 : negInv.toNat * q.toNat = 2 * (negInv.toNat * (q.toNat / 2)) := by
+      conv_lhs => rw [heven]
+      ring
+    omega
+  have hcop : Nat.Coprime q.toNat (2 ^ 256) :=
+    (Nat.Coprime.pow_left 256 (Nat.coprime_two_left.mpr (Nat.odd_iff.mpr hodd))).symm
+  have hcong : (squareSos q negInv a).toNat ≡ (mul q negInv a a).toNat [MOD q.toNat] :=
+    Nat.ModEq.cancel_left_of_coprime hcop (hsq_mod.trans hmul_mod.symm)
+  apply Limbs4.ext_of_toNat
+  change (squareSos q negInv a).toNat % q.toNat = (mul q negInv a a).toNat % q.toNat at hcong
+  rwa [Nat.mod_eq_of_lt hsq_lt, Nat.mod_eq_of_lt hmul_lt] at hcong
+
 end Native64x4
 end Montgomery

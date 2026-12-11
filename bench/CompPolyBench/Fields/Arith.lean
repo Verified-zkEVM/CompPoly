@@ -168,6 +168,22 @@ def ThroughputPattern.units (pattern : ThroughputPattern) (rounds : Nat) : Nat :
       | .parallel2 => chainThroughputPair op rounds constant (seed 0) (seed 1))
     rep.checksum (sink := rep.sink)
 
+/-- Time two independent unary chains over one representation. -/
+@[specialize] def chainUnaryThroughputRow {F : Type} (fieldTag opTag method cls : String)
+    (rounds : Nat) (rep : ChainRep F) (op : F → F) (join : F → F → F)
+    (preset : BenchPreset) : IO BenchRecord :=
+  let units := ThroughputPattern.parallel2.units rounds
+  runTimedSpec
+    { name := s!"{fieldTag}-{opTag}-{rep.suffix}", representation := rep.representation,
+      method := method, field := rep.field, inputShape := chainShape units,
+      digestIterations := digestPeriod fieldPoolSize, workUnits := units,
+      digestClass := cls }
+    preset
+    (fun i ↦
+      let seed (k : Nat) : F := rep.pool.getD ((i + k) % fieldPoolSize) rep.constant
+      chainUnaryThroughputPair op join rounds (seed 0) (seed 1))
+    rep.checksum (sink := rep.sink)
+
 /-- Time a binary field operation, both shapes, over both representations. -/
 @[specialize] def runBinOpGroup {S F : Type} (groupKey title fieldTag opTag : String)
     (latencyRounds tputRounds : Nat)
@@ -431,7 +447,7 @@ private def runGoldilocksPow (preset : BenchPreset) (gen : StdGen) :
 /-! ### Four-limb pairing scalar fields
 
 `mul` and `add` over the three pairing scalar fields and the two secp256k1 fields; BN254
-also covers `inv` and `pow`. The inversion groups in `Fields/Montgomery.lean` compare
+also covers `square`, `inv` and `pow`. The inversion groups in `Fields/Montgomery.lean` compare
 algorithms on individual inputs, whereas the BN254 row here measures a dependent chain
 using checked binary GCD. Both representations need an explicit sink: the canonical value
 is a 254- to 256-bit bignum, and `sinkMont64x4` reads two limbs instead of
@@ -510,6 +526,22 @@ private def runBn254Mul (preset : BenchPreset) (gen : StdGen) :
     "bn254" "mul" heavyChainRounds 160
     slow (· * ·) fast Montgomery.Native64x4.FastField.mul preset .parallel2
   pure (group, gen)
+
+/-- Time BN254 scalar squaring. -/
+private def runBn254Square (preset : BenchPreset) (gen : StdGen) :
+    IO (BenchGroup × StdGen) := do
+  let (slow, fast, gen) := bn254Reps gen
+  let slowLatency ← chainLatencyRow "bn254" "square" "square (latency)" "latency"
+    heavyChainRounds slow (fun x ↦ x * x) preset
+  let fastLatency ← chainLatencyRow "bn254" "square" "square (latency)" "latency"
+    heavyChainRounds fast Montgomery.Native64x4.FastField.square preset
+  let slowThroughput ← chainUnaryThroughputRow "bn254" "square" "square (throughput)"
+    "throughput" 160 slow (fun x ↦ x * x) (· * ·) preset
+  let fastThroughput ← chainUnaryThroughputRow "bn254" "square" "square (throughput)"
+    "throughput" 160 fast Montgomery.Native64x4.FastField.square
+    Montgomery.Native64x4.FastField.mul preset
+  pure ({ groupKey := "fields-bn254-square", title := "BN254 scalar squaring",
+          records := #[slowLatency, fastLatency, slowThroughput, fastThroughput] }, gen)
 
 /-- Time BN254 scalar addition. -/
 private def runBn254Add (preset : BenchPreset) (gen : StdGen) :
@@ -651,6 +683,8 @@ def fieldArithTasks : List BenchTask := [
     runGoldilocksPow,
   BenchTask.fromGroupRunner ⟨"fields-bn254-mul", "BN254 scalar multiplication"⟩
     runBn254Mul,
+  BenchTask.fromGroupRunner ⟨"fields-bn254-square", "BN254 scalar squaring"⟩
+    runBn254Square,
   BenchTask.fromGroupRunner ⟨"fields-bls12-381-mul", "BLS12-381 scalar multiplication"⟩
     runBls12_381Mul,
   BenchTask.fromGroupRunner ⟨"fields-bls12-377-mul", "BLS12-377 scalar multiplication"⟩

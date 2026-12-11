@@ -351,9 +351,10 @@ Recorded so they are not rediscovered. The audit and plan live in
   per-representation rather than global.
 - No polynomial-matrix groups, and no `batchInverse` / `sumOfProducts` /
   `dot_array` — Plonky3 benchmarks those and CompPoly does not have them yet,
-  so the feature comes before the measurement. No prime-field `square` group
-  either, deliberately: `square` is `mul x x` on every prime carrier here, and
-  Plonky3 has no field-level `square` benchmark for the same reason.
+  so the feature comes before the measurement. No small-prime `square` group
+  either, deliberately: `square` is `mul x x` on every small-prime carrier here, and
+  Plonky3 has no field-level `square` benchmark for the same reason. Four-limb
+  fields use a dedicated square kernel, measured by `fields-bn254-square`.
 - The cubic extension `BF64.Ext3` has no group. The base field `BF64` has the
   `fields-bf64-*` groups. Its carrier states finiteness with `Finite` and
   `Nat.card`, not a global `Fintype` instance, so module initialisation does not
@@ -375,7 +376,7 @@ The four-limb fast field keeps a few code-generation choices that its proofs do 
 
 - `FastField.mulKernel` and `FastField.squareKernel` in `CompPoly/Fields/Montgomery/Native64x4Field.lean` are `@[noinline]` so the modulus words stay dynamic parameters. Embedding them as constants stops Clang from recognising the widening products in Montgomery reduction. The `Native64x4` and `Scalar` definitions underneath stay inlineable for custom loops.
 - `Native64x4.mulUnreduced` is the shared four-round product before normalisation, with all five limbs. `mulUnreduced_spec` gives its bound and Montgomery congruence; canonical multiplication applies `condSubWide`, and a lazy loop can defer that step.
-- `squareCached` shares the ten distinct limb products of a square, and `squareCached_eq_mul` proves it equal to `mul` for arbitrary limbs. `powTrimmed` starts from the first selected power and skips the final unused square; both are proved against field exponentiation.
+- `Native64x4.squareCached` shares the ten distinct limb products of a square, and `squareCached_eq_mul` proves it equal to `mul` for arbitrary limbs. `FastField.square` calls `squareKernel` directly (proved equal to `x * x` by `square_def`). `powTrimmed` starts from the first selected power and skips the final unused square; both are proved against field exponentiation.
 - Addition omits the impossible top carry when the modulus is below `2^255`; the modulus's top bit selects that path. `adc` and `sbb` combine their one-bit flags with OR, which makes the output range visible to code generation. `FastField.add` borrows its second operand, so a chain reuses its accumulator instead of allocating per step.
 - The checked binary-GCD inverse runs its divsteps on `Int64` coefficients (`Montgomery.gcdInnerFast`). The candidate is verified before use and the proved Fermat fallback handles a rejection, so the signed-word kernel needs no proof of its own.
 

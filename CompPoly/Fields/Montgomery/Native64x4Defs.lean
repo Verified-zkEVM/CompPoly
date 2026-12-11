@@ -298,6 +298,49 @@ subtraction of the modulus, and never happens for a modulus below `2 ^ 255`. -/
 @[inline] def square (q : Limbs4) (negInv : UInt64) (a : Limbs4) : Limbs4 :=
   mul q negInv a a
 
+/-- One limb of Montgomery reduction on a four-limb low half. Cancels `t.l0` against `m * q`,
+shifts right by one limb, and stores the carry word in the top limb. -/
+@[inline] def reduceLowRound (q : Limbs4) (negInv : UInt64) (t : Limbs4) : Limbs4 :=
+  let m := montM t.l0 negInv
+  let (_, u) := mac t.l0 m q.l0 0
+  let (s0, u) := mac t.l1 m q.l1 u
+  let (s1, u) := mac t.l2 m q.l2 u
+  let (s2, u) := mac t.l3 m q.l3 u
+  ⟨s0, s1, s2, u⟩
+
+/-- Separated operand scanning (SOS) Montgomery squaring. Forms `a ^ 2` from the six
+off-diagonal products shifted left by one bit and the four diagonal squares. Reduces the low
+four limbs in place, adds the high four limbs, and conditionally subtracts `q`. -/
+@[inline] def squareSos (q : Limbs4) (negInv : UInt64) (a : Limbs4) : Limbs4 :=
+  let r1 := a.l0 * a.l1
+  let c := mulHi a.l0 a.l1
+  let (r2, c) := mac 0 a.l0 a.l2 c
+  let (r3, r4) := mac 0 a.l0 a.l3 c
+  let (r3, c) := mac r3 a.l1 a.l2 0
+  let (r4, r5) := mac r4 a.l1 a.l3 c
+  let (r5, r6) := mac r5 a.l2 a.l3 0
+  let r7 := r6 >>> 63
+  let r6 := (r6 <<< 1) ||| (r5 >>> 63)
+  let r5 := (r5 <<< 1) ||| (r4 >>> 63)
+  let r4 := (r4 <<< 1) ||| (r3 >>> 63)
+  let r3 := (r3 <<< 1) ||| (r2 >>> 63)
+  let r2 := (r2 <<< 1) ||| (r1 >>> 63)
+  let r1 := r1 <<< 1
+  let r0 := a.l0 * a.l0
+  let (r1, c) := adc r1 (mulHi a.l0 a.l0) 0
+  let (r2, c) := adc r2 (a.l1 * a.l1) c
+  let (r3, c) := adc r3 (mulHi a.l1 a.l1) c
+  let (r4, c) := adc r4 (a.l2 * a.l2) c
+  let (r5, c) := adc r5 (mulHi a.l2 a.l2) c
+  let (r6, c) := adc r6 (a.l3 * a.l3) c
+  let r7 := r7 + mulHi a.l3 a.l3 + c
+  let t := reduceLowRound q negInv ⟨r0, r1, r2, r3⟩
+  let t := reduceLowRound q negInv t
+  let t := reduceLowRound q negInv t
+  let t := reduceLowRound q negInv t
+  let (s0, s1, s2, s3, s4) := addLimbs t ⟨r4, r5, r6, r7⟩
+  condSubWide q ⟨s0, s1, s2, s3, s4⟩
+
 /-! ## Scalar inputs for inlined hot loops -/
 
 namespace Scalar
