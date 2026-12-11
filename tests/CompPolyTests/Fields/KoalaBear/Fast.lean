@@ -42,4 +42,20 @@ namespace KoalaBear.Fast
 #guard ((37 : Field)⁻¹).toField = ((37 : KoalaBear.Field)⁻¹)
 #guard ((37 : Field) ^ (-3 : Int)).toField = ((37 : KoalaBear.Field) ^ (-3 : Int))
 
+-- Fused product differences covering both comparison branches and `p - 1` boundaries.
+private def maxElem : Field := (KoalaBear.fieldSize - 1 : Field)
+#guard Montgomery.Native32.mulSub2 maxElem maxElem 0 0 == maxElem * maxElem
+#guard Montgomery.Native32.mulSub2 0 0 maxElem maxElem == -(maxElem * maxElem)
+#guard Montgomery.Native32.mulSub2 (12345 : Field) 67890 98765 43210 ==
+  (12345 : Field) * 67890 - 98765 * 43210
+#guard Montgomery.Native32.mulAdd4Sub2 maxElem maxElem maxElem maxElem maxElem maxElem maxElem
+    maxElem 0 0 0 0 ==
+  maxElem * maxElem + maxElem * maxElem + maxElem * maxElem + maxElem * maxElem
+#guard Montgomery.Native32.mulAdd4Sub2 0 0 0 0 0 0 0 0 maxElem maxElem maxElem maxElem ==
+  -(maxElem * maxElem + maxElem * maxElem)
+#guard Montgomery.Native32.mulAdd4Sub2 (1 : Field) 2 3 4 5 6 7 8 9 10 11 12 ==
+  (1 : Field) * 2 + 3 * 4 + 5 * 6 + 7 * 8 - 9 * 10 - 11 * 12
+#guard Montgomery.Native32.mulAdd4Sub2 (10 : Field) 20 30 40 50 60 70 80 1 2 3 4 ==
+  (10 : Field) * 20 + 30 * 40 + 50 * 60 + 70 * 80 - 1 * 2 - 3 * 4
+
 end KoalaBear.Fast
