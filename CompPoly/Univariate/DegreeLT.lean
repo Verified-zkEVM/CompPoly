@@ -23,6 +23,11 @@ membership lemmas, the module structure, the finite enumeration and the coeffici
 Interpolation and division into the carrier are computable. The Mathlib view `DegreeLT.toPoly` is
 noncomputable and serves only in proofs.
 
+The cutoffs of `DegreeLT.divByMonic` and `DegreeLT.interpolate` are `n - q.natDegree` and `s.card`.
+Lean does not reduce them to numerals outside this file, even for a concrete divisor or index set.
+`DegreeLT.castLE` moves such a value to a named cutoff: a caller proves the inequality, for example
+from a `natDegree` lemma with `omega`, or from `Finset.card_univ` with `simp`.
+
 ## Main definitions
 
 * `CPolynomial.DegreeLT R n`: the computable polynomials of degree less than `n`.
@@ -30,6 +35,7 @@ noncomputable and serves only in proofs.
 * `CPolynomial.DegreeLT.interpolate`: the Lagrange interpolant on `s`, of degree less than `#s`.
 * `CPolynomial.DegreeLT.divByMonic`: the quotient by a monic `q`, of degree less than
   `n - q.natDegree`.
+* `CPolynomial.DegreeLT.castLE`: the same polynomial at a larger or equal cutoff.
 
 ## Main statements
 
@@ -121,6 +127,20 @@ theorem divByMonic_mem_degreeLT {R : Type*} [CommRing R] [BEq R] [LawfulBEq R] [
 
 namespace DegreeLT
 
+/-! ### Changing the cutoff -/
+
+/-- `castLE h p` is the polynomial of `p`, viewed at the cutoff `m ≥ n`. It is computable and
+keeps the underlying polynomial. Use it to move a quotient at cutoff `n - q.natDegree` or an
+interpolant at cutoff `s.card` to a named cutoff. -/
+def castLE {R : Type*} [Zero R] {n m : ℕ} (h : n ≤ m) (p : DegreeLT R n) : DegreeLT R m :=
+  ⟨p.1, mem_degreeLT_iff_size_le.mpr ((mem_degreeLT_iff_size_le.mp p.2).trans h)⟩
+
+/-- The polynomial of `castLE h p` is the polynomial of `p`. -/
+@[simp]
+theorem val_castLE {R : Type*} [Zero R] {n m : ℕ} (h : n ≤ m) (p : DegreeLT R n) :
+    (castLE h p).1 = p.1 := by
+  rfl
+
 /-! ### The Mathlib view -/
 
 section ToPoly
@@ -132,7 +152,7 @@ variable {R : Type*} [Semiring R] [BEq R] [LawfulBEq R] {n : ℕ}
 noncomputable def toPoly (p : DegreeLT R n) : Polynomial.degreeLT R n :=
   ⟨p.1.toPoly, degreeLT_toPoly.mp p.2⟩
 
-/-- The Mathlib view of `p` is `p.1.toPoly`. -/
+/-- Coercing `p.toPoly` to `Polynomial R` gives `p.1.toPoly`. -/
 @[simp]
 theorem coe_toPoly (p : DegreeLT R n) : (p.toPoly : R[X]) = p.1.toPoly := by
   rfl

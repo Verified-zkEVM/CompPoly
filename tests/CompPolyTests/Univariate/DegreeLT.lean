@@ -109,10 +109,21 @@ private theorem xMinusOne_monic : xMinusOne.monic := by decide +kernel
 private theorem natDegree_xMinusOne : xMinusOne.natDegree = 1 := by decide +kernel
 
 -- `X³ - 1 = (X - 1)(X² + X + 1)`, so the quotient is `X² + X + 1`, of degree less than `4 - 1`.
-private def quot₁ := cubeMinusOne.divByMonic xMinusOne xMinusOne_monic
+-- The ascription checks the return cutoff `4 - xMinusOne.natDegree`.
+private def quot₁ : DegreeLT F (4 - xMinusOne.natDegree) :=
+  cubeMinusOne.divByMonic xMinusOne xMinusOne_monic
 
-example : DegreeLT F (4 - xMinusOne.natDegree) = DegreeLT F 3 := by rw [natDegree_xMinusOne]
+-- The same quotient lies at cutoff `3`.
+example : quot₁.1 ∈ degreeLT (R := F) 3 := by
+  rw [show 3 = 4 - xMinusOne.natDegree by rw [natDegree_xMinusOne]]
+  exact quot₁.2
+
+-- `castLE` moves the quotient to the named cutoff `3`, with the same polynomial.
+private def quot₁At3 : DegreeLT F 3 :=
+  quot₁.castLE (by have := natDegree_xMinusOne; omega)
+
 #guard quot₁.1 == ofArray #[1, 1, 1]
+#guard quot₁At3.1 == ofArray #[1, 1, 1]
 
 -- `X³ + 2X + 5 = X · (X² + 1) + (X + 5)`, so the quotient is `X`, of degree less than `4 - 2`.
 private def xCubePlus : DegreeLT F 4 := ofFnEquiv 4 ![5, 2, 0, 1]
@@ -121,14 +132,16 @@ private def xSqPlusOne : CPolynomial F := ofArray #[1, 0, 1]
 private theorem xSqPlusOne_monic : xSqPlusOne.monic := by decide +kernel
 private theorem natDegree_xSqPlusOne : xSqPlusOne.natDegree = 2 := by decide +kernel
 
-private def quot₂ := xCubePlus.divByMonic xSqPlusOne xSqPlusOne_monic
+private def quot₂ : DegreeLT F (4 - xSqPlusOne.natDegree) :=
+  xCubePlus.divByMonic xSqPlusOne xSqPlusOne_monic
 
 #guard quot₂.1 == ofArray #[0, 1]
 
 -- A cutoff above the degree: `X³ - 1` in the carrier of cutoff six gives a quotient of cutoff five.
 private def cubeMinusOneWide : DegreeLT F 6 := ofFnEquiv 6 ![6, 0, 0, 1, 0, 0]
 
-private def quotWide := cubeMinusOneWide.divByMonic xMinusOne xMinusOne_monic
+private def quotWide : DegreeLT F (6 - xMinusOne.natDegree) :=
+  cubeMinusOneWide.divByMonic xMinusOne xMinusOne_monic
 
 example : DegreeLT F (6 - xMinusOne.natDegree) = DegreeLT F 5 := by rw [natDegree_xMinusOne]
 #guard quotWide.1 == ofArray #[1, 1, 1]
@@ -137,7 +150,8 @@ example : DegreeLT F (6 - xMinusOne.natDegree) = DegreeLT F 5 := by rw [natDegre
 -- `2`. The quotient is zero, in the carrier of cutoff zero.
 private def linear : DegreeLT F 2 := ofFnEquiv 2 ![3, 2]
 
-private def quotEq := linear.divByMonic xSqPlusOne xSqPlusOne_monic
+private def quotEq : DegreeLT F (2 - xSqPlusOne.natDegree) :=
+  linear.divByMonic xSqPlusOne xSqPlusOne_monic
 
 example : DegreeLT F (2 - xSqPlusOne.natDegree) = DegreeLT F 0 := by rw [natDegree_xSqPlusOne]
 #guard quotEq.1 == 0
@@ -148,14 +162,16 @@ private def xCubePlusOne : CPolynomial F := ofArray #[1, 0, 0, 1]
 private theorem xCubePlusOne_monic : xCubePlusOne.monic := by decide +kernel
 private theorem natDegree_xCubePlusOne : xCubePlusOne.natDegree = 3 := by decide +kernel
 
-private def quotAbove := linear.divByMonic xCubePlusOne xCubePlusOne_monic
+private def quotAbove : DegreeLT F (2 - xCubePlusOne.natDegree) :=
+  linear.divByMonic xCubePlusOne xCubePlusOne_monic
 
 example : DegreeLT F (2 - xCubePlusOne.natDegree) = DegreeLT F 0 := by
   rw [natDegree_xCubePlusOne]
 #guard quotAbove.1 == 0
 
 -- Cutoff zero: the only dividend is zero, and its quotient is zero.
-private def quotZero := (0 : DegreeLT F 0).divByMonic xMinusOne xMinusOne_monic
+private def quotZero : DegreeLT F (0 - xMinusOne.natDegree) :=
+  (0 : DegreeLT F 0).divByMonic xMinusOne xMinusOne_monic
 
 example : DegreeLT F (0 - xMinusOne.natDegree) = DegreeLT F 0 := by rw [natDegree_xMinusOne]
 #guard quotZero.1 == 0
@@ -164,12 +180,16 @@ example : DegreeLT F (0 - xMinusOne.natDegree) = DegreeLT F 0 := by rw [natDegre
 private theorem one_monic : (1 : CPolynomial F).monic := by decide +kernel
 private theorem natDegree_one : (1 : CPolynomial F).natDegree = 0 := by decide +kernel
 
-private def quotOne := xCubePlus.divByMonic 1 one_monic
+private def quotOne : DegreeLT F (4 - (1 : CPolynomial F).natDegree) :=
+  xCubePlus.divByMonic 1 one_monic
 
 example : DegreeLT F (4 - (1 : CPolynomial F).natDegree) = DegreeLT F 4 := by rw [natDegree_one]
 #guard quotOne.1 == ofArray #[5, 2, 0, 1]
 
-/-! ### Closure lemmas at small cutoffs -/
+/-! ### Closure lemmas at small cutoffs
+
+These examples are API smoke tests: they apply the closure lemmas at concrete cutoffs. The two
+`#guard` lines at the end check the values of the subtraction and the negation by hand. -/
 
 private theorem xMinusOne_mem : xMinusOne ∈ degreeLT (R := F) 2 :=
   mem_degreeLT_iff_size_le.mpr (by decide +kernel)

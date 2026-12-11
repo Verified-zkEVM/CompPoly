@@ -50,9 +50,10 @@ on top (root finding and Reed-Solomon coding).
   Over a finite coefficient type, `instFintypeDegreeLT` uses this equivalence to enumerate the
   subtype, and `card_degreeLT` gives its cardinality.
 - **DegreeLT.lean** — `DegreeLT R n`, a short name for the subtype `degreeLT n`, with its
-  Mathlib view `DegreeLT.toPoly` (a bijection onto `Polynomial.degreeLT R n`), closure under
-  negation, subtraction and multiplication, and the computable `DegreeLT.interpolate` and
-  `DegreeLT.divByMonic` into the carrier.
+  Mathlib view `DegreeLT.toPoly` (a bijection onto `Polynomial.degreeLT R n`). Negation and
+  subtraction keep the cutoff `n`. The product of polynomials at cutoffs `m` and `n` lies at cutoff
+  `m + n - 1`. The computable constructors `DegreeLT.interpolate` and `DegreeLT.divByMonic` return
+  cutoffs `s.card` and `n - q.natDegree`, and `DegreeLT.castLE` moves a value to a cutoff at least as large.
 - **Deriv.lean** — Formal derivative `CPolynomial.derivative` and the Taylor shift `CPolynomial.taylor`.
 - **Modular.lean** — Executable modular arithmetic over the `MulContext` / `ModContext` backends.
 - **DivisionCorrectness.lean** — Correctness theorems for the division-style algorithms.
@@ -62,8 +63,9 @@ on top (root finding and Reed-Solomon coding).
 
 ## Interpolation and evaluation
 
-- **Lagrange.lean** — Lagrange interpolation: `nodal`, `interpolate`, `interpolatePow`, with the
-  degree bound `interpolate_mem_degreeLT` and the node values `eval_interpolate_at_node`.
+- **Lagrange.lean** — Lagrange interpolation: `nodal`, `interpolate`, `interpolatePow`. For nodes
+  that are distinct on the index set, the `CLagrange` lemmas `interpolate_mem_degreeLT` and
+  `eval_interpolate_at_node` give the degree bound and the values at the nodes.
 - **LagrangeArray.lean** — Finite-index array adapters for `CLagrange.interpolate`.
 - **CoefficientInterpolation.lean** — Coefficient-form interpolation from the node vanishing polynomial, via `R = ∑ᵢ yᵢ / G'(xᵢ) · G / (X - xᵢ)`.
 - **Barycentric.lean** — Fixed-domain barycentric interpolation with precomputed weights, for repeated queries over one node set.
