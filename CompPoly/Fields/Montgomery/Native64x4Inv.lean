@@ -15,8 +15,9 @@ public import Mathlib.Tactic.Ring
 
 Correctness of the checked inversion of `Montgomery/Native64x4InvDefs`: `invGcdRaw`
 computes the field inverse and `FastField.invGcd` is its proof-carrying wrapper.  The
-divstep coefficient bound comes from `Montgomery/Divstep`.  This module proves the mac-width
-safety of the candidate for the five-word linear combinations.
+divstep coefficient bound and signed-word agreement come from `Montgomery/Divstep`.  This
+module proves mac-width safety for the five-word linear combinations.  It also lifts
+signed-word divstep agreement to the main loop, both final chunks, and the candidate.
 -/
 
 @[expose] public section
@@ -254,6 +255,107 @@ theorem gcdInvCandidate_lt_modulus [GcdData modulus] (x : Limbs4) :
     Mont64x4Field.q_toNat (by rw [Mont64x4Field.q_toNat]; exact Mont64x4Field.modulus_pos)
     Mont64x4Field.negInv_mul_q
   rwa [Mont64x4Field.q_toNat] at h
+
+/-! ## Signed-word divstep agreement -/
+
+private def gcdMainLoopStep {α : Type} (q : Limbs4) (negInv : UInt64) (a u b v : Limbs4)
+    (t : UInt64 × UInt64 × Int × Int × Int × Int)
+    (cont : Limbs4 → Limbs4 → Limbs4 → Limbs4 → α) : α :=
+  let (_, _, f0, g0, f1, g1) := t
+  let (newA, signA) := gcdLinearCombDiv a b f0 g0
+  let f0 := if signA < 0 then -f0 else f0
+  let g0 := if signA < 0 then -g0 else g0
+  let (newB, signB) := gcdLinearCombDiv a b f1 g1
+  let f1 := if signB < 0 then -f1 else f1
+  let g1 := if signB < 0 then -g1 else g1
+  let newU := gcdLinearCombMontyRed q negInv u v f0 g0
+  let newV := gcdLinearCombMontyRed q negInv u v f1 g1
+  cont newA newU newB newV
+
+private theorem gcdMainLoop_succ_step (q : Limbs4) (negInv : UInt64) (k : ℕ) (a u b v : Limbs4)
+    (inner : Nat → UInt64 → UInt64 → Int → Int → Int → Int →
+      UInt64 × UInt64 × Int × Int × Int × Int) :
+    gcdMainLoop q negInv (k + 1) a u b v inner =
+      let (limbIdx, bits) := gcdNumBits a b
+      let aT := gcdApprox a limbIdx bits
+      let bT := gcdApprox b limbIdx bits
+      gcdMainLoopStep q negInv a u b v (inner 31 aT bT 1 0 0 1)
+        (fun newA newU newB newV ↦ gcdMainLoop q negInv k newA newU newB newV inner) := rfl
+
+/-- `gcdMainLoop` returns the same state with `gcdInnerFast` as with `gcdInner`. -/
+theorem gcdMainLoop_gcdInnerFast (q : Limbs4) (negInv : UInt64) (rounds : ℕ)
+    (a u b v : Limbs4) :
+    gcdMainLoop q negInv rounds a u b v gcdInnerFast =
+      gcdMainLoop q negInv rounds a u b v gcdInner := by
+  induction rounds generalizing a u b v with
+  | zero => rfl
+  | succ k ih =>
+    rw [gcdMainLoop_succ_step, gcdMainLoop_succ_step]
+    generalize gcdNumBits a b = nb
+    rcases nb with ⟨limbIdx, bits⟩
+    dsimp only
+    rw [gcdInnerFast_eq_gcdInner_31 (Nat.le_refl 31)]
+    congr 1
+    funext newA newU newB newV
+    exact ih newA newU newB newV
+
+/-- `gcdFinalChunks` returns the same candidate with `gcdInnerFast` as with `gcdInner`
+when `finalRounds ≤ 62`. -/
+theorem gcdFinalChunks_gcdInnerFast (q : Limbs4) (negInv : UInt64) {finalRounds : ℕ}
+    (hfr : finalRounds ≤ 62) (a u b v : Limbs4) :
+    gcdFinalChunks q negInv finalRounds a u b v gcdInnerFast =
+      gcdFinalChunks q negInv finalRounds a u b v gcdInner := by
+  rw [gcdFinalChunks.eq_def, gcdFinalChunks.eq_def]
+  dsimp only
+  rw [gcdInnerFast_eq_gcdInner_31 (show (finalRounds + 1) / 2 ≤ 31 by omega)]
+  generalize gcdInner ((finalRounds + 1) / 2) a.l0 b.l0 1 0 0 1 = t
+  rcases t with ⟨aw1, bw1, f0, g0, f1, g1⟩
+  dsimp only
+  rw [gcdInnerFast_eq_gcdInner_31 (show finalRounds - (finalRounds + 1) / 2 ≤ 31 by omega)]
+
+/-- `gcdInvCandidate` returns the same candidate with `gcdInnerFast` as with `gcdInner`. -/
+theorem gcdInvCandidate_gcdInnerFast (modulus : ℕ) [P : GcdData modulus]
+    (q : Limbs4) (negInv : UInt64) (x : Limbs4) :
+    gcdInvCandidate modulus q negInv x gcdInnerFast =
+      gcdInvCandidate modulus q negInv x gcdInner := by
+  unfold gcdInvCandidate
+  rw [gcdMainLoop_gcdInnerFast]
+  generalize gcdMainLoop q negInv 15 x P.initU q Limbs4.zero gcdInner = st
+  rcases st with ⟨a, u, b, v⟩
+  exact gcdFinalChunks_gcdInnerFast q negInv P.finalRounds_le a u b v
+
+/-- The main loop with `gcdInnerFast` keeps the Montgomery pair canonical. -/
+theorem gcdMainLoop_gcdInnerFast_bounded {q : Limbs4} {negInv : UInt64} {rounds : ℕ}
+    {a u b v A U B V : Limbs4}
+    (hq0 : 0 < q.toNat) (hnq : negInv.toNat * q.toNat % 2 ^ 64 = 2 ^ 64 - 1)
+    (huq : u.toNat < q.toNat) (hvq : v.toNat < q.toNat)
+    (heq : gcdMainLoop q negInv rounds a u b v gcdInnerFast = (A, U, B, V)) :
+    U.toNat < q.toNat ∧ V.toNat < q.toNat :=
+  gcdMainLoop_bounded hq0 hnq huq hvq
+    ((gcdMainLoop_gcdInnerFast q negInv rounds a u b v).symm.trans heq)
+
+/-- The final chunks with `gcdInnerFast` stay canonical for canonical inputs. -/
+theorem gcdFinalChunks_gcdInnerFast_lt {q : Limbs4} {negInv : UInt64} {finalRounds : ℕ}
+    {a u b v : Limbs4} (hfr : finalRounds ≤ 62)
+    (hq0 : 0 < q.toNat) (hnq : negInv.toNat * q.toNat % 2 ^ 64 = 2 ^ 64 - 1)
+    (huq : u.toNat < q.toNat) (hvq : v.toNat < q.toNat) :
+    (gcdFinalChunks q negInv finalRounds a u b v gcdInnerFast).toNat < q.toNat := by
+  rw [gcdFinalChunks_gcdInnerFast _ _ hfr]
+  exact gcdFinalChunks_lt hfr hq0 hnq huq hvq
+
+/-- The signed-word candidate is canonical. -/
+theorem gcdInvCandidate_gcdInnerFast_lt {modulus : ℕ} [GcdData modulus] {q x : Limbs4}
+    {negInv : UInt64} (hqm : q.toNat = modulus) (hq0 : 0 < q.toNat)
+    (hnq : negInv.toNat * q.toNat % 2 ^ 64 = 2 ^ 64 - 1) :
+    (gcdInvCandidate modulus q negInv x gcdInnerFast).toNat < q.toNat := by
+  rw [gcdInvCandidate_gcdInnerFast]
+  exact gcdInvCandidate_lt hqm hq0 hnq
+
+/-- With the class data, the signed-word candidate is canonical for any input. -/
+theorem gcdInvCandidate_gcdInnerFast_lt_modulus [GcdData modulus] (x : Limbs4) :
+    (gcdInvCandidate modulus P.modulusLimbs P.montgomeryNegInv x gcdInnerFast).toNat < modulus := by
+  rw [gcdInvCandidate_gcdInnerFast]
+  exact gcdInvCandidate_lt_modulus x
 
 end MacSafety
 
