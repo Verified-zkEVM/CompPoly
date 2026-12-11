@@ -296,13 +296,16 @@ public import CompPoly.LinearAlgebra.PolynomialMatrix.Shifted
 public import CompPoly.LinearAlgebra.PolynomialMatrix.ShiftedReduction
 public import CompPoly.LinearAlgebra.PolynomialMatrix.StrassenCorrectness
 public import CompPoly.LinearAlgebra.TensorProduct.Basis
+public import CompPoly.Multilinear.AmbientStacking
 public import CompPoly.Multilinear.ArrayKernels
 public import CompPoly.Multilinear.Basic
 public import CompPoly.Multilinear.Bytes
 public import CompPoly.Multilinear.Equiv
+public import CompPoly.Multilinear.Hypercube
 public import CompPoly.Multilinear.ManyEval
 public import CompPoly.Multilinear.ManyEval.Basic
 public import CompPoly.Multilinear.ManyEval.Correctness
+public import CompPoly.Multilinear.Stacking
 public import CompPoly.Multilinear.TransformEquiv
 public import CompPoly.Multilinear.Unique
 public import CompPoly.Multivariate.Basic
