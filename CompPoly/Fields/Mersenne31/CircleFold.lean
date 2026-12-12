@@ -28,18 +28,35 @@ def foldPair {R : Type*} [Ring R] [Algebra Field R] (α : R) (t : Field) (u v : 
 theorem foldPair_def {R : Type*} [Ring R] [Algebra Field R] (α : R) (t : Field) (u v : R) :
     foldPair α t u v = (u + v) + α * ((u - v) * algebraMap Field R t⁻¹) := by rfl
 
+/-- The embedded coordinate cancels its inverse across an arbitrary algebra element. -/
+private theorem cancel_coordinate {R : Type*} [Ring R] [Algebra Field R]
+    (t : Field) (ht : t ≠ 0) (r : R) :
+    algebraMap Field R t * (r * algebraMap Field R t⁻¹) = r := by
+  rw [← mul_assoc, Algebra.commutes t r, mul_assoc, ← map_mul, mul_inv_cancel₀ ht,
+    map_one, mul_one]
+
+/-- At the positive coordinate the unnormalized butterfly returns twice its first input. -/
+theorem foldPair_at_coordinate {R : Type*} [Ring R] [Algebra Field R]
+    (t : Field) (ht : t ≠ 0) (u v : R) :
+    foldPair (algebraMap Field R t) t u v = 2 * u := by
+  rw [foldPair_def, cancel_coordinate t ht, two_mul]
+  abel
+
+/-- At the negative coordinate the unnormalized butterfly returns twice its second input. -/
+theorem foldPair_at_neg_coordinate {R : Type*} [Ring R] [Algebra Field R]
+    (t : Field) (ht : t ≠ 0) (u v : R) :
+    foldPair (algebraMap Field R (-t)) t u v = 2 * v := by
+  rw [foldPair_def, map_neg, neg_mul, cancel_coordinate t ht, two_mul]
+  abel
+
 /-- The butterfly recovers the even and odd components, both scaled by two. -/
 theorem foldPair_eval {R : Type*} [Ring R] [Algebra Field R] (α a b : R) (t : Field)
     (ht : t ≠ 0) : foldPair α t (a + algebraMap Field R t * b) (a + algebraMap Field R (-t) * b) =
       2 * (a + α * b) := by
-  have hinv : algebraMap Field R t * algebraMap Field R t⁻¹ = 1 := by
-    rw [← map_mul, mul_inv_cancel₀ ht, map_one]
-  have hcancel : (algebraMap Field R t * b) * algebraMap Field R t⁻¹ = b := by
-    rw [mul_assoc, ← Algebra.commutes t⁻¹ b, ← mul_assoc, hinv, one_mul]
   simp only [foldPair, map_neg]
   calc
     _ = 2 * (a + α * ((algebraMap Field R t * b) * algebraMap Field R t⁻¹)) := by noncomm_ring
-    _ = _ := by rw [hcancel]
+    _ = _ := by rw [mul_assoc (algebraMap Field R t), cancel_coordinate t ht]
 
 namespace CircleDomain
 
