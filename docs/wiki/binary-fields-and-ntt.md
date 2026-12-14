@@ -58,6 +58,7 @@ CompPoly/Fields/Binary/
     Correctness.lean
     Coset.lean
     CosetBridge.lean
+    MulX.lean
 ```
 
 For everything else under `CompPoly/Fields/` — the prime-field catalog, the
@@ -454,6 +455,11 @@ The additive-NTT stack is split by role rather than by one monolithic file:
 - [`../../CompPoly/Fields/Binary/AdditiveNTT/CosetBridge.lean`](../../CompPoly/Fields/Binary/AdditiveNTT/CosetBridge.lean)
   shows the coset objects agree with `W`, `normalizedW`, `Xⱼ`, and `additiveNTT`.
   Results proved in either presentation can be cited in the other.
+- [`../../CompPoly/Fields/Binary/AdditiveNTT/MulX.lean`](../../CompPoly/Fields/Binary/AdditiveNTT/MulX.lean)
+  defines multiplication by `X` on novel-basis coefficients via the characteristic-2 product
+  rule (`normalized_sq_eq`), builds the truncated `2 ^ c × 2 ^ c` shift matrix
+  (`novelBasisMulXMatrix`, dropping index `2 ^ c`), and proves `novelBasisMulX_eval` under
+  `Independent β c` when the last coefficient vanishes.
 
 When changing additive NTT, expect to read several of these files together.
 Algorithm changes often cascade into `Intermediate`, `Impl`, and `Correctness`.

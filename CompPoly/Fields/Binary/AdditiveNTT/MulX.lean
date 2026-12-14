@@ -12,17 +12,22 @@ import Mathlib.Tactic.FieldSimp
 /-!
 # Multiplication by `X` in the novel polynomial basis
 
-In the basis of Lin, Chung and Han (FOCS 2014), each set bit `l` of `w` contributes a factor
+In the novel polynomial basis of [LCH14], each set bit `l` of `w` contributes a factor
 `Ŵ_l` to `X_w`. Since `X = β 0 · Ŵ_0`, multiplying by `X` starts at the lowest bit.
 At each set bit, `normalized_sq_eq` replaces `Ŵ_l²` by `Ŵ_l + a_l Ŵ_{l+1}`. The first
 term keeps the current index. The second clears bit `l` and carries to the next bit.
 
 `novelBasisMulXMatrix` drops the term of index `2 ^ c` in the last column.
-`novelBasisMulX_eval` proves that the matrix multiplies the value at `x` by `x` when the
-last input coefficient is zero.
+`novelBasisMulX_eval` proves that in characteristic 2, under `Independent β c`, the
+matrix multiplies the value at `x` by `x` when the last input coefficient is zero.
+
+## References
+
+* [Lin, S.-J., Chung, W.-H., and Han, Y. S., *Novel polynomial basis and its application
+    to Reed-Solomon erasure codes*][LCH14]
 -/
 
-@[expose] public section
+public section
 
 namespace AdditiveNTT.Coset
 
@@ -31,7 +36,7 @@ open Finset
 variable {F : Type*} [Field F]
 
 /-- The coefficient of `Ŵ_{l+1}` in the expansion of `Ŵ_l²`. -/
-def novelBasisRatio (β : ℕ → F) (l : ℕ) : F :=
+@[expose] def novelBasisRatio (β : ℕ → F) (l : ℕ) : F :=
   vanishing β (l + 1) (β (l + 1)) / vanishing β l (β l) ^ 2
 
 /-- Squaring a normalized subspace polynomial gives a linear combination of it and the next. -/
@@ -52,9 +57,11 @@ theorem novelBasisRatio_cantor [CharP F 2] {β : ℕ → F} {l : ℕ} (hβ : IsC
   rw [novelBasisRatio, vanishing_basis_cantor hβ (Nat.lt_succ_self (l + 1)),
     vanishing_basis_cantor hβ (show l < l + 2 by omega), one_pow, div_one]
 
-/-- Terms of `Ŵ_l · X_w` as pairs of indices and coefficients. Each carry consumes one unit
-of fuel. For `w < 2 ^ c`, fuel `c` suffices because bit `c` is clear. -/
-def novelBasisMulWTerms (β : ℕ → F) : (fuel l w : ℕ) → List (ℕ × F)
+/-- Carry expansion of `Ŵ_l · X_w` as pairs of indices and coefficients.
+In characteristic 2, when `Independent β c`, `fuel + l = c`, and `w + 2 ^ l < 2 ^ c`, the
+sum of `p.2 * novel β c p.1 x` over the returned list equals `normalized β l x * novel β c w x`.
+Each carry consumes one unit of fuel, so `fuel` covers all carries up to bit `l + fuel - 1`. -/
+@[expose] def novelBasisMulWTerms (β : ℕ → F) : (fuel l w : ℕ) → List (ℕ × F)
   | 0, l, w => [(w + 2 ^ l, 1)]
   | fuel + 1, l, w =>
     if w.testBit l then
@@ -62,16 +69,22 @@ def novelBasisMulWTerms (β : ℕ → F) : (fuel l w : ℕ) → List (ℕ × F)
         fun p => (p.1, novelBasisRatio β l * p.2)
     else [(w + 2 ^ l, 1)]
 
-/-- Terms of `X · X_w` before truncation, using `X = β 0 · Ŵ_0`. -/
-def novelBasisMulXColumn (β : ℕ → F) (c w : ℕ) : List (ℕ × F) :=
+/-- Carry expansion of `X · X_w` scaled by `X = β 0 · Ŵ_0`, with fuel `c`.
+In characteristic 2, when `Independent β c` and `w + 1 < 2 ^ c`, every term has index
+below `2 ^ c` and the list evaluates to `x * novel β c w x`. For the boundary index
+`w = 2 ^ c - 1`, the overflow term at index `2 ^ c` is only guaranteed to represent the
+untruncated product when `Independent β (c + 1)` holds; `novelBasisMulXMatrix` drops that
+overflow entry. -/
+@[expose] def novelBasisMulXColumn (β : ℕ → F) (c w : ℕ) : List (ℕ × F) :=
   (novelBasisMulWTerms β c 0 w).map fun p => (p.1, β 0 * p.2)
 
-/-- Column `w` gives the coefficients of `X · X_w` with indices below `2 ^ c`. -/
-def novelBasisMulXMatrix (c : ℕ) (β : ℕ → F) : Matrix (Fin (2 ^ c)) (Fin (2 ^ c)) F :=
+/-- Column `w` gives the coefficients of `X · X_w` with indices below `2 ^ c`, dropping the
+overflow term of index `2 ^ c` in column `2 ^ c - 1`. -/
+@[expose] def novelBasisMulXMatrix (c : ℕ) (β : ℕ → F) : Matrix (Fin (2 ^ c)) (Fin (2 ^ c)) F :=
   fun i w => (((novelBasisMulXColumn β c w.val).filter fun p => p.1 == i.val).map Prod.snd).sum
 
 /-- Multiplication by `X` on novel-basis coefficients, truncated to `2 ^ c` terms. -/
-def novelBasisMulXLin (c : ℕ) (β : ℕ → F) :
+@[expose] def novelBasisMulXLin (c : ℕ) (β : ℕ → F) :
     (Fin (2 ^ c) → F) →ₗ[F] (Fin (2 ^ c) → F) :=
   Matrix.mulVecLin (novelBasisMulXMatrix c β)
 
