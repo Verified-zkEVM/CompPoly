@@ -303,6 +303,7 @@ public import CompPoly.Multilinear.Equiv
 public import CompPoly.Multilinear.ManyEval
 public import CompPoly.Multilinear.ManyEval.Basic
 public import CompPoly.Multilinear.ManyEval.Correctness
+public import CompPoly.Multilinear.Restriction
 public import CompPoly.Multilinear.TransformEquiv
 public import CompPoly.Multilinear.Unique
 public import CompPoly.Multivariate.Basic

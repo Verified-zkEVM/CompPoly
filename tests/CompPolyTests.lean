@@ -112,6 +112,7 @@ public import CompPolyTests.Multilinear.Basic
 public import CompPolyTests.Multilinear.Bytes
 public import CompPolyTests.Multilinear.Equiv
 public import CompPolyTests.Multilinear.ProductAccumulation
+public import CompPolyTests.Multilinear.Restriction
 public import CompPolyTests.Multivariate.Bytes
 public import CompPolyTests.Multivariate.CMvMonomial
 public import CompPolyTests.Multivariate.PartialEval
