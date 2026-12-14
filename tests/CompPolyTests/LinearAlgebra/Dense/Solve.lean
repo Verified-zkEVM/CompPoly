@@ -85,6 +85,13 @@ info: 'CompPoly.DenseMatrix.solveLinear_spec' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms DenseMatrix.solveLinear_spec
 
+/--
+info: 'CompPoly.DenseMatrix.solveLinear_of_singular' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms DenseMatrix.solveLinear_of_singular
+
 end LinearAlgebra.Dense.Solve
 
 end CompPolyTests

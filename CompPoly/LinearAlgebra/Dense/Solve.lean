@@ -7,7 +7,6 @@ module
 
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Field.Defs
-public import Mathlib.Logic.Equiv.Basic
 
 /-!
 # Gaussian elimination for square systems
@@ -24,7 +23,7 @@ Each step materializes both blocks as vectors of vectors. This lets the evaluato
 each entry directly without recomputing earlier row operations.
 -/
 
-@[expose] public section
+public section
 
 namespace CompPoly
 
@@ -35,7 +34,7 @@ variable {F : Type*} {N M : ℕ}
 namespace Elimination
 
 /-- Read a materialized block by column and row index. -/
-def readBlock (C : Vector (Vector F N) M) (j : Fin M) (i : Fin N) : F :=
+private def readBlock (C : Vector (Vector F N) M) (j : Fin M) (i : Fin N) : F :=
   (C.get j).get i
 
 @[simp] private theorem get_ofFn {α : Type*} (f : Fin N → α) (i : Fin N) :
@@ -43,22 +42,23 @@ def readBlock (C : Vector (Vector F N) M) (j : Fin M) (i : Fin N) : F :=
   exact Vector.getElem_ofFn (f := f) i.isLt
 
 /-- First remaining row with a nonzero entry in the current column. -/
-def pivot [Zero F] [DecidableEq F] (todo : List (Fin N)) (a : Fin N → F) : Option (Fin N) :=
+private def pivot [Zero F] [DecidableEq F] (todo : List (Fin N)) (a : Fin N → F) : Option (Fin N) :=
   todo.find? fun i ↦ !decide (a i = 0)
 
 /-- Swap the pivot row into slot `k`, normalize it and clear the column. -/
-def reduce [Mul F] [Sub F] (k p : Fin N) (a : Fin N → F) (b : F) (v : Fin N → F) : Vector F N :=
+private def reduce [Mul F] [Sub F] (k p : Fin N) (a : Fin N → F) (b : F) (v : Fin N → F) :
+    Vector F N :=
   let t := b * v p
   Vector.ofFn fun i ↦ if i = k then t else
     v (Equiv.swap k p i) - a (Equiv.swap k p i) * t
 
 /-- Apply the same pivot operation to each column of a block. -/
-def step [Mul F] [Sub F] (k p : Fin N) (a : Fin N → F) (b : F)
+private def step [Mul F] [Sub F] (k p : Fin N) (a : Fin N → F) (b : F)
     (C : Fin M → Fin N → F) : Vector (Vector F N) M :=
   Vector.ofFn fun j ↦ reduce k p a b (C j)
 
 /-- Reduce the columns indexed by the remaining list, carrying the right-hand sides along. -/
-def loop [Zero F] [Mul F] [Sub F] [Inv F] [DecidableEq F] :
+private def loop [Zero F] [Mul F] [Sub F] [Inv F] [DecidableEq F] :
     List (Fin N) → (Fin N → Fin N → F) → (Fin M → Fin N → F) →
     Option (Fin M → Fin N → F)
   | [], _, B => some B
@@ -197,13 +197,13 @@ open Elimination
 
 /-- Solve `∑ w, A i w * X j w = B j i` for all `j` in one Gauss-Jordan reduction.
 The first index of `B` and `X` selects the right-hand side. Return `none` if `A` is singular. -/
-def solveLinearMulti [Field F] [DecidableEq F]
+def solveLinearMulti [Zero F] [Mul F] [Sub F] [Inv F] [DecidableEq F]
     (A : Fin N → Fin N → F) (B : Fin M → Fin N → F) :
     Option (Fin M → Fin N → F) :=
   loop (List.finRange N) (fun j i ↦ A i j) B
 
 /-- For an injective coefficient matrix, the solver returns the given simultaneous solution. -/
-theorem solveLinearMulti_spec [Field F] [DecidableEq F]
+theorem solveLinearMulti_spec [DivisionRing F] [DecidableEq F]
     (A : Fin N → Fin N → F) (B X : Fin M → Fin N → F)
     (hinj : Function.Injective (fun x : Fin N → F ↦ fun i ↦ ∑ j, A i j * x j))
     (hs : ∀ r i, ∑ j, A i j * X r j = B r i) :
@@ -211,7 +211,7 @@ theorem solveLinearMulti_spec [Field F] [DecidableEq F]
   loop_spec _ (fun j i ↦ A i j) B X hinj (by simp) (fun r ↦ funext (hs r))
 
 /-- A singular matrix yields no result, even when all right-hand sides are consistent. -/
-theorem solveLinearMulti_of_singular [Field F] [DecidableEq F]
+theorem solveLinearMulti_of_singular [DivisionRing F] [DecidableEq F]
     (A : Fin N → Fin N → F) (B : Fin M → Fin N → F)
     (hs : ¬ Function.Injective (fun x : Fin N → F ↦ fun i ↦ ∑ j, A i j * x j)) :
     solveLinearMulti A B = none := by
@@ -221,12 +221,13 @@ theorem solveLinearMulti_of_singular [Field F] [DecidableEq F]
     exact (hs (injective_of_success (List.finRange N) (fun j i ↦ A i j) B X (by simp) he)).elim
 
 /-- Solve a square system with one right-hand side. Return `none` if `A` is singular. -/
-def solveLinear [Field F] [DecidableEq F] (A : Fin N → Fin N → F) (b : Fin N → F) :
+def solveLinear [Zero F] [Mul F] [Sub F] [Inv F] [DecidableEq F]
+    (A : Fin N → Fin N → F) (b : Fin N → F) :
     Option (Fin N → F) :=
   (solveLinearMulti A (fun _ : Fin 1 ↦ b)).map (· 0)
 
 /-- For an injective coefficient matrix, `solveLinear` recovers the given solution. -/
-theorem solveLinear_spec [Field F] [DecidableEq F] (A : Fin N → Fin N → F) (b x : Fin N → F)
+theorem solveLinear_spec [DivisionRing F] [DecidableEq F] (A : Fin N → Fin N → F) (b x : Fin N → F)
     (hinj : Function.Injective (fun y : Fin N → F ↦ fun i ↦ ∑ j, A i j * y j))
     (hs : ∀ i, ∑ j, A i j * x j = b i) :
     solveLinear A b = some x := by
@@ -234,7 +235,7 @@ theorem solveLinear_spec [Field F] [DecidableEq F] (A : Fin N → Fin N → F) (
   rfl
 
 /-- A singular matrix yields no result for any right-hand side. -/
-theorem solveLinear_of_singular [Field F] [DecidableEq F] (A : Fin N → Fin N → F)
+theorem solveLinear_of_singular [DivisionRing F] [DecidableEq F] (A : Fin N → Fin N → F)
     (b : Fin N → F)
     (hs : ¬ Function.Injective (fun x : Fin N → F ↦ fun i ↦ ∑ j, A i j * x j)) :
     solveLinear A b = none := by
