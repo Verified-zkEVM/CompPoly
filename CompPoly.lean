@@ -124,6 +124,7 @@ public import CompPoly.Fields.Binary.AdditiveNTT.Domain
 public import CompPoly.Fields.Binary.AdditiveNTT.Executable
 public import CompPoly.Fields.Binary.AdditiveNTT.Impl
 public import CompPoly.Fields.Binary.AdditiveNTT.Intermediate
+public import CompPoly.Fields.Binary.AdditiveNTT.MulX
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import CompPoly.Fields.Binary.Aes.Arithmetic
 public import CompPoly.Fields.Binary.Aes.Basic
