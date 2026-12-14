@@ -34,6 +34,7 @@ scalar actions, independently of the executable matrix layers.
 | **RowArray.lean** | The same Gauss-Jordan reduction and kernel extraction over a row array `Array (Array F)`: `scalarRrefRows`, `homogeneousKernelBasisRows`, and `toRows`. Used by the PM-basis kernel leaf. |
 | **RowArrayCorrectness.lean** | `homogeneousKernelBasisRows_dot_eq_zero` (soundness) and `homogeneousKernelBasisRows_complete` (every orthogonal vector is the combination of the basis with its free-column entries as coefficients). |
 | **KernelBasisCorrectness.lean** | `homogeneousKernelBasis_eq_homogeneousKernelBasisRows`: on a well-formed matrix the dense and row-array reductions agree. Hence the full dense basis is sound (`homogeneousKernelBasis_isHomogeneousSolution`), complete (`homogeneousKernelBasis_complete`), and independent (`homogeneousKernelBasis_getD_freeColumn`, `homogeneousKernelBasis_linearIndependent`), with one vector per non-pivot column: `homogeneousKernelBasis_size_add_rank` states size plus rank equals `M.cols`. |
+| **Solve.lean** | `solveLinearMulti` solves a square system for all right-hand sides in one Gauss-Jordan reduction. `solveLinear` handles one right-hand side. Both return `none` for singular matrices. |
 
 ### Why the in-place variant exists
 
@@ -122,7 +123,10 @@ the recipe does not provide two simultaneous meanings for `•` on the same carr
 
 ## Matrix conventions
 
-- Both layers are `Array`-backed and index with plain `Nat`, with out-of-bounds
+- In `Solve.lean`, the dimensions are part of the function types. `A i w` is the entry
+  in row `i`, column `w`. The first index of `B j i` selects the right-hand side.
+  All indices have type `Fin` with the appropriate bound.
+- `DenseMatrix` and `PolynomialMatrix` use arrays and index with plain `Nat`, with out-of-bounds
   reads returning a default rather than requiring a proof at the call site. Shape
   facts are separate propositions (`WellFormed`, the `RrefShape` predicates), not
   invariants carried in the type.
