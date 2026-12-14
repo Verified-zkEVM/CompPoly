@@ -105,6 +105,7 @@ public import CompPolyTests.Fields.Pasta.Fast
 public import CompPolyTests.Fields.PrattCertificate
 public import CompPolyTests.Fields.Secp256k1.Fast
 public import CompPolyTests.LinearAlgebra.Dense
+public import CompPolyTests.LinearAlgebra.Dense.Solve
 public import CompPolyTests.LinearAlgebra.PolynomialMatrix.Approximant
 public import CompPolyTests.LinearAlgebra.TensorProduct.Basis
 public import CompPolyTests.Multilinear.ArrayKernels

@@ -17,12 +17,13 @@ public import CompPoly.LinearAlgebra.Dense.KernelInPlaceCorrectness
 public import CompPoly.LinearAlgebra.Dense.RowArray
 public import CompPoly.LinearAlgebra.Dense.RowArrayCorrectness
 public import CompPoly.LinearAlgebra.Dense.KernelBasisCorrectness
+public import CompPoly.LinearAlgebra.Dense.Solve
 
 /-!
 # Dense Linear Algebra
 
 Facade module for dense row-major matrices, row operations, homogeneous-kernel
-extraction, and their correctness contracts.
+extraction, square linear solvers, and their correctness contracts.
 -/
 
 @[expose] public section

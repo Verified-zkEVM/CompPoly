@@ -259,6 +259,7 @@ public import CompPoly.LinearAlgebra.Dense.RowOps
 public import CompPoly.LinearAlgebra.Dense.RowOpsCorrectness
 public import CompPoly.LinearAlgebra.Dense.RrefSemantics
 public import CompPoly.LinearAlgebra.Dense.RrefShape
+public import CompPoly.LinearAlgebra.Dense.Solve
 public import CompPoly.LinearAlgebra.PolynomialMatrix
 public import CompPoly.LinearAlgebra.PolynomialMatrix.Approximant
 public import CompPoly.LinearAlgebra.PolynomialMatrix.Approximant.Basic
