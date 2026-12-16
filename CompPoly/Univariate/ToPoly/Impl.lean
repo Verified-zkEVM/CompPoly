@@ -37,6 +37,7 @@ theorem monomial_toPoly [BEq R] [LawfulBEq R] [DecidableEq R] (n : ℕ) (c : R) 
   ext i
   simp only [CPolynomial.toPoly, monomial]
   rw [Polynomial.coeff_monomial_apply, coeff_toPoly, CPolynomial.Raw.coeff_monomial]
+  exact if_congr eq_comm rfl rfl
 
 /-- CPolynomial.C is correct wrt the Mathlib spec. -/
 @[simp, grind =]

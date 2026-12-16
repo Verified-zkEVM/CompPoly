@@ -29,7 +29,7 @@ theorem mul_two_add_bit_lt_two_pow (a b c : ℕ) (i : Fin 2)
       have h_i_lt_2_pow_c: i.val < 2^c := by
         calc
           _ ≤ 2^1 := by omega
-          _ ≤ 2^c := by apply pow_le_pow_right' (by omega) (by omega)
+          _ ≤ 2^c := by apply pow_le_pow_right (by omega) (by omega)
       exact h_i_lt_2_pow_c
   else
     have h_le: 2^(b+1) ≤ 2^c := by
@@ -58,7 +58,7 @@ lemma lt_two_pow_of_lt_two_pow_exp_le (x i j: ℕ)
     (h_x_lt_2_pow_i: x < 2^i) (h_i_le_j: i ≤ j): x < 2^j := by
   calc
     _ < 2^i := by omega
-    _ ≤ 2^j := by apply pow_le_pow_right' (by omega) (by omega)
+    _ ≤ 2^j := by apply pow_le_pow_right (by omega) (by omega)
 
 variable {r : ℕ} [NeZero r]
 

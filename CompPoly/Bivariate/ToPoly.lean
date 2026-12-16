@@ -571,7 +571,7 @@ theorem evalX_toPoly_coeff {R : Type*} [BEq R] [LawfulBEq R] [Nontrivial R] [Sem
           exact congrArg (fun p : Polynomial R => p.coeff j)
             (CPolynomial.monomial_toPoly (R := R) i (CPolynomial.eval a (f.val.coeff i)))
     _ = if i = j then CPolynomial.eval a (f.val.coeff i) else 0 := by
-          simp [Polynomial.coeff_monomial, Finsupp.single_apply]
+          rw [Polynomial.coeff_monomial_apply]; exact if_congr eq_comm rfl rfl
 
 /--
 `evalX` is compatible with full bivariate evaluation when `a` and `y` commute.

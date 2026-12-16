@@ -502,7 +502,7 @@ private theorem toPoly_ofCoeffRow_eq_sum (row : PolynomialRow F) :
   rw [CBivariate.toPoly_coeff, Polynomial.finsetSum_coeff]
   by_cases hn : n < row.size
   · rw [Finset.sum_eq_single n
-      (fun k _hk hkn ↦ by rw [Polynomial.coeff_monomial_apply, ite_eq_right hkn])
+      (fun k _hk hkn ↦ by rw [Polynomial.coeff_monomial_apply, ite_eq_right (Ne.symm hkn)])
       (fun hnotin ↦ absurd (Finset.mem_range.mpr hn) hnotin)]
     rw [Polynomial.coeff_monomial_apply, ite_eq_left rfl, CBivariate.ofCoeffRow,
       CPolynomial.coeff_ofArray]

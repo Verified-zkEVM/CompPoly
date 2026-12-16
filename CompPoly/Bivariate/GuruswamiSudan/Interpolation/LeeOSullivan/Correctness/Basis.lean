@@ -475,7 +475,7 @@ theorem leeOSullivanBasisPolynomial_coeffY_self
   have hbasis :
       leeOSullivanBasisPolynomial R G params idx =
         CBivariate.ofYConstant (G ^ gPow) * monicPart := by
-    rw [leeOSullivanBasisPolynomial, hpow]
+    rw [leeOSullivanBasisPolynomial]; dsimp only; rw [hpow]
     simp [monicPart, t, gPow]
     ring
   rw [hbasis, coeff_ofYConstant_mul_outer]

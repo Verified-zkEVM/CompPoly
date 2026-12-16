@@ -221,7 +221,7 @@ theorem forward_spec [Binomial4 p] (ω z0 k0 k1 z2x2 : FastField p) (n : ℕ) (i
   | succ n ih =>
     have hi1 := usize_add_one_of i W.size (by omega) (by omega)
     have hj : 4 * i.toNat + 4 ≤ W.size := by omega
-    rw [forward, storeRow W i hj hs]
+    rw [forward]; dsimp only; rw [storeRow W i hj hs]
     obtain ⟨W', heq, hsize, hout, hrows⟩ := ih (i + 1) (x * ω)
       (acc * rowNorm z0 k0 k1 z2x2 x) (setRow W i.toNat x.val ((z0 - x) * (z0 - x)).val
         (rowNorm z0 k0 k1 z2x2 x).val acc.val)

@@ -144,7 +144,7 @@ theorem clMulNat_high_bits_zero (a b m n : Nat) (hmn : m ≤ n) (ha : a < 2 ^ m)
     by_cases hk : m ≤ k
     · have h_bit : a.testBit k = false :=
         Nat.testBit_lt_two_pow
-          (lt_of_lt_of_le ha (pow_le_pow_right' (by omega : 1 ≤ 2) hk))
+          (lt_of_lt_of_le ha (pow_le_pow_right (by omega : 1 ≤ 2) hk))
       have step : clMulNat a b (k + 1) = clMulNat a b k := by
         show (if a.testBit k then (clMulNat a b k) ^^^ (b <<< k)
               else clMulNat a b k) = clMulNat a b k

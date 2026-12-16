@@ -174,7 +174,7 @@ theorem Native.pairs_encode (w a : Array F) (q j i0 i1 : Nat)
     Native.pairs p (encode w) q j i0 i1 (encode a) =
       encode (Plan.butterflyDIFInner w q j i0 i1 a) := by
   have hn : 16 * ((q - j) / 16) ≤ q - j := Nat.mul_div_le _ _
-  rw [Native.pairs]
+  rw [Native.pairs]; dsimp only
   split
   · rw [Native.pair16Loop_encode w _ _ _ _ a _ (by simp only [USize.toNat_ofNatLT]; omega)
       (by simp only [USize.toNat_ofNatLT]; omega)]

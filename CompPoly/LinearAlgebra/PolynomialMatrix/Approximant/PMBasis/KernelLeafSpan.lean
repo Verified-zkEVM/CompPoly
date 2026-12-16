@@ -1007,7 +1007,7 @@ theorem reduceKernelLeafRowsByPivots_rowSpan_superset [DecidableEq F]
     row ∈ RowSpan (reduceKernelLeafRowsByPivots rows shift) := by
   have hpos : 0 < rows.size := size_pos_of_mem_matrixRows hrow
   have hw : MatrixWidth rows = n := matrixWidth_eq_of_first_row hpos hsizes
-  rw [reduceKernelLeafRowsByPivots]
+  rw [reduceKernelLeafRowsByPivots]; dsimp only
   rw [← Array.foldl_toList]
   refine (insertKernelLeaf_foldl_rowSpan (n := n) rows.toList
     (reduceKernelLeafFuel rows shift)
@@ -1033,7 +1033,7 @@ theorem reduceKernelLeafRowsByPivots_rows {n : Nat}
     ∀ r ∈ MatrixRows (reduceKernelLeafRowsByPivots rows shift),
       r.size = n ∧ rowIsZero r = false := by
   intro r hr
-  rw [reduceKernelLeafRowsByPivots, ← Array.foldl_toList] at hr
+  rw [reduceKernelLeafRowsByPivots] at hr; dsimp only at hr; rw [← Array.foldl_toList] at hr
   have hinit : ∀ p r,
       (Array.replicate (MatrixWidth rows)
         (none : Option (PolynomialRow F))).getD p none = some r →

@@ -416,8 +416,8 @@ lemma getSDomainBasisCoeff_of_sum_repr [NeZero R_rate] (i : Fin r) (h_i : i ≤ 
     -- Reduce the RHS sum at coordinate j to the unique matching index
     have hx_at_j_simplified :
         (∑ j_x, x_coeffs j_x • (b.repr (b j_x))) j = x_coeffs j := by
-      simp only [h_repr_basis, Finsupp.smul_single, smul_eq_mul, mul_one, Finsupp.coe_finsetSum,
-        Finset.sum_apply, Finsupp.single_apply, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
+      simp only [h_repr_basis, Finsupp.smul_single, smul_eq_mul, mul_one, FunLike.coe_sum,
+        Finset.sum_apply, Finsupp.single_apply, Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte]
     -- The hypothesis `hx_val` gives `x.val` as a sum. We need to lift this to an
     -- equality of elements in the submodule `C_i`.
     let x_coeffs_fs := Finsupp.equivFunOnFinite.symm x_coeffs

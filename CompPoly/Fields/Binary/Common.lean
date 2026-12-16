@@ -589,7 +589,7 @@ theorem BitVec_getLsb_eq_false_of_toNat_lt_two_pow {w d : ℕ} (a : BitVec w) (h
     (i : Fin w) (hd : d ≤ (i : ℕ)) : a.getLsb i = false := by
   have hlt : a.toNat < 2 ^ (i : ℕ) := by
     apply lt_of_lt_of_le ha
-    exact pow_le_pow_right' (by decide : (1 : ℕ) ≤ 2) hd
+    exact pow_le_pow_right (by decide : (1 : ℕ) ≤ 2) hd
   have hbit : a.toNat.testBit (i : ℕ) = false := Nat.testBit_eq_false_of_lt hlt
   simpa [BitVec.getLsb] using hbit
 

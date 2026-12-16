@@ -196,7 +196,7 @@ theorem frobenius_identity_in_ground_field
   let p := ringChar Fq
   obtain ⟨n, hp, hn⟩ := FiniteField.card Fq p
   rw [hn]
-  have : CharP Fq[X] p := Polynomial.charP
+  have : CharP Fq[X] p := inferInstance
   exact add_pow_expChar_pow f g p ↑n
 
 variable {L : Type*} [CommRing L] [Algebra Fq L] [Nontrivial L]
@@ -220,7 +220,7 @@ theorem frobenius_identity_in_algebra [Fact (Nat.Prime (ringChar Fq))]
     have h_charP_L := (RingHom.charP_iff (A := L) (f := algebraMap Fq L)
       (H := h_inj) p).mp h_charP_Fq
     exact h_charP_L
-  have h_charP_L_X : CharP L[X] p := Polynomial.charP
+  have h_charP_L_X : CharP L[X] p := inferInstance
   exact add_pow_expChar_pow f g p ↑n
 
 omit [Fintype Fq] [Nontrivial L] in

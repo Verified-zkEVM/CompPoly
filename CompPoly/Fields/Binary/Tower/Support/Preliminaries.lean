@@ -347,17 +347,17 @@ theorem unique_linear_sum_repr (R : Type*) [CommRing R] (S : Type*) [CommRing S]
     let repr2 : Fin pb.dim →₀ R := Finsupp.single i1 y.1 + Finsupp.single i0 y.2
     have repr2_i0 : repr2 i0 = y.2 := by
         unfold repr2
-        rw [Finsupp.add_apply]
+        rw [add_apply]
         rw [Finsupp.single_apply, Finsupp.single_apply]
         rw [ite_eq_left rfl] -- i0 = i0
-        rw [ite_eq_right i1_ne_i0]
+        rw [ite_eq_right (fun h => i1_ne_i0 h.symm)]
         rw [zero_add]
     have repr2_i1 : repr2 i1 = y.1 := by
       unfold repr2
-      rw [Finsupp.add_apply]
+      rw [add_apply]
       rw [Finsupp.single_apply, Finsupp.single_apply]
       rw [ite_eq_left rfl] -- ⊢ (y.1 + if i0 = i1 then y.2 else 0) = y.1
-      rw [ite_eq_right (fun h => i1_ne_i0 h.symm)]
+      rw [ite_eq_right i1_ne_i0]
       rw [add_zero]
     have sum_repr_eq : ∑ i : Fin pb.dim, repr2 i • pb.basis i = s := by
       rw [sum_univ_twos (hn := h_dim) (f := fun i => repr2 i • pb.basis i)]

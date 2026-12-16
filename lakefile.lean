@@ -25,7 +25,7 @@ package CompPoly where
   -- runs, so both sides of the Lean/Rust field comparison use the same instruction set.
   moreLeancArgs := if get_config? native == some "true" then #["-march=native"] else #[]
 
-require "leanprover-community" / mathlib @ git "v4.36.0"
+require "leanprover-community" / mathlib @ git "v4.37.0"
 
 @[default_target]
 lean_lib CompPoly where

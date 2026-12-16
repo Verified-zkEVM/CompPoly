@@ -193,7 +193,7 @@ theorem transposeGo_encodeWords (v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v
     have hoZ : (encode (o ++ Array.replicate 256 0)).size < USize.size := by
       rw [size_encode_uint32, Array.size_append, Array.size_replicate]
       exact Nat.lt_of_le_of_lt (by omega) ho
-    rw [transposeGo, extendZeros_encodeWords,
+    rw [transposeGo]; dsimp only; rw [extendZeros_encodeWords,
       transposeStep_encodeWords v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15
         o (Array.replicate 256 0) q p (fun c hc ↦ by have := h c hc; omega) hs hp
         (by rw [Array.size_replicate]) hoZ,

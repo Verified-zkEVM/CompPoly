@@ -93,7 +93,7 @@ theorem Native.inner16_encode (th tl : Array (FastField p)) (q j i0 i1 i2 i3 : N
     Native.inner16 p (encode th) (encode tl) q j i0 i1 i2 i3 (encode a) =
       encode (Plan.butterflyDIFRadix4Inner th tl q j i0 i1 i2 i3 a) := by
   have hn : 16 * ((q - j) / 16) ≤ q - j := Nat.mul_div_le _ _
-  rw [Native.inner16]
+  rw [Native.inner16]; dsimp only
   split
   · rename_i h
     rw [Native.inner16Loop_encode th tl q _ _ _ _ _ _ _ a _ (by simp only [USize.toNat_ofNatLT])
