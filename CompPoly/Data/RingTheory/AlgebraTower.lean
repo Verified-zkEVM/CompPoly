@@ -176,22 +176,11 @@ def AlgebraTowerEquiv.toAlgEquivOverLeft (e : AlgebraTowerEquiv A B) (i j : ι) 
     AlgEquiv (A i) (A j) (B j) := by
   letI instAij: Algebra (A i) (A j) := by exact AlgebraTower.toAlgebra h
   letI instAiBij: Algebra (A i) (B j) := by exact e.toAlgebraOverLeft i j h
-  letI instAlgEquiv: AlgEquiv (A i) (A j) (B j) := by exact {
-    toEquiv := by
-      have hRingEquiv := e.toRingEquiv j
-      exact hRingEquiv.toEquiv
-    commutes' := fun r => by
-      simp only [RingEquiv.toEquiv_eq_coe, Equiv.toFun_as_coe, EquivLike.coe_coe]
-      unfold instAij instAiBij
-      simp only [AlgebraTowerEquiv.algebraMapRightUp, RingHom.algebraMap_toAlgebra]
-      simp only [RingEquiv.toRingHom_eq_coe, RingHom.coe_comp, RingHom.coe_coe, Function.comp_apply]
-      exact Eq.symm (e.commutesLeft' i j h r)
-    map_mul' := fun x y => by
-      simp only [RingEquiv.toEquiv_eq_coe, Equiv.toFun_as_coe, EquivLike.coe_coe, map_mul]
-    map_add' := fun x y => by
-      simp only [RingEquiv.toEquiv_eq_coe, Equiv.toFun_as_coe, EquivLike.coe_coe, map_add]
-  }
-  exact instAlgEquiv
+  exact AlgEquiv.ofCommutes (e.toRingEquiv j) fun r => by
+    unfold instAij instAiBij
+    simp only [AlgebraTowerEquiv.algebraMapRightUp, RingHom.algebraMap_toAlgebra]
+    simp only [RingEquiv.toRingHom_eq_coe, RingHom.coe_comp, RingHom.coe_coe, Function.comp_apply]
+    exact Eq.symm (e.commutesLeft' i j h r)
 
 def AlgebraTowerEquiv.toAlgEquivOverRight (e : AlgebraTowerEquiv A B) (i j : ι) (h : i ≤ j) :
     letI : Algebra (B i) (B j) := by exact AlgebraTower.toAlgebra h

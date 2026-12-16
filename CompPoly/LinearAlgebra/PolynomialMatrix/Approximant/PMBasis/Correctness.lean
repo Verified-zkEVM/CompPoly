@@ -55,7 +55,7 @@ theorem pmBasisWithFuelCore_kernelLeaf_rows (mulCtx : CPolynomial.MulContext F)
         (compactNonzeroRows_subset hrow)
   | succ fuel ih =>
       intro problem shift row hrow
-      rw [pmBasisWithFuelCore] at hrow
+      rw [pmBasisWithFuelCore] at hrow; dsimp only at hrow
       split at hrow
       · exact kernelLeafBasis_rows mulCtx problem shift row
           (compactNonzeroRows_subset hrow)
@@ -540,7 +540,7 @@ theorem pmBasisWithFuelCore_kernelLeaf_rowSpan_complete [DecidableEq F]
         hnz
   | succ fuel ih =>
       intro problem shift hpos hwf row happrox hsize hnz
-      rw [pmBasisWithFuelCore]
+      rw [pmBasisWithFuelCore]; dsimp only
       split
       · exact pm_mem_rowSpan_compactNonzeroRows hpos
           (fun r hr ↦ (kernelLeafBasis_rows mulCtx problem shift r hr).2)
@@ -1190,7 +1190,7 @@ theorem pmBasis_kernelLeaf_complete_minimal [DecidableEq F]
         (fun pivots row ↦ insertKernelLeafPivotRowWithFuel
           (reduceKernelLeafFuel core shift) pivots shift row)
         (Array.replicate (MatrixWidth core) none)) := by
-      rw [hred, reduceKernelLeafRowsByPivots, ← Array.foldl_toList]
+      rw [hred, reduceKernelLeafRowsByPivots]; dsimp only; rw [← Array.foldl_toList]
     rw [hred_eq]
     refine pm_pivotRows_shiftedWeakPopov fun p r hget ↦ ?_
     have hinit : ∀ p r,

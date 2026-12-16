@@ -206,7 +206,7 @@ def interpolate {ι : Type*} [DecidableEq ι] (s : Finset ι) (x : ι → R) :
       erw [
         coeff_add,
         coeff_C_mul, coeff_C_mul, coeff_C_mul,
-        @NonUnitalNonAssocRing.right_distrib
+        right_distrib
       ]
     map_smul' := by
       intros m r

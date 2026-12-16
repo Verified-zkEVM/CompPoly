@@ -312,7 +312,7 @@ lemma fromCMvPolynomial_monomial {k : ℕ} {R : Type*} [CommSemiring R] [BEq R] 
         (mem := by simp) (distinct := ?distinct)]
       · simp
       case distinct => simp
-    · rw [ite_eq_right hm]
+    · rw [ite_eq_right (Ne.symm hm)]
       have hne : CMvMonomial.ofFinsupp μ ≠ mono :=
         fun h => hm (h ▸ CMvMonomial.toFinsupp_ofFinsupp)
       erw [ExtTreeMap.getElem?_ofList_of_contains_eq_false

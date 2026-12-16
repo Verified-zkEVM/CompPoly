@@ -29,7 +29,7 @@ variable {n : ℕ} {R : Type*} [CommSemiring R] [BEq R] [LawfulBEq R]
 lemma map_add (a b : CMvPolynomial n R) :
     fromCMvPolynomial (a + b) = fromCMvPolynomial a + fromCMvPolynomial b := by
   ext m
-  rw [AddMonoidAlgebra.coeff_add, Finsupp.add_apply, coeff_eq, coeff_eq, coeff_eq]
+  rw [AddMonoidAlgebra.coeff_add, add_apply, coeff_eq, coeff_eq, coeff_eq]
   unfold CMvPolynomial.coeff
   unfold_projs
   unfold CPoly.Lawful.add
@@ -78,7 +78,7 @@ lemma map_add (a b : CMvPolynomial n R) :
 @[simp]
 lemma map_zero : fromCMvPolynomial (0 : CMvPolynomial n R) = 0 := by
   ext m
-  rw [AddMonoidAlgebra.coeff_zero, Finsupp.zero_apply]
+  rw [AddMonoidAlgebra.coeff_zero, zero_apply]
   unfold fromCMvPolynomial
   simp only
     [ Lawful.mem_iff_cast,
@@ -128,7 +128,7 @@ lemma map_one : fromCMvPolynomial (1 : CMvPolynomial n R) = 1 := by
       unfold CMvMonomial.ofFinsupp CMvMonomial.zero
       ext i hi
       show (Vector.ofFn (⇑(0 : Fin n →₀ ℕ)))[i] = (Vector.replicate n 0)[i]
-      simp only [Finsupp.coe_zero, Pi.zero_apply, Vector.getElem_ofFn, Vector.getElem_replicate]
+      simp only [FunLike.coe_zero, Pi.zero_apply, Vector.getElem_ofFn, Vector.getElem_replicate]
     rw [finsupp_m_eq_one]
     change ((ExtTreeMap.ofList [((CMvMonomial.zero : CMvMonomial n), (1 : R))]
       (Ord.compare (α := CMvMonomial n)))[(CMvMonomial.zero : CMvMonomial n)]?).getD 0 = 1
@@ -343,7 +343,7 @@ variable {n : ℕ} {R : Type*} [CommRing R] [BEq R] [LawfulBEq R]
 lemma map_neg (a : CMvPolynomial n R) :
     fromCMvPolynomial (-a) = -fromCMvPolynomial a := by
   ext m
-  simp only [AddMonoidAlgebra.coeff_neg, Finsupp.neg_apply, coeff_eq]
+  simp only [AddMonoidAlgebra.coeff_neg, neg_apply, coeff_eq]
   unfold CMvPolynomial.coeff
   unfold_projs
   unfold Lawful.neg Unlawful.neg Lawful.fromUnlawful
@@ -420,7 +420,7 @@ lemma fromCMvPolynomial_C (r : R) :
     have ofFinsupp_zero : CMvMonomial.ofFinsupp (0 : Fin n →₀ ℕ) = CMvMonomial.zero := by
       unfold CMvMonomial.ofFinsupp CMvMonomial.zero; ext i hi
       show (Vector.ofFn (⇑(0 : Fin n →₀ ℕ)))[i] = (Vector.replicate n 0)[i]
-      simp only [Finsupp.coe_zero, Pi.zero_apply, Vector.getElem_ofFn, Vector.getElem_replicate]
+      simp only [FunLike.coe_zero, Pi.zero_apply, Vector.getElem_ofFn, Vector.getElem_replicate]
     by_cases hm : (0 : Fin n →₀ ℕ) = m
     · subst hm; rw [ite_eq_left rfl]
       erw [ExtTreeMap.getElem?_ofList_of_mem
@@ -428,7 +428,7 @@ lemma fromCMvPolynomial_C (r : R) :
         (by rw [ofFinsupp_zero]; exact compare_self)
         (v := r) (by simp) (by simp)]
       simp
-    · rw [ite_eq_right hm]
+    · rw [ite_eq_right (Ne.symm hm)]
       have hne : CMvMonomial.ofFinsupp m ≠ CMvMonomial.zero := by
         intro h; apply hm; ext i
         have hi := congr_fun (congr_arg Vector.get h) i

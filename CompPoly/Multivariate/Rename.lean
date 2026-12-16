@@ -70,7 +70,7 @@ lemma renameMonomial_eq (f : Fin n → Fin m) (mono : CMvMonomial n) :
       (Finsupp.mapDomain f (CMvMonomial.toFinsupp mono)) := by
   unfold CMvMonomial.ofFinsupp
   congr 1; funext j
-  simp only [Finsupp.mapDomain, Finsupp.sum_apply, Finsupp.single_apply]
+  simp only [Finsupp.mapDomain, Finsupp.sum_apply, Finsupp.single_apply, eq_comm (a := j)]
   rw [Finset.sum_filter]
   rw [Finsupp.sum]
   -- Extend the sum from `support` to `Finset.univ`
@@ -101,7 +101,7 @@ lemma fromCMvPolynomial_monomial {k : ℕ} (mono : CMvMonomial k) (c : R) :
         (mem := by simp) (distinct := ?distinct)]
       · simp
       case distinct => simp
-    · rw [ite_eq_right hm]
+    · rw [ite_eq_right (Ne.symm hm)]
       have hne : CMvMonomial.ofFinsupp μ ≠ mono :=
         fun h => hm (h ▸ CMvMonomial.toFinsupp_ofFinsupp)
       erw [ExtTreeMap.getElem?_ofList_of_contains_eq_false

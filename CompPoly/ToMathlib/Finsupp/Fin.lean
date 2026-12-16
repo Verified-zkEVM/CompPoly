@@ -167,20 +167,20 @@ theorem insertNth_self_removeNth : insertNth p (t p) (removeNth p t) = t := by
 @[simp]
 theorem snoc_zero_zero : snoc (0 : Fin n →₀ M) 0 = 0 := by
   ext a
-  simp only [snoc, coe_zero, coe_equivFunOnFinite_symm, Fin.snoc, Fin.castSucc_castLT,
+  simp only [snoc, FunLike.coe_zero, coe_equivFunOnFinite_symm, Fin.snoc, Fin.castSucc_castLT,
     Pi.zero_apply, cast_eq, dite_eq_ite, ite_self]
 
 @[simp]
 theorem insertNth_zero_zero : insertNth p 0 (0 : Fin n →₀ M) = 0 := by
   ext a
-  simp only [insertNth, coe_zero, coe_equivFunOnFinite_symm, Fin.insertNth,
+  simp only [insertNth, FunLike.coe_zero, coe_equivFunOnFinite_symm, Fin.insertNth,
     Fin.succAboveCases, eq_rec_constant, Pi.zero_apply, dite_eq_ite, ite_self]
 
 variable {y} {s}
 
 -- theorem cons_ne_zero_of_left (h : y ≠ 0) : cons y s ≠ 0 := by
 --   contrapose! h with c
---   rw [← cons_zero y s, c, Finsupp.coe_zero, Pi.zero_apply]
+--   rw [← cons_zero y s, c, FunLike.coe_zero, Pi.zero_apply]
 
 -- theorem cons_ne_zero_of_right (h : s ≠ 0) : cons y s ≠ 0 := by
 --   contrapose! h with c
@@ -195,11 +195,11 @@ variable {y} {s}
 theorem snoc_ne_zero_of_left (h : s ≠ 0) : snoc s y ≠ 0 := by
   contrapose h with c
   ext a
-  simp only [← snoc_castSucc y s a, c, coe_zero, Pi.zero_apply]
+  simp only [← snoc_castSucc y s a, c, FunLike.coe_zero, Pi.zero_apply]
 
 theorem snoc_ne_zero_of_right (h : y ≠ 0) : snoc s y ≠ 0 := by
   contrapose h with c
-  rw [← snoc_last y s, c, Finsupp.coe_zero, Pi.zero_apply]
+  rw [← snoc_last y s, c, FunLike.coe_zero, Pi.zero_apply]
 
 theorem snoc_ne_zero_iff : snoc s y ≠ 0 ↔ s ≠ 0 ∨ y ≠ 0 := by
   refine ⟨fun h => ?_, fun h => h.casesOn snoc_ne_zero_of_left snoc_ne_zero_of_right⟩
@@ -208,12 +208,12 @@ theorem snoc_ne_zero_iff : snoc s y ≠ 0 ↔ s ≠ 0 ∨ y ≠ 0 := by
 
 theorem insertNth_ne_zero_of_left (h : y ≠ 0) : insertNth p y s ≠ 0 := by
   contrapose h with c
-  rw [← insertNth_apply_same p y s, c, Finsupp.coe_zero, Pi.zero_apply]
+  rw [← insertNth_apply_same p y s, c, FunLike.coe_zero, Pi.zero_apply]
 
 theorem insertNth_ne_zero_of_right (h : s ≠ 0) : insertNth p y s ≠ 0 := by
   contrapose h with c
   ext a
-  simp only [← insertNth_apply_succAbove p y s a, c, coe_zero, Pi.zero_apply]
+  simp only [← insertNth_apply_succAbove p y s a, c, FunLike.coe_zero, Pi.zero_apply]
 
 theorem insertNth_ne_zero_iff : insertNth p y s ≠ 0 ↔ y ≠ 0 ∨ s ≠ 0 := by
   refine ⟨fun h => ?_,

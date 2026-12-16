@@ -113,7 +113,7 @@ theorem toMvPolynomial_is_multilinear (p : CMlPolynomial R n) :
       have h_getBit_lt_2: Nat.getBit k x.val < 2 := by exact Nat.getBit_lt_2
       have h_ne_1_lt_getBit: ¬(1 < Nat.getBit k x.val) := by omega
       exact h_ne_1_lt_getBit h_s_k_gt_1
-    simp only [h_monomialOfNat_x_ne_s, ↓reduceIte]
+    simp only [Ne.symm h_monomialOfNat_x_ne_s, ↓reduceIte]
   have h_sum_zero: ∑ x: Fin (2^n), ((MvPolynomial.monomial
     (R:=R) (monomialOfNat x) (a:=p[x])).coeff s) = 0 := by
     simp_rw [h_invalid]
@@ -155,7 +155,7 @@ theorem coeff_of_toMvPolynomial_eq_coeff_of_CMlPolynomial (p : CMlPolynomial R n
         have h_j_is_i_of_m := eq_monomialOfNat_iff_eq_bitRepr (m:=m)
           (h_binary:=h_binary) (i:=j).mp h_eq_contra
         exact h_ji_ne h_j_is_i_of_m
-      simp only [h_mono_ne, ↓reduceIte]
+      simp only [Ne.symm h_mono_ne, ↓reduceIte]
     -- Goal 3: Prove `i` is in the summation set.
     · simp [Finset.mem_univ]
   else -- this case is similar to the proof of `right_inv` in `equivMvPolynomialDeg1`
@@ -231,7 +231,7 @@ def equivMvPolynomialDeg1 : CMlPolynomial R n ≃ MvPolynomial.restrictDegree (F
         use k
         simp only [Finsupp.onFinset_apply, ne_eq]
         exact h_getBit_k_diff
-      simp only [h_monominal_diff, ↓reduceIte]
+      simp only [Ne.symm h_monominal_diff, ↓reduceIte]
     · intro h_jx_ne_in_univ
       have h_jx_in_univ: (⟨j, x⟩: Fin (2^n)) ∈ Finset.univ := by
         exact Finset.mem_univ (⟨j, x⟩: Fin (2^n))
@@ -263,7 +263,7 @@ def equivMvPolynomialDeg1 : CMlPolynomial R n ≃ MvPolynomial.restrictDegree (F
           have h_j_is_i_of_m := eq_monomialOfNat_iff_eq_bitRepr (m:=m)
             (h_binary:=h_m_is_ML_mono) (i:=j).mp h_eq_contra
           exact h_ji_ne h_j_is_i_of_m
-        simp only [h_mono_ne, ↓reduceIte]
+        simp only [Ne.symm h_mono_ne, ↓reduceIte]
       -- Goal 3: Prove `i` is in the summation set.
       · simp [Finset.mem_univ]
     · -- `m` is not a multilinear monomial => rhs = `coeff m v = 0`, since `v` is multilinear.
@@ -293,7 +293,7 @@ def equivMvPolynomialDeg1 : CMlPolynomial R n ≃ MvPolynomial.restrictDegree (F
         rw [h_eq_contra] at h_m_i_multi
         have h_m_i_multi_j_le_1 := h_m_i_multi j
         linarith
-      simp only [h_mono_ne, ↓reduceIte]
+      simp only [Ne.symm h_mono_ne, ↓reduceIte]
 
 /-- Linear equivalence between `CMlPolynomial` and `MvPolynomial.restrictDegree` -/
 noncomputable def linearEquivMvPolynomialDeg1 :
@@ -306,7 +306,7 @@ noncomputable def linearEquivMvPolynomialDeg1 :
       -- ⊢ coeff i ↑(p + q).toMvPolynomialDeg1 =
       -- coeff i ↑(p.toMvPolynomialDeg1 + q.toMvPolynomialDeg1)
       unfold equivMvPolynomialDeg1 toMvPolynomialDeg1
-      simp only [AddMemClass.mk_add_mk, AddMonoidAlgebra.coeff_add, Finsupp.add_apply]
+      simp only [AddMemClass.mk_add_mk, AddMonoidAlgebra.coeff_add, add_apply]
       simp only [coeff_of_toMvPolynomial_eq_coeff_of_CMlPolynomial]
       if h_binary: (∀ j: Fin n, i j ≤ 1) then
         simp only [h_binary, implies_true, ↓reduceDIte]
@@ -317,7 +317,8 @@ noncomputable def linearEquivMvPolynomialDeg1 :
       intro r p
       ext i
       unfold equivMvPolynomialDeg1 toMvPolynomialDeg1
-      simp only [RingHom.id_apply, SetLike.mk_smul_mk, coeff_smul, smul_eq_mul]
+      simp only [RingHom.id_apply, SetLike.mk_smul_mk, AddMonoidAlgebra.coeff_smul_apply,
+        smul_eq_mul]
       simp only [coeff_of_toMvPolynomial_eq_coeff_of_CMlPolynomial]
       if h_binary: (∀ j: Fin n, i j ≤ 1) then
         simp only [h_binary, implies_true, ↓reduceDIte]

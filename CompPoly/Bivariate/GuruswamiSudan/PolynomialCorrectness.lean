@@ -902,7 +902,7 @@ private theorem coeff_coeffwise_hasseDeriv_sum {F : Type*} [Field F]
   · rw [Finset.sum_eq_single j]
     · rw [Polynomial.coeff_monomial_apply, ite_eq_left rfl]
     · intro k _hk hkj
-      rw [Polynomial.coeff_monomial_apply, ite_eq_right hkj]
+      rw [Polynomial.coeff_monomial_apply, ite_eq_right (Ne.symm hkj)]
     · intro hjnot
       contradiction
   · rw [Finset.sum_eq_zero]
@@ -912,7 +912,7 @@ private theorem coeff_coeffwise_hasseDeriv_sum {F : Type*} [Field F]
       have hkj : k ≠ j := by
         intro h
         exact hj (h ▸ hk)
-      rw [Polynomial.coeff_monomial_apply, ite_eq_right hkj]
+      rw [Polynomial.coeff_monomial_apply, ite_eq_right (Ne.symm hkj)]
 
 /-- The executable bivariate Hasse derivative matches the Mathlib-side
 coefficientwise inner Hasse derivative of the outer Hasse derivative. -/

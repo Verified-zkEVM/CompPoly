@@ -91,18 +91,18 @@ theorem finSuccEquivNth_coeff_coeff (m : Fin n →₀ ℕ) (f : MvPolynomial (Fi
     · simpa only [insertNth_apply_same, ite_eq_left rfl, ite_true,
         insertNth_apply_succAbove, monomial_eq, C_1, one_mul, prod_pow] using
         coeff_monomial m m (1 : R)
-    · simp only [hjmi, ite_false]
+    · simp only [hjmi.symm, ite_false]
       obtain hij | rfl := ne_or_eq i (u p)
-      · simp only [hij, ite_false, AddMonoidAlgebra.coeff_zero, Finsupp.zero_apply]
+      · simp only [hij, ite_false, AddMonoidAlgebra.coeff_zero, zero_apply]
       simp only [ite_true]
       have hmj : m ≠ u.removeNth p := by
         rintro rfl
         rw [insertNth_self_removeNth] at hjmi
         contradiction
       simpa only [monomial_eq, C_1, one_mul, prod_pow, Finsupp.removeNth_apply,
-        ite_eq_right hmj.symm] using coeff_monomial m (u.removeNth p) (1 : R)
+        hmj, ite_false] using coeff_monomial m (u.removeNth p) (1 : R)
   | add p q hp hq =>
-    simp only [map_add, AddMonoidAlgebra.coeff_add, Finsupp.add_apply, hp, hq]
+    simp only [map_add, AddMonoidAlgebra.coeff_add, add_apply, hp, hq]
 
 /-- The evaluation of `f` at `Fin.insertNth p y s` equals the evaluation at `y` of the polynomial
 obtained by partially evaluating `finSuccEquivNth R p f` at `s`.
@@ -139,7 +139,7 @@ theorem totalDegree_coeff_finSuccEquivNth_add_le (f : MvPolynomial (Fin (n + 1))
     (hi : (finSuccEquivNth R p f).coeff i ≠ 0) :
       totalDegree ((finSuccEquivNth R p f).coeff i) + i ≤ totalDegree f := by
   have hf'_sup : ((finSuccEquivNth R p f).coeff i).support.Nonempty := by
-    rw [Finset.nonempty_iff_ne_empty, ne_eq, support_eq_empty]
+    rw [← Finset.ne_empty_iff_nonempty, ne_eq, support_eq_empty]
     exact hi
   -- Let σ be a monomial index of ((finSuccEquivNth R p f).coeff i) of maximal total degree
   have ⟨σ, hσ1, hσ2⟩ := Finset.exists_mem_eq_sup (support _) hf'_sup
@@ -156,7 +156,7 @@ theorem support_finSuccEquivNth (f : MvPolynomial (Fin (n + 1)) R) :
     (finSuccEquivNth R p f).support = Finset.image (fun m : Fin (n + 1) →₀ ℕ => m p) f.support := by
   ext i
   simp only [Polynomial.mem_support_iff, ne_eq, MvPolynomial.ext_iff, AddMonoidAlgebra.coeff_zero,
-    Finsupp.zero_apply, not_forall, Finset.mem_image, mem_support_iff, finSuccEquivNth_coeff_coeff]
+    zero_apply, not_forall, Finset.mem_image, mem_support_iff, finSuccEquivNth_coeff_coeff]
   constructor
   · rintro ⟨m, hm⟩
     exact ⟨m.insertNth p i, hm, insertNth_apply_same _ _ _⟩

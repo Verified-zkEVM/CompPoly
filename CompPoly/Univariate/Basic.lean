@@ -1396,7 +1396,7 @@ protected lemma smul_add [Semiring R] [BEq R] [LawfulBEq R]
   rw [Trim.coeff_eq_coeff, smul_equiv, add_coeff_trimmed,
       add_coeff_trimmed, Trim.coeff_eq_coeff, Trim.coeff_eq_coeff,
       smul_equiv, smul_equiv]
-  exact Distrib.left_distrib r (p.val.coeff i) (q.val.coeff i)
+  exact left_distrib r (p.val.coeff i) (q.val.coeff i)
 
 /-- Scalar multiplication distributes across scalar addition. -/
 protected lemma add_smul [Semiring R] [BEq R] [LawfulBEq R]
