@@ -46,6 +46,12 @@ def x : Ext5 := mk 0 1 0 0 0
 #guard a * a⁻¹ == 1
 #guard b * b⁻¹ == 1
 #guard (0 : Ext5)⁻¹ == 0
+#guard (1 : Ext5)⁻¹ == 1
+#guard x * x⁻¹ == 1
+#guard (mk 0 0 1 0 0) * (mk 0 0 1 0 0)⁻¹ == 1
+#guard (mk 0 0 0 0 1) * (mk 0 0 0 0 1)⁻¹ == 1
+#guard (mk 2130706432 2130706432 2130706432 2130706432 2130706432) *
+    (mk 2130706432 2130706432 2130706432 2130706432 2130706432)⁻¹ == 1
 #guard (a + b) * b == a * b + b * b
 #guard (a - b) * a == a * a - b * a
 #guard a / b * b == a
@@ -53,6 +59,7 @@ def x : Ext5 := mk 0 1 0 0 0
 -- Agreement with the spec field, including its inverse.
 #guard Ext5.toSpec (a * b) == Ext5.toSpec a * Ext5.toSpec b
 #guard Ext5.toSpec a⁻¹ == (Ext5.toSpec a)⁻¹
+#guard Ext5.toSpec b⁻¹ == (Ext5.toSpec b)⁻¹
 #guard Ext5.ofSpec (Ext5.toSpec b) == b
 
 -- The codec round-trips and matches the spec field's encoding.

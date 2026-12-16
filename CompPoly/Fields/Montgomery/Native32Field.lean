@@ -511,10 +511,14 @@ theorem modulus64_shift_toNat : (P.modulus64 <<< 32).toNat = modulus * 2 ^ 32 :=
 one conditional subtraction of `modulus * 2^32` brings them into `reduce`'s range. -/
 @[inline]
 def reduceWide (x : UInt64) (h : x.toNat < 2 * (modulus * 2 ^ 32)) : FastField modulus :=
-  if hx : x < P.modulus64 <<< 32 then
-    reduce x (by rw [UInt64.lt_iff_toNat_lt, modulus64_shift_toNat] at hx; exact hx)
-  else
-    reduce (x - P.modulus64 <<< 32) (by
+  let pShift := P.modulus64 <<< 32
+  let y := if x < pShift then x else x - pShift
+  reduce y (by
+    dsimp only [y, pShift]
+    split
+    · rename_i hx
+      rwa [UInt64.lt_iff_toNat_lt, modulus64_shift_toNat] at hx
+    · rename_i hx
       rw [UInt64.lt_iff_toNat_lt, modulus64_shift_toNat] at hx
       rw [UInt64.toNat_sub_of_le _ _ (by
         rw [UInt64.le_iff_toNat_le, modulus64_shift_toNat]; omega), modulus64_shift_toNat]
@@ -523,12 +527,12 @@ def reduceWide (x : UInt64) (h : x.toNat < 2 * (modulus * 2 ^ 32)) : FastField m
 private theorem reduceWide_val_toNat_cast {x : UInt64} (h : x.toNat < 2 * (modulus * 2 ^ 32)) :
     ((reduceWide x h).val.toNat : ZMod modulus) =
       (x.toNat : ZMod modulus) * ((2 ^ 32 : ℕ) : ZMod modulus)⁻¹ := by
-  unfold reduceWide
+  rw [reduceWide, reduce_val_toNat_cast]
   split
-  · exact reduce_val_toNat_cast _
+  · rfl
   · rename_i hx
     rw [UInt64.lt_iff_toNat_lt, modulus64_shift_toNat] at hx
-    rw [reduce_val_toNat_cast, UInt64.toNat_sub_of_le _ _ (by
+    rw [UInt64.toNat_sub_of_le _ _ (by
       rw [UInt64.le_iff_toNat_le, modulus64_shift_toNat]; omega), modulus64_shift_toNat,
       Nat.cast_sub (by omega), Nat.cast_mul, ZMod.natCast_self, zero_mul, sub_zero]
 
@@ -579,6 +583,132 @@ theorem toField_mulAdd4 (a b c d e f g k : FastField modulus) :
 theorem mulAdd4_eq (a b c d e f g k : FastField modulus) :
     mulAdd4 a b c d e f g k = a * b + c * d + e * f + g * k :=
   toField_injective (by simp only [toField_mulAdd4, toField_add, toField_mul])
+
+/-- `x - y` shifted by `modulus * 2^32` when `x < y`. -/
+@[inline]
+def subShift (x y : UInt64) : UInt64 :=
+  if y ≤ x then x - y else x + ((P.modulus64 <<< 32) - y)
+
+private theorem subShift_spec {x y : UInt64} {B : ℕ}
+    (hx : x.toNat < B) (hy : y.toNat ≤ modulus * 2 ^ 32)
+    (hB : modulus * 2 ^ 32 ≤ B) (hB64 : B ≤ 2 ^ 64) :
+    (subShift (modulus := modulus) x y).toNat < B ∧
+      ((subShift (modulus := modulus) x y).toNat : ZMod modulus) =
+        (x.toNat : ZMod modulus) - y.toNat := by
+  unfold subShift
+  split
+  · rename_i h
+    have hle : y.toNat ≤ x.toNat := by rwa [← UInt64.le_iff_toNat_le]
+    rw [UInt64.toNat_sub_of_le _ _ h, Nat.cast_sub hle]
+    exact ⟨by omega, rfl⟩
+  · rename_i h
+    have hlt : x.toNat < y.toNat := by rw [UInt64.le_iff_toNat_le] at h; omega
+    have hle : y ≤ P.modulus64 <<< 32 := by
+      rw [UInt64.le_iff_toNat_le, modulus64_shift_toNat]; exact hy
+    rw [UInt64.toNat_add, UInt64.toNat_sub_of_le _ _ hle, modulus64_shift_toNat,
+      Nat.mod_eq_of_lt (by omega)]
+    refine ⟨by omega, ?_⟩
+    rw [Nat.cast_add, Nat.cast_sub hy, Nat.cast_mul, ZMod.natCast_self, zero_mul, zero_sub]
+    ring
+
+private theorem mulWideSum2_toNat (a b c d : FastField modulus) :
+    (mulWide a b + mulWide c d).toNat =
+      a.val.toNat * b.val.toNat + c.val.toNat * d.val.toNat := by
+  have := P.modulus_lt_two_pow_31
+  have hb1 := val_mul_val_lt a b; have hb2 := val_mul_val_lt c d
+  have hm : modulus * modulus * 2 < 2 ^ 64 := by nlinarith
+  rw [UInt64.toNat_add, mulWide_toNat, mulWide_toNat, Nat.mod_eq_of_lt (by omega)]
+
+private theorem mulWideSum4_toNat (a1 b1 a2 b2 a3 b3 a4 b4 : FastField modulus) :
+    (mulWide a1 b1 + mulWide a2 b2 + mulWide a3 b3 + mulWide a4 b4).toNat =
+      a1.val.toNat * b1.val.toNat + a2.val.toNat * b2.val.toNat +
+        a3.val.toNat * b3.val.toNat + a4.val.toNat * b4.val.toNat := by
+  have := P.modulus_lt_two_pow_31
+  have hb1 := val_mul_val_lt a1 b1; have hb2 := val_mul_val_lt a2 b2
+  have hb3 := val_mul_val_lt a3 b3; have hb4 := val_mul_val_lt a4 b4
+  have hm : modulus * modulus * 4 < 2 ^ 64 := by nlinarith
+  simp only [UInt64.toNat_add, mulWide_toNat]
+  rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+
+/-- Difference of two products `a * b - c * d` with a single Montgomery reduction. -/
+@[inline]
+def mulSub2 (a b c d : FastField modulus) : FastField modulus :=
+  reduce (subShift (modulus := modulus) (mulWide a b) (mulWide c d)) (by
+    have := P.modulus_lt_two_pow_31
+    have b1 := val_mul_val_lt a b; have b2 := val_mul_val_lt c d
+    have hm : modulus * modulus ≤ modulus * 2 ^ 32 := by nlinarith
+    exact (subShift_spec (modulus := modulus)
+      (by rw [mulWide_toNat]; omega) (by rw [mulWide_toNat]; omega) le_rfl (by omega)).1)
+
+@[simp]
+theorem toField_mulSub2 (a b c d : FastField modulus) :
+    toField (mulSub2 a b c d) = toField a * toField b - toField c * toField d := by
+  have := P.modulus_lt_two_pow_31
+  have b1 := val_mul_val_lt a b; have b2 := val_mul_val_lt c d
+  have hm : modulus * modulus ≤ modulus * 2 ^ 32 := by nlinarith
+  have hR := P.two_pow_32_ne_zero
+  rw [toField_eq_val_toNat_cast_mul_inv, mulSub2, reduce_val_toNat_cast,
+    (subShift_spec (modulus := modulus)
+      (by rw [mulWide_toNat]; omega) (by rw [mulWide_toNat]; omega) le_rfl (by omega)).2,
+    mulWide_toNat, mulWide_toNat, Nat.cast_mul, Nat.cast_mul,
+    val_toNat_cast_eq_toField_mul (x := a), val_toNat_cast_eq_toField_mul (x := b),
+    val_toNat_cast_eq_toField_mul (x := c), val_toNat_cast_eq_toField_mul (x := d)]
+  generalize ((2 ^ 32 : ℕ) : ZMod modulus) = R at hR ⊢
+  field_simp
+
+/-- `mulSub2` is the difference of the two products. -/
+theorem mulSub2_eq (a b c d : FastField modulus) :
+    mulSub2 a b c d = a * b - c * d :=
+  toField_injective (by simp only [toField_mulSub2, toField_sub, toField_mul])
+
+/-- `a1*b1 + a2*b2 + a3*b3 + a4*b4 - c1*d1 - c2*d2` with a single Montgomery reduction. -/
+@[inline]
+def mulAdd4Sub2 (a1 b1 a2 b2 a3 b3 a4 b4 c1 d1 c2 d2 : FastField modulus) :
+    FastField modulus :=
+  let pos := mulWide a1 b1 + mulWide a2 b2 + mulWide a3 b3 + mulWide a4 b4
+  let neg := mulWide c1 d1 + mulWide c2 d2
+  reduceWide (subShift (modulus := modulus) pos neg) (by
+    have := P.modulus_lt_two_pow_31
+    have hb1 := val_mul_val_lt a1 b1; have hb2 := val_mul_val_lt a2 b2
+    have hb3 := val_mul_val_lt a3 b3; have hb4 := val_mul_val_lt a4 b4
+    have hb5 := val_mul_val_lt c1 d1; have hb6 := val_mul_val_lt c2 d2
+    have hm4 : modulus * modulus * 4 ≤ 2 * (modulus * 2 ^ 32) := by nlinarith
+    exact (subShift_spec (modulus := modulus)
+      (by rw [mulWideSum4_toNat]; omega) (by rw [mulWideSum2_toNat]; omega)
+      (by omega) (by omega)).1)
+
+@[simp]
+theorem toField_mulAdd4Sub2 (a1 b1 a2 b2 a3 b3 a4 b4 c1 d1 c2 d2 : FastField modulus) :
+    toField (mulAdd4Sub2 a1 b1 a2 b2 a3 b3 a4 b4 c1 d1 c2 d2) =
+      toField a1 * toField b1 + toField a2 * toField b2 + toField a3 * toField b3 +
+        toField a4 * toField b4 - toField c1 * toField d1 - toField c2 * toField d2 := by
+  have := P.modulus_lt_two_pow_31
+  have hb1 := val_mul_val_lt a1 b1; have hb2 := val_mul_val_lt a2 b2
+  have hb3 := val_mul_val_lt a3 b3; have hb4 := val_mul_val_lt a4 b4
+  have hb5 := val_mul_val_lt c1 d1; have hb6 := val_mul_val_lt c2 d2
+  have hm4 : modulus * modulus * 4 ≤ 2 * (modulus * 2 ^ 32) := by nlinarith
+  have hR := P.two_pow_32_ne_zero
+  rw [toField_eq_val_toNat_cast_mul_inv, mulAdd4Sub2, reduceWide_val_toNat_cast,
+    (subShift_spec (modulus := modulus) (B := 2 * (modulus * 2 ^ 32))
+      (by rw [mulWideSum4_toNat]; omega) (by rw [mulWideSum2_toNat]; omega)
+      (by omega) (by omega)).2,
+    mulWideSum4_toNat, mulWideSum2_toNat]
+  simp only [Nat.cast_add, Nat.cast_mul,
+    val_toNat_cast_eq_toField_mul (x := a1), val_toNat_cast_eq_toField_mul (x := b1),
+    val_toNat_cast_eq_toField_mul (x := a2), val_toNat_cast_eq_toField_mul (x := b2),
+    val_toNat_cast_eq_toField_mul (x := a3), val_toNat_cast_eq_toField_mul (x := b3),
+    val_toNat_cast_eq_toField_mul (x := a4), val_toNat_cast_eq_toField_mul (x := b4),
+    val_toNat_cast_eq_toField_mul (x := c1), val_toNat_cast_eq_toField_mul (x := d1),
+    val_toNat_cast_eq_toField_mul (x := c2), val_toNat_cast_eq_toField_mul (x := d2)]
+  generalize ((2 ^ 32 : ℕ) : ZMod modulus) = R at hR ⊢
+  field_simp
+  ring
+
+/-- `mulAdd4Sub2` equals `a1*b1 + a2*b2 + a3*b3 + a4*b4 - c1*d1 - c2*d2`. -/
+theorem mulAdd4Sub2_eq (a1 b1 a2 b2 a3 b3 a4 b4 c1 d1 c2 d2 : FastField modulus) :
+    mulAdd4Sub2 a1 b1 a2 b2 a3 b3 a4 b4 c1 d1 c2 d2 =
+      a1 * b1 + a2 * b2 + a3 * b3 + a4 * b4 - c1 * d1 - c2 * d2 :=
+  toField_injective (by simp only [toField_mulAdd4Sub2, toField_add, toField_sub, toField_mul])
 
 /-- Add a product below `modulus * 2^32` to an accumulator below `modulus * 2^32`, keeping it
 there with one conditional subtraction of `modulus * 2^32`: a dot product reduces only once. -/
