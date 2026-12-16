@@ -214,4 +214,22 @@ bindings: see the note at the top of this file on `Prod` not erasing. -/
       go n a b
   go (rounds / 4) a b
 
+/-- Two independent unary chains, unrolled four rounds at a time and combined at the end. -/
+@[specialize] def chainUnaryThroughputPair {F : Type} (op : F → F) (join : F → F → F)
+    (rounds : Nat) (a b : F) : F :=
+  let rec @[specialize] go (n : Nat) (a b : F) : F :=
+    match n with
+    | 0 => join a b
+    | n + 1 =>
+      let a := op a
+      let b := op b
+      let a := op a
+      let b := op b
+      let a := op a
+      let b := op b
+      let a := op a
+      let b := op b
+      go n a b
+  go (rounds / 4) a b
+
 end CompPolyBench

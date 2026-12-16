@@ -56,6 +56,10 @@ set_option maxRecDepth 4000
   = ((scalarFieldSize - 2 : Secp256k1.ScalarField) * (scalarFieldSize - 3))
 #guard ((2 ^ 255 + 12345 : ScalarField) * (2 ^ 255 + 67890 : ScalarField)).toField
   = ((2 ^ 255 + 12345 : Secp256k1.ScalarField) * (2 ^ 255 + 67890))
+#guard (0 : ScalarField).square = (0 : ScalarField)
+#guard (scalarFieldSize - 1 : ScalarField).square.toNat = 1
+#guard (2 ^ 255 + 12345 : ScalarField).square
+  = (2 ^ 255 + 12345 : ScalarField) * (2 ^ 255 + 12345)
 
 -- Exponentiation, including agreement with the canonical field.
 #guard ((37 : ScalarField) ^ 0).toNat = 1
@@ -124,6 +128,10 @@ set_option maxRecDepth 4000
   = ((baseFieldSize - 2 : Secp256k1.BaseField) * (baseFieldSize - 3))
 #guard ((2 ^ 255 + 12345 : BaseField) * (2 ^ 255 + 67890 : BaseField)).toField
   = ((2 ^ 255 + 12345 : Secp256k1.BaseField) * (2 ^ 255 + 67890))
+#guard (0 : BaseField).square = (0 : BaseField)
+#guard (baseFieldSize - 1 : BaseField).square.toNat = 1
+#guard (2 ^ 255 + 12345 : BaseField).square
+  = (2 ^ 255 + 12345 : BaseField) * (2 ^ 255 + 12345)
 
 -- Exponentiation, including agreement with the canonical field.
 #guard ((37 : BaseField) ^ 0).toNat = 1

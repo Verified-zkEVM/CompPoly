@@ -49,6 +49,13 @@ set_option maxRecDepth 4000
 -- Multiplication and squaring (`(-1) * (-1) = 1`).
 #guard ((scalarFieldSize - 1 : ScalarField) * (scalarFieldSize - 1 : ScalarField)).toNat = 1
 #guard ((12345 : ScalarField) * 12345).toNat = 152399025
+#guard (0 : ScalarField).square = (0 : ScalarField)
+#guard (1 : ScalarField).square = (1 : ScalarField)
+#guard (scalarFieldSize - 1 : ScalarField).square.toNat = 1
+#guard (12345 : ScalarField).square = (12345 : ScalarField) * 12345
+#guard (2 ^ 200 + 12345 : ScalarField).square = (2 ^ 200 + 12345 : ScalarField) * (2 ^ 200 + 12345)
+#guard (2 ^ 200 + 12345 : ScalarField).square.toField =
+  (2 ^ 200 + 12345 : BN254.ScalarField) * (2 ^ 200 + 12345)
 
 -- Exponentiation, including agreement with the canonical field.
 #guard ((37 : ScalarField) ^ 0).toNat = 1
