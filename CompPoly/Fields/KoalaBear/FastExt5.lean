@@ -311,6 +311,16 @@ noncomputable def ringEquivZMod : Ext5 ≃+* KoalaBear.Ext5 :=
     (Ext.ringEquivOfMapPoly ringEquiv.symm ext5Params params (by
       rw [params_eq_map, ExtensionParams.map_poly])).symm
 
+/-- `ringEquivZMod` sends each fast coordinate to its base-field image under `ringEquiv`,
+and returns `0` past degree `5`. -/
+@[simp] theorem coeffNat_ringEquivZMod (a : Ext5) (k : ℕ) :
+    Ext.coeffNat (ringEquivZMod a) k = ringEquiv (a.coord k) := by
+  rw [ringEquivZMod, RingEquiv.trans_apply, specEquiv_apply,
+    Ext.coeffNat_ringEquivOfMapPoly_symm, RingEquiv.symm_symm]
+  exact congrArg ringEquiv <| match k with
+    | 0 | 1 | 2 | 3 | 4 => a.coeffNat_toSpec (by decide)
+    | k + 5 => Ext.coeffNat_of_ge _ (Nat.le_add_left 5 k)
+
 /-! ### Encoding -/
 
 /-- The five coefficient encodings in ascending order. -/

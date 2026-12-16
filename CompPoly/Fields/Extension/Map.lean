@@ -63,4 +63,31 @@ noncomputable def Ext.ringEquivOfMapPoly (e : F ≃+* G) (P : ExtensionParams F)
     ((AdjoinRoot.mapRingEquiv e P.poly Q.poly (h ▸ Associated.refl _)).trans
       (Ext.ringEquivQuot Q).symm)
 
+/-- `ringEquivOfMapPoly` applies `e` to each coordinate and returns `0` past the degree. -/
+@[simp] theorem Ext.coeffNat_ringEquivOfMapPoly (e : F ≃+* G) (P : ExtensionParams F)
+    (Q : ExtensionParams G) (h : P.poly.map e = Q.poly) (x : Ext P) (k : ℕ) :
+    Ext.coeffNat (Ext.ringEquivOfMapPoly e P Q h x) k = e (Ext.coeffNat x k) := by
+  have hd : P.d = Q.d := by
+    rw [← P.natDegree_poly, ← Q.natDegree_poly, ← h, natDegree_map_eq_of_injective e.injective]
+  by_cases hk : k < Q.d
+  · have hxy : Ext.ringEquivOfMapPoly e P Q h x = Ext.ofFn fun i ↦ e (Ext.coeffNat x i) := by
+      apply (Ext.ringEquivQuot Q).injective
+      simp only [Ext.ringEquivOfMapPoly, RingEquiv.trans_apply, RingEquiv.apply_symm_apply,
+        Ext.ringEquivQuot_apply, Ext.toQuot_rangeForm, ← hd, AdjoinRoot.coe_mapRingEquiv, map_sum,
+        map_mul, map_pow, AdjoinRoot.algebraMap_eq, AdjoinRoot.map_of, Ext.rt, AdjoinRoot.map_root]
+      exact Finset.sum_congr rfl fun j hj ↦ by
+        rw [Ext.coeffNat_of_lt _ (lt_of_lt_of_eq (Finset.mem_range.mp hj) hd), Ext.coeff_ofFn]
+        rfl
+    rw [hxy, Ext.coeffNat_of_lt _ hk, Ext.coeff_ofFn]
+  · rw [Ext.coeffNat_of_ge _ (le_of_not_gt hk),
+      Ext.coeffNat_of_ge _ (hd ▸ le_of_not_gt hk), map_zero]
+
+/-- The inverse of `ringEquivOfMapPoly` applies `e.symm` to each coordinate and returns `0` past
+the degree. -/
+@[simp] theorem Ext.coeffNat_ringEquivOfMapPoly_symm (e : F ≃+* G) (P : ExtensionParams F)
+    (Q : ExtensionParams G) (h : P.poly.map e = Q.poly) (y : Ext Q) (k : ℕ) :
+    Ext.coeffNat ((Ext.ringEquivOfMapPoly e P Q h).symm y) k = e.symm (Ext.coeffNat y k) :=
+  e.eq_symm_apply.mpr <| by
+    rw [← Ext.coeffNat_ringEquivOfMapPoly e P Q h, RingEquiv.apply_symm_apply]
+
 end CompPoly.Extension

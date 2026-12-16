@@ -5,6 +5,7 @@ Authors: Gregor Mitscha-Baude
 -/
 module
 
+public import CompPoly.Fields.KoalaBear.FastExt4
 public meta import CompPoly.Fields.KoalaBear.FastExt4
 
 /-!
@@ -13,13 +14,15 @@ public meta import CompPoly.Fields.KoalaBear.FastExt4
 Compiled checks of `KoalaBear.Fast.Ext4`: known answers computed with Plonky3's
 `BinomialExtensionField<KoalaBear, 4>` (`p3-field` 0.4.2), agreement with the spec field
 `Ext4.Spec` over the fast base field, and the byte codec.
--/
 
-public meta section
+A kernel-checked example exercises the coefficient characterization of `Ext4.ringEquivZMod`.
+-/
 
 namespace CompPolyTests.Fields.KoalaBear.FastExt4
 
-open CompPoly KoalaBear.Fast Montgomery.Native32
+open CompPoly CompPoly.Extension KoalaBear.Fast Montgomery.Native32
+
+public meta section
 
 /-- An element from canonical coordinates. -/
 def mk (a b c d : Nat) : Ext4 :=
@@ -54,5 +57,21 @@ def b : Ext4 := mk 2130706432 123456789 987654321 5
 -- The codec round-trips and matches the spec field's encoding.
 #guard ByteCodec.ofBytes? (ByteCodec.toBytes b) == some b
 #guard (ByteCodec.toBytes (Ext4.toSpec b)).toList == (ByteCodec.toBytes b).toList
+
+end
+
+public section
+
+-- Kernel-checked coefficients of the noncomputable `Ext4.ringEquivZMod`: mixed coordinates with a
+-- nonzero leading term, plus the zero convention past degree `4`.
+example :
+    [0, 1, 2, 3, 4].map (Ext.coeffNat (Ext4.ringEquivZMod
+      ⟨ofField 2130706432, ofField 0, ofField 19, ofField 5⟩)) =
+      [(2130706432 : KoalaBear.Field), 0, 19, 5, 0] := by
+  simp only [List.map_cons, List.map_nil, Ext4.coeffNat_ringEquivZMod,
+    Montgomery.Native32.Ext4.coord, ofField, KoalaBear.Fast.ringEquiv,
+    Montgomery.Native32.ringEquiv_apply, Montgomery.Native32.toField_ofField, map_zero]
+
+end
 
 end CompPolyTests.Fields.KoalaBear.FastExt4

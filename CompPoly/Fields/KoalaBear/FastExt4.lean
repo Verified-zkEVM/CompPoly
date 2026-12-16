@@ -55,4 +55,14 @@ noncomputable def Ext4.ringEquivZMod : Ext4 ≃+* KoalaBear.Ext4 :=
         change (X ^ 4 - C (3 : KoalaBear.Field)).map ringEquiv.symm = X ^ 4 - C (3 : Field)
         rw [Polynomial.map_sub, Polynomial.map_pow, map_X, map_C, map_ofNat])).symm
 
+/-- `Ext4.ringEquivZMod` sends each fast coordinate to its base-field image under `ringEquiv`,
+and returns `0` past degree `4`. -/
+@[simp] theorem Ext4.coeffNat_ringEquivZMod (a : Ext4) (k : ℕ) :
+    Ext.coeffNat (Ext4.ringEquivZMod a) k = ringEquiv (a.coord k) := by
+  rw [Ext4.ringEquivZMod, RingEquiv.trans_apply, Montgomery.Native32.Ext4.specEquiv_apply,
+    Ext.coeffNat_ringEquivOfMapPoly_symm, RingEquiv.symm_symm]
+  exact congrArg ringEquiv <| match k with
+    | 0 | 1 | 2 | 3 => a.coeffNat_toSpec (by decide)
+    | k + 4 => Ext.coeffNat_of_ge _ (Nat.le_add_left 4 k)
+
 end KoalaBear.Fast
