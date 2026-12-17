@@ -108,8 +108,8 @@ theorem evalMle_bindTop {n : ℕ} (t : CMlPolynomialEval R (n + 1)) (r : R) (z :
 
 /-- Evaluating after fixing the lowest coordinate prepends `r` to the evaluation point. -/
 theorem evalMle_bindBot {n : ℕ} (t : CMlPolynomialEval R (n + 1)) (r : R) (z : Vector R n) :
-    evalMle (bindBot t r) z = evalMle t (Vector.cons r z) := by
-  rw [evalMle_succ t, Vector.head_cons, Vector.tail_cons]
+    evalMle (bindBot t r) z = evalMle t (Vector.pushFront r z) := by
+  rw [evalMle_succ t, Vector.head_pushFront, Vector.tail_pushFront]
 
 /-- Top restriction appends the challenges to the evaluation point in reverse order. -/
 theorem evalMle_restrictTop {k : ℕ} (j : ℕ) (t : CMlPolynomialEval R (k + j)) (c : Vector R j)

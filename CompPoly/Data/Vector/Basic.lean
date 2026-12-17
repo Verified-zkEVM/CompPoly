@@ -46,16 +46,16 @@ def nil {α} : Vector α 0 := ⟨#[], rfl⟩ -- Vector.emptyWithCapacity 0
 
 /-- Construct a vector by prepending an element to the front of a vector,
 using `insertIdx` at `0`. -/
-def cons {α} {n : ℕ} (hd : α) (tl : Vector α n) : Vector α (n + 1) :=
+def pushFront {α} {n : ℕ} (hd : α) (tl : Vector α n) : Vector α (n + 1) :=
   tl.insertIdx 0 hd
 
 @[simp]
-theorem head_cons {α} {n : ℕ} (hd : α) (tl : Vector α n) : (cons hd tl).head = hd := by
-  simp only [head, cons, insertIdx_zero, getElem_cast, zero_lt_one, getElem_append_left, getElem_mk,
+theorem head_pushFront {α} {n : ℕ} (hd : α) (tl : Vector α n) : (pushFront hd tl).head = hd := by
+  simp only [head, pushFront, insertIdx_zero, getElem_cast, zero_lt_one, getElem_append_left, getElem_mk,
     List.getElem_toArray, List.getElem_cons_zero]
 
-lemma cons_get_eq {α} {n : ℕ} (hd : α) (tl : Vector α n) (i : Fin (n + 1)) :
-    (cons hd tl).get i =
+lemma pushFront_get_eq {α} {n : ℕ} (hd : α) (tl : Vector α n) (i : Fin (n + 1)) :
+    (pushFront hd tl).get i =
       if hi: i.val == 0 then hd else tl.get (⟨i.val - 1, by
         simp only [beq_iff_eq, Fin.val_eq_zero_iff] at hi
         apply Nat.sub_lt_left_of_lt_add
@@ -64,7 +64,7 @@ lemma cons_get_eq {α} {n : ℕ} (hd : α) (tl : Vector α n) (i : Fin (n + 1)) 
           contradiction
         · have hi_lt:= i.isLt; omega
       ⟩) := by
-  simp only [cons, get_eq_getElem, Vector.insertIdx_zero, Vector.getElem_cast]
+  simp only [pushFront, get_eq_getElem, Vector.insertIdx_zero, Vector.getElem_cast]
   split
   · -- head position: read from the singleton prefix
     next h =>
@@ -77,11 +77,11 @@ lemma cons_get_eq {α} {n : ℕ} (hd : α) (tl : Vector α n) (i : Fin (n + 1)) 
       rw [Vector.getElem_append_right (by omega) (by omega)]
 
 @[simp]
-lemma cons_empty_tail_eq_nil {α} (hd : α) (tl : Vector α 0) :
-    cons hd tl = ⟨#[hd], rfl⟩ := by
+lemma pushFront_empty_tail_eq_nil {α} (hd : α) (tl : Vector α 0) :
+    pushFront hd tl = ⟨#[hd], rfl⟩ := by
   apply Vector.toArray_inj.mp
   simp only [Nat.reduceAdd]
-  rw [cons]
+  rw [pushFront]
   simp only [insertIdx_size_self, toArray_push]
   have hl_toArray: tl.toArray = #[] := by
     simp only [toArray_eq_empty_iff]
@@ -89,8 +89,8 @@ lemma cons_empty_tail_eq_nil {α} (hd : α) (tl : Vector α 0) :
   simp only [Array.push_empty]
 
 @[simp]
-theorem tail_cons {α} {n : ℕ} (hd : α) (tl : Vector α n) : (cons hd tl).tail = tl := by
-  rw [cons, Vector.insertIdx]
+theorem tail_pushFront {α} {n : ℕ} (hd : α) (tl : Vector α n) : (pushFront hd tl).tail = tl := by
+  rw [pushFront, Vector.insertIdx]
   simp only [Nat.add_one_sub_one, Array.insertIdx_zero, tail_eq_cast_extract, extract_mk,
     Array.extract_append, List.extract_toArray, List.extract_eq_take_drop, add_tsub_cancel_right,
     List.drop_succ_cons, List.drop_nil, List.take_nil, List.size_toArray, List.length_cons,
@@ -98,9 +98,9 @@ theorem tail_cons {α} {n : ℕ} (hd : α) (tl : Vector α n) : (cons hd tl).tai
     Array.extract_eq_self_iff, size_toArray, le_refl, and_self, or_true]
 
 @[simp]
-theorem cons_toList_eq_List_cons {α} {n : ℕ} (hd : α) (tl : Vector α n) :
-    (cons hd tl).toList = hd :: tl.toList := by
-  simp only [toList, cons, insertIdx]
+theorem pushFront_toList_eq_List_cons {α} {n : ℕ} (hd : α) (tl : Vector α n) :
+    (pushFront hd tl).toList = hd :: tl.toList := by
+  simp only [toList, pushFront, insertIdx]
   rw [Array.toList_insertIdx]
   simp only [List.insertIdx_zero]
 
@@ -122,14 +122,14 @@ theorem foldl_succ
   congr 2
   simp only [head, List.head_eq_getElem, getElem_toList]
 
--- #eval cons (hd:=6) (tl:=⟨#[2, 3], rfl⟩)
+-- #eval pushFront (hd:=6) (tl:=⟨#[2, 3], rfl⟩)
 
-theorem zipWith_cons {α β γ} {n : ℕ} (f : α → β → γ)
+theorem zipWith_pushFront {α β γ} {n : ℕ} (f : α → β → γ)
     (a : α) (b : Vector α n) (c : β) (d : Vector β n) :
-  zipWith f (cons a b) (cons c d) = cons (f a c) (zipWith f b d) := by
+  zipWith f (pushFront a b) (pushFront c d) = pushFront (f a c) (zipWith f b d) := by
   apply Vector.toList_inj.mp
   conv_lhs => simp only [toList_zipWith]
-  simp_rw [cons_toList_eq_List_cons]
+  simp_rw [pushFront_toList_eq_List_cons]
   rw [List.zipWith_cons_cons]
   conv_rhs => rw [toList_zipWith]
 
@@ -181,12 +181,12 @@ theorem accumulateProducts_mul [AddMonoid R] [Mul R] (init : R) (a b : Vector R 
   reduce_accumulateProducts (AddMonoidHom.id R) (· * ·) (fun _ _ => rfl) init a b
 
 @[simp]
-lemma dotProduct_cons [AddCommMonoid R] [Mul R] (a : R) (b : Vector R n) (c : R) (d : Vector R n) :
-    dotProduct (cons a b) (cons c d) = a * c + dotProduct b d := by
+lemma dotProduct_pushFront [AddCommMonoid R] [Mul R] (a : R) (b : Vector R n) (c : R) (d : Vector R n) :
+    dotProduct (pushFront a b) (pushFront c d) = a * c + dotProduct b d := by
   unfold dotProduct
-  rw [zipWith_cons]
+  rw [zipWith_pushFront]
   simp_rw [foldl_eq_toList_foldl]
-  rw [cons_toList_eq_List_cons]
+  rw [pushFront_toList_eq_List_cons]
   have h : ∀ (init : R) (L : List R),
       List.foldl (fun x1 x2 => x1 + x2) init L = init + List.foldl (fun x1 x2 => x1 + x2) 0 L := by
     intro init L
@@ -252,24 +252,24 @@ open Vector
 variable {R : Type*} [AddCommMonoid R] [Mul R] {n : ℕ}
 
 @[simp]
-lemma dotProduct_cons (a : R) (b : Vector R n) (c : R) (d : Vector R n) :
-    _root_.dotProduct (cons a b).get (cons c d).get = a * c + _root_.dotProduct b.get d.get := by
+lemma dotProduct_pushFront (a : R) (b : Vector R n) (c : R) (d : Vector R n) :
+    _root_.dotProduct (pushFront a b).get (pushFront c d).get = a * c + _root_.dotProduct b.get d.get := by
   unfold _root_.dotProduct
   if h_n: n = 0 then
     subst h_n
-    simp only [cons_empty_tail_eq_nil]
+    simp only [pushFront_empty_tail_eq_nil]
     simp_all only [Nat.reduceAdd, Finset.univ_unique, Fin.default_eq_zero,
                   Fin.isValue, Finset.sum_singleton,
                   Finset.univ_eq_empty, Finset.sum_empty, _root_.add_zero]
     rfl
   else
-    -- ⊢ ∑ i, (cons a b).get i * (cons c d).get i = a * c + ∑ i, b.get i * d.get i
+    -- ⊢ ∑ i, (pushFront a b).get i * (pushFront c d).get i = a * c + ∑ i, b.get i * d.get i
     rw [Fin.sum_univ_succ]
-    rw [cons_get_eq, cons_get_eq]
+    rw [pushFront_get_eq, pushFront_get_eq]
     simp only [Fin.coe_ofNat_eq_mod, Nat.zero_mod, BEq.rfl, ↓reduceDIte]
     congr
     funext i
-    simp_rw [cons_get_eq]
+    simp_rw [pushFront_get_eq]
     simp only [Fin.val_succ, Nat.reduceBeqDiff, Bool.false_eq_true, ↓reduceDIte,
       add_tsub_cancel_right, Fin.eta]
 
@@ -290,11 +290,11 @@ theorem dotProduct_eq_root_dotProduct (a b : Vector R n) :
     -- The left-hand side is the foldl of the zipWith operation on the two arrays,
     -- which is equivalent to the dot product of the corresponding vectors.
     simp [_root_.dotProduct];
-    convert dotProduct_cons hd tl hd' tl' using 1;
+    convert dotProduct_pushFront hd tl hd' tl' using 1;
     · -- The array's foldl of the zipWith operation is the same as the dot product
       -- of the vectors because the vector's dot product is defined as the sum
       -- of the products of corresponding elements.
-      simp [dotProduct, Vector.cons];
+      simp [dotProduct, Vector.pushFront];
       simp +decide [ Vector.foldl, Vector.zipWith ];
     · simp +decide [ Fin.sum_univ_succ, ih ];
       rfl
