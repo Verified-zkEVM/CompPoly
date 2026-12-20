@@ -27,6 +27,11 @@ example (c : CanonicCoset) (i : Fin c.circleDomain.halfCoset.size) :
     (c.circleDomain.halfCoset.pointAt i.val).y ≠ 0 :=
   c.circleDomain.halfPoint_y_ne_zero c.circleDomain_valid i
 
+-- When the coordinate is zero both probes give the sum, even for unequal inputs.
+example : foldPair (0 : Field) 0 1 3 = 4 := by
+  rw [foldPair_def, zero_mul, add_zero]
+  decide
+
 -- The correctness theorem has the same algebra assumptions as the executable fold.
 example {R : Type*} [Ring R] [Algebra Field R] (D : CircleDomain) (hD : D.Valid)
     (α : R) (A B : Field → R) :
@@ -59,6 +64,10 @@ example {R : Type*} [Ring R] [Algebra Field R] (D : CircleDomain) (α c : R) (i 
     zero_mul, mul_zero, add_zero, two_mul]
 
 meta section
+
+-- With coordinate -1 the two challenges select opposite entries in input order.
+#guard foldPair (-1 : Field) (-1) 3 11 == 6
+#guard foldPair (1 : Field) (-1) 3 11 == 22
 
 /-- Apply the fold to literal vectors at a canonical log size. -/
 private def foldFixture (c : CanonicCoset) (values : Vector Field (2 ^ c.logSize)) :
