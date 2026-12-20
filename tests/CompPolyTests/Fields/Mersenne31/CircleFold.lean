@@ -58,6 +58,20 @@ example {R : Type*} [Ring R] [Algebra Field R] (D : CircleDomain) (α c : R) (i 
   simp only [CircleDomain.getElem_foldCircleToLine, Vector.getElem_replicate, sub_self,
     zero_mul, mul_zero, add_zero, two_mul]
 
+-- These distinct pairs collide at exactly one challenge.
+example (α : Field) : foldPair α 1 3 1 = foldPair α 1 2 1 ↔ α = -1 := by
+  have hneg : foldPair (-1 : Field) 1 3 1 = foldPair (-1 : Field) 1 2 1 := by
+    rw [foldPair_def, foldPair_def]
+    simp only [inv_one, map_one, mul_one, neg_one_mul]
+    abel
+  constructor
+  · intro h
+    by_contra hne
+    have he := eq_of_foldPair_eq_at_two_challenges (by decide : (1 : Field) ≠ 0) hne h hneg
+    exact (by decide : (3 : Field) ≠ 2) he.1
+  · rintro rfl
+    exact hneg
+
 meta section
 
 /-- Apply the fold to literal vectors at a canonical log size. -/
