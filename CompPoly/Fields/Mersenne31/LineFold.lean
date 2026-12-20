@@ -123,6 +123,30 @@ theorem linePointAt_double_eq_iff (c : CanonicCoset) (h : 2 ≤ c.logSize) (j : 
     sq_eq_sq_iff_eq_or_eq_neg, ← c.linePointAt_opposite h i]
   simp only [(c.circleDomain.linePointAt_injective c.circleDomain_valid).eq_iff]
 
+/-- The target position of a source index in a canonical line fold. -/
+def parentIndex (c : CanonicCoset) (h : 2 ≤ c.logSize) (j : Fin c.lineSize) :
+    Fin (c.smaller h).lineSize :=
+  if hj : j.val < (c.smaller h).lineSize then ⟨j.val, hj⟩
+  else ⟨j.val - (c.smaller h).lineSize, by
+    have := c.lineSize_eq_two_mul_smaller h
+    have := j.isLt
+    omega⟩
+
+/-- Looking up the parent index gives the doubled source coordinate. -/
+theorem linePointAt_parentIndex (c : CanonicCoset) (h : 2 ≤ c.logSize) (j : Fin c.lineSize) :
+    (c.smaller h).circleDomain.linePointAt (c.parentIndex h j) =
+      2 * (c.circleDomain.linePointAt j) ^ 2 - 1 := by
+  symm
+  apply (c.linePointAt_double_eq_iff h j _).mpr
+  by_cases hj : j.val < (c.smaller h).lineSize
+  · left
+    apply Fin.ext
+    simp only [parentIndex, dite_eq_left hj, leftIndex]
+  · right
+    apply Fin.ext
+    simp only [parentIndex, dite_eq_right hj, rightIndex]
+    omega
+
 /-- The first coordinate of each pair is nonzero, including in the last two-point fold. -/
 theorem linePointAt_ne_zero (c : CanonicCoset) (h : 2 ≤ c.logSize)
     (i : Fin (c.smaller h).lineSize) :

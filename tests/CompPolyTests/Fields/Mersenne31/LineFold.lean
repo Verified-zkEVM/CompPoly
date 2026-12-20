@@ -49,6 +49,10 @@ example {R : Type*} [Ring R] [Algebra Field R] (c : CanonicCoset) (h : 2 ≤ c.l
 
 meta section
 
+-- The second half repeats the first half's parent positions in the same order.
+#guard (let c : CanonicCoset := ⟨3, by decide, by decide⟩
+  List.ofFn fun j : Fin c.lineSize => (c.parentIndex (by decide) j).val) == [0, 1, 0, 1]
+
 /-- Fold eight circle evaluations to a singleton, recording both line rounds. -/
 private def foldRounds : Array Field × Array Field := Id.run do
   let c : CanonicCoset := ⟨3, by decide, by decide⟩
