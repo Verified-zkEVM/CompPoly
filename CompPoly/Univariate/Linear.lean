@@ -6,6 +6,7 @@ Authors: Desmond Coles, Derek Sorensen, Alexander Hicks
 module
 
 import all CompPoly.Univariate.Basic
+import CompPoly.Univariate.Size
 public import CompPoly.Univariate.Basic
 
 /-!
@@ -156,11 +157,7 @@ theorem add_mem_degreeLT {n : ℕ} {p q : CPolynomial R}
     (hp : p ∈ degreeLT (R := R) n) (hq : q ∈ degreeLT (R := R) n) :
     p + q ∈ degreeLT (R := R) n := by
   rw [mem_degreeLT_iff_size_le] at hp hq ⊢
-  calc
-    (p + q).val.size = (Raw.addRaw p.val q.val).trim.size := by rfl
-    _ ≤ (Raw.addRaw p.val q.val).size := Raw.Trim.size_le_size _
-    _ = max p.val.size q.val.size := Raw.size_addRaw
-    _ ≤ n := max_le hp hq
+  exact (size_add_le p q).trans (max_le hp hq)
 
 /-- `degreeLT n` is closed under additive scalar multiplication. -/
 theorem nsmul_mem_degreeLT {n m : ℕ} {p : CPolynomial R}

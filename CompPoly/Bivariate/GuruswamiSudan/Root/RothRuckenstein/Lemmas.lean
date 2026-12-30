@@ -6,6 +6,7 @@ Authors: Valerii Huhnin
 module
 
 import all CompPoly.Univariate.Basic
+import CompPoly.Univariate.Size
 public import CompPoly.Bivariate.GuruswamiSudan.Root.RothRuckenstein.Algorithm
 public import CompPoly.Bivariate.GuruswamiSudan.Root.Common.Lemmas
 public import CompPoly.Bivariate.GuruswamiSudan.PolynomialCorrectness
@@ -38,17 +39,8 @@ theorem cpoly_coeff_eq_zero_of_size_le {R : Type*} [Zero R]
 
 theorem cpoly_size_eq_natDegree_succ_of_ne_zero {R : Type*} [Zero R]
     {p : CPolynomial R} (hp : p ≠ 0) :
-    p.val.size = p.natDegree + 1 := by
-  unfold CPolynomial.natDegree
-  cases hs : p.val.size with
-  | zero =>
-      have hval : p.val = (#[] : CPolynomial.Raw R) := Array.eq_empty_of_size_eq_zero hs
-      apply (hp ?_).elim
-      apply CPolynomial.ext
-      change p.val = (#[] : CPolynomial.Raw R)
-      exact hval
-  | succ n =>
-      simp
+    p.val.size = p.natDegree + 1 :=
+  (CPolynomial.size_eq_natDegree_add_one_iff p).mpr hp
 
 theorem cpoly_coeff_natDegree_ne_zero_of_ne_zero {R : Type*}
     [Semiring R] [BEq R] [LawfulBEq R] [Nontrivial R]
