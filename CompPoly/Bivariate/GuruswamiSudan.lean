@@ -20,6 +20,7 @@ public import CompPoly.Bivariate.GuruswamiSudan.Interpolation.LeeOSullivan
 public import CompPoly.Bivariate.GuruswamiSudan.Interpolation.LeeOSullivan.Algorithm
 public import CompPoly.Bivariate.GuruswamiSudan.Interpolation.LeeOSullivan.Basic
 public import CompPoly.Bivariate.GuruswamiSudan.Interpolation.LeeOSullivan.Correctness
+public import CompPoly.Bivariate.GuruswamiSudan.ParamSelection
 public import CompPoly.Bivariate.GuruswamiSudan.Polynomial
 public import CompPoly.Bivariate.GuruswamiSudan.PolynomialCorrectness
 public import CompPoly.Bivariate.GuruswamiSudan.Root.Alekhnovich.Algorithm
