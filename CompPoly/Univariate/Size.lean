@@ -12,8 +12,9 @@ public import CompPoly.Univariate.Basic
 /-!
 # Stored sizes of canonical polynomials
 
-The zero polynomial stores no coefficients but has natural degree zero. Thus a cap on
-the stored size agrees with a strict natural-degree bound when the cap is positive.
+The number of stored coefficients is at most `d` exactly when the degree is below `d`.
+This works at `d = 0` because the zero polynomial has degree `⊥`. Its natural degree
+is zero, so the corresponding test with `natDegree` requires a positive cap.
 For arithmetic operations, trimming can shorten the arrays returned by raw operations.
 
 The bounds on constants, subtraction, linear factors, degree and multiplication adapt
@@ -28,6 +29,15 @@ variable {R : Type*}
 
 /-- The size counts the entries of the underlying coefficient array. -/
 theorem size_eq_val_size [Zero R] (p : CPolynomial R) : p.size = p.val.size := by rfl
+
+/-- A degree cutoff bounds the stored size even when the cutoff is zero. -/
+theorem size_le_iff_degree_lt [Zero R] (p : CPolynomial R) {d : ℕ} :
+    p.val.size ≤ d ↔ p.degree < d := by
+  cases hs : p.val.size <;> simp [degree, hs]
+
+/-- The stored size is a strict upper bound on the degree, including for zero. -/
+theorem degree_lt_size [Zero R] (p : CPolynomial R) : p.degree < p.val.size :=
+  (size_le_iff_degree_lt p).mp le_rfl
 
 /-- The natural degree uses truncated subtraction for the empty array. -/
 theorem natDegree_eq_size_sub_one [Zero R] (p : CPolynomial R) :
@@ -69,6 +79,16 @@ theorem size_C_le [Zero R] [BEq R] [LawfulBEq R] (x : R) :
 theorem size_add_le [Semiring R] [BEq R] [LawfulBEq R]
     (p q : CPolynomial R) : (p + q).val.size ≤ max p.val.size q.val.size :=
   (Raw.Trim.size_le_size (Raw.addRaw p.val q.val)).trans_eq Raw.size_addRaw
+
+/-- Repeated addition can drop trailing coefficients but cannot add slots. -/
+theorem size_nsmul_le [Semiring R] [BEq R] [LawfulBEq R]
+    (n : ℕ) (p : CPolynomial R) : (n • p).val.size ≤ p.val.size :=
+  (Raw.Trim.size_le_size (Raw.nsmulRaw n p.val)).trans_eq Array.size_map
+
+/-- Scaling the coefficients does not increase the stored size. -/
+theorem size_smul_le [Semiring R] [BEq R] [LawfulBEq R]
+    (r : R) (p : CPolynomial R) : (r • p).val.size ≤ p.val.size :=
+  (Raw.Trim.size_le_size (Raw.smul r p.val)).trans_eq (Raw.size_smul r p.val)
 
 /-- Negation preserves the coefficient count. -/
 theorem size_neg [Ring R] [BEq R] [LawfulBEq R] (p : CPolynomial R) :

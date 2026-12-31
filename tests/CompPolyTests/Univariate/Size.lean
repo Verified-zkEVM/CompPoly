@@ -24,8 +24,9 @@ example [Zero R] (p : CPolynomial R) (n : ℕ) :
     p.size ≤ n + 1 ↔ p.natDegree ≤ n := by
   rw [size_eq_val_size, size_le_iff_natDegree_lt p (Nat.succ_pos n), Nat.lt_succ_iff]
 
-example [Zero R] (p : CPolynomial R) (h : p ≠ 0) :
-    p.val.size = p.natDegree + 1 := (size_eq_natDegree_add_one_iff p).mpr h
+-- The degree cutoff includes the zero polynomial even at zero.
+example [Zero R] (p : CPolynomial R) : p.degree < (0 : WithBot ℕ) ↔ p = 0 := by
+  rw [← Nat.cast_zero, ← size_le_iff_degree_lt, Nat.le_zero, size_eq_zero_iff]
 
 example : (0 : CPolynomial ℤ).val.size ≤ 0 ∧ ¬ (0 : CPolynomial ℤ).natDegree < 0 :=
   ⟨((size_eq_zero_iff _).mpr rfl).le, Nat.not_lt_zero _⟩

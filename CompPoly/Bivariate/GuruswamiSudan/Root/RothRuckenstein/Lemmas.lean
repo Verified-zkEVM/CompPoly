@@ -32,10 +32,8 @@ theorem cpoly_val_coeff_ofArray {R : Type*} [Zero R] [BEq R] [LawfulBEq R]
   exact CPolynomial.Raw.Trim.coeff_eq_coeff coeffs i
 
 theorem cpoly_coeff_eq_zero_of_size_le {R : Type*} [Zero R]
-    (p : CPolynomial R) {i : Nat} (h : p.val.size ≤ i) : p.coeff i = 0 := by
-  unfold CPolynomial.coeff CPolynomial.Raw.coeff
-  rw [Array.getD_eq_getD_getElem?]
-  simp [Array.getElem?_eq_none h]
+    (p : CPolynomial R) {i : Nat} (h : p.val.size ≤ i) : p.coeff i = 0 :=
+  p.coeff_eq_zero_of_size_le h
 
 theorem cpoly_size_eq_natDegree_succ_of_ne_zero {R : Type*} [Zero R]
     {p : CPolynomial R} (hp : p ≠ 0) :

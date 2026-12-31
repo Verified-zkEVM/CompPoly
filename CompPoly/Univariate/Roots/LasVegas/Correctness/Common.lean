@@ -289,7 +289,7 @@ theorem val_size_lt_of_toPoly_degree_lt {F : Type*}
     (hdegree : p.toPoly.degree < q.toPoly.degree) :
     p.val.size < q.val.size := by
   rw [val_size_eq_natDegree_add_one_of_ne_zero hq, Nat.lt_succ_iff,
-    ← mem_degreeLT_iff_size_le, degreeLT_toPoly, Polynomial.mem_degreeLT, natDegree_toPoly]
+    size_le_iff_degree_lt, degree_toPoly, natDegree_toPoly]
   rwa [Polynomial.degree_eq_natDegree ((toPoly_eq_zero_iff q).not.mpr hq)] at hdegree
 
 theorem monicNormalize_size_le_self {F : Type*}
