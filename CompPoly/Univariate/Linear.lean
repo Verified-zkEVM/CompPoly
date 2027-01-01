@@ -6,6 +6,7 @@ Authors: Desmond Coles, Derek Sorensen, Alexander Hicks
 module
 
 import all CompPoly.Univariate.Basic
+import CompPoly.Univariate.Size
 public import CompPoly.Univariate.Basic
 
 /-!
@@ -68,11 +69,7 @@ theorem mem_degreeLT {n : ℕ} {p : CPolynomial R} :
 /-- `degreeLT n` is exactly the bounded-size carrier storing at most `n` coefficients. -/
 theorem mem_degreeLT_iff_size_le {n : ℕ} {p : CPolynomial R} :
     p ∈ degreeLT (R := R) n ↔ p.val.size ≤ n := by
-  cases hs : p.val.size with
-  | zero =>
-      simp [degreeLT, Raw.degreeBound, hs]
-  | succ m =>
-      simp [degreeLT, Raw.degreeBound, hs]
+  rw [mem_degreeLT, size_le_iff_degree_lt]
 
 /-- The zero polynomial has bounded degree for every cutoff. -/
 theorem zero_mem_degreeLT (n : ℕ) : (0 : CPolynomial R) ∈ degreeLT (R := R) n := by
@@ -156,33 +153,21 @@ theorem add_mem_degreeLT {n : ℕ} {p q : CPolynomial R}
     (hp : p ∈ degreeLT (R := R) n) (hq : q ∈ degreeLT (R := R) n) :
     p + q ∈ degreeLT (R := R) n := by
   rw [mem_degreeLT_iff_size_le] at hp hq ⊢
-  calc
-    (p + q).val.size = (Raw.addRaw p.val q.val).trim.size := by rfl
-    _ ≤ (Raw.addRaw p.val q.val).size := Raw.Trim.size_le_size _
-    _ = max p.val.size q.val.size := Raw.size_addRaw
-    _ ≤ n := max_le hp hq
+  exact (size_add_le p q).trans (max_le hp hq)
 
 /-- `degreeLT n` is closed under additive scalar multiplication. -/
 theorem nsmul_mem_degreeLT {n m : ℕ} {p : CPolynomial R}
     (hp : p ∈ degreeLT (R := R) n) :
     m • p ∈ degreeLT (R := R) n := by
   rw [mem_degreeLT_iff_size_le] at hp ⊢
-  calc
-    (m • p).val.size = (Raw.nsmulRaw m p.val).trim.size := by rfl
-    _ ≤ (Raw.nsmulRaw m p.val).size := Raw.Trim.size_le_size _
-    _ = p.val.size := by simp [Raw.nsmulRaw]
-    _ ≤ n := hp
+  exact (size_nsmul_le m p).trans hp
 
 /-- `degreeLT n` is closed under semiring scalar multiplication. -/
 theorem smul_mem_degreeLT {n : ℕ} (r : R) {p : CPolynomial R}
     (hp : p ∈ degreeLT (R := R) n) :
     r • p ∈ degreeLT (R := R) n := by
   rw [mem_degreeLT_iff_size_le] at hp ⊢
-  calc
-    (r • p).val.size = (Raw.smul r p.val).trim.size := by rfl
-    _ ≤ (Raw.smul r p.val).size := Raw.Trim.size_le_size _
-    _ = p.val.size := by simp [Raw.smul]
-    _ ≤ n := hp
+  exact (size_smul_le r p).trans hp
 
 instance (n : ℕ) : Zero ↥(degreeLT (R := R) n) where
   zero := ⟨0, zero_mem_degreeLT (R := R) n⟩

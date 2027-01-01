@@ -53,7 +53,11 @@ scripts/              repo utilities and validation helpers
   `mulRaw`, including the padding that multiplication retains, are in `Univariate/Raw/Ops.lean`.
   `Univariate/Raw/Size.lean` imports that module publicly and adds `size_C` and the bound
   `size_mulRaw_le`. These are representation-size facts, independent of canonical degree and
-  execution cost.
+  execution cost. For canonical polynomials, `Univariate/Size.lean` bounds the stored
+  sizes of constants, linear factors, sums, scalar multiples, differences and products.
+  `CPolynomial.size_le_iff_degree_lt` relates an array bound to a degree bound at any
+  cutoff, including zero. For a positive cutoff, `CPolynomial.size_le_iff_natDegree_lt`
+  gives the same test with a natural number degree.
 - Working on root-of-unity NTT evaluation, interpolation, or multiplication:
   start in `CompPoly/Univariate/NTT/` for shared domains/specifications and
   `CompPoly/Univariate/NTTFast/` for planned optimized transforms.

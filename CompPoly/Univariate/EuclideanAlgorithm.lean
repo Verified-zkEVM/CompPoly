@@ -6,6 +6,7 @@ Authors: Juan Conejero, Valerii Huhnin
 module
 
 import all CompPoly.Univariate.DivisionCorrectness
+import CompPoly.Univariate.Size
 public import CompPoly.Univariate.Basic
 public import CompPoly.Univariate.DivisionCorrectness
 public import CompPoly.ToMathlib.Order.WithBot
@@ -134,7 +135,7 @@ theorem xgcd_toPoly_eq_gcd [Field R] [BEq R] [LawfulBEq R] [DecidableEq R] (p q 
     (xgcd p q).1.toPoly = EuclideanDomain.gcd p.toPoly q.toPoly := by
   unfold xgcd; apply xgcdAux_toPoly_eq_gcd
   rw [←degree_toPoly]
-  exact mem_degreeLT.mp (mem_degreeLT_iff_size_le.mpr le_rfl)
+  exact p.degree_lt_size
 
 /-- CompPoly's `xgcdAux` at threshold `0` coincides with
 Mathlib's `EuclideanDomain.xgcdAux`. -/
@@ -173,7 +174,7 @@ theorem xgcd_toPoly_eq_xgcd
   have h := xgcdAux_toPoly_eq_xgcdAux p.val.size p 1 0 q 0 1
     (by
       rw [←degree_toPoly]
-      exact mem_degreeLT.mp (mem_degreeLT_iff_size_le.mpr le_rfl))
+      exact p.degree_lt_size)
   rw [toPoly_one, toPoly_zero] at h
   exact congrArg Prod.snd h
 
@@ -325,7 +326,7 @@ theorem gcdMonic_toPoly_eq_normalize_gcd
       (p.val.size + q.val.size + 1) p q (by
         have hqdeg : q.toPoly.degree < q.val.size := by
           rw [← degree_toPoly]
-          exact mem_degreeLT.mp (mem_degreeLT_iff_size_le.mpr le_rfl)
+          exact q.degree_lt_size
         have hleNat : q.val.size ≤ p.val.size + q.val.size + 1 := by
           omega
         have hle : (q.val.size : WithBot ℕ) ≤
@@ -496,11 +497,9 @@ lemma xgcd_stopSpec
   have hstop : ¬ g₀.natDegree < threshold :=
     natDegree_toPoly g₀ ▸ (le_natDegree_of_coe_le_degree hthr'poly).not_gt
   have hge1 : 1 ≤ g₀.toPoly.natDegree := natDegree_toPoly g₀ ▸ hthr.trans (not_lt.mp hstop)
-  have hM : g₀.toPoly.natDegree + 1 ≤ g₀.val.size :=
-    (Polynomial.natDegree_lt_iff_degree_lt hg₀poly).mpr
-      (degree_toPoly g₀ ▸
-        mem_degreeLT.mp (mem_degreeLT_iff_size_le.mpr le_rfl))
-  obtain ⟨N, hN⟩ : ∃ N, g₀.val.size = N + 1 := ⟨g₀.val.size - 1, by omega⟩
+  have hN : g₀.val.size = g₀.toPoly.natDegree + 1 := by
+    rw [← natDegree_toPoly, size_eq_natDegree_add_one_iff]
+    exact (toPoly_eq_zero_iff _).not.mp hg₀poly
   obtain ⟨hr1, hs1, ht1⟩ : (g₁ - g₁/g₀*g₀).toPoly = g₁.toPoly ∧ (0 - g₁/g₀*1).toPoly = 0 ∧
       (1 - g₁/g₀*0).toPoly = 1 := by
     refine ⟨?_, ?_, ?_⟩ <;>
@@ -512,10 +511,12 @@ lemma xgcd_stopSpec
       (g₁ - g₁/g₀*g₀) (0 - g₁/g₀*1) (1 - g₁/g₀*0) g₀ 1 0 := by
     rw [BezoutDegreeInvariantOf, hr1, hs1, ht1, toPoly_one, toPoly_zero]
     exact ⟨by ring, by ring, by simp, by simp, hdeg', hthr'poly⟩
-  have hfuel : (g₁ - g₁/g₀*g₀).natDegree < N := by
+  have hfuel : (g₁ - g₁/g₀*g₀).natDegree < g₀.toPoly.natDegree := by
     rw [natDegree_toPoly, hr1]
-    rcases eq_or_ne g₁.toPoly 0 with hz | hz; rw [hz, Polynomial.natDegree_zero]; omega
-    exact (Polynomial.natDegree_lt_natDegree hz hdeg').trans_le (by omega)
+    rcases eq_or_ne g₁.toPoly 0 with hz | hz
+    · rw [hz, Polynomial.natDegree_zero]
+      exact hge1
+    exact Polynomial.natDegree_lt_natDegree hz hdeg'
   exact xgcdAux_stopSpec_of_invariant _ _ _ hthr hg₀poly _ _ _ _ _ _ _ hinv hfuel
 
 end CompPoly

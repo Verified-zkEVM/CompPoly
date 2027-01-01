@@ -11,6 +11,7 @@ module
 -- wrappers are defined by, which is the same-package implementation dependency
 -- `import all` exists for; see `docs/wiki/module-system.md`.
 import all CompPoly.Univariate.Basic
+import CompPoly.Univariate.Size
 public import CompPoly.Univariate.Roots.LasVegas.Basic
 public import Mathlib.Algebra.Polynomial.Div
 
@@ -268,57 +269,28 @@ theorem quotientAfterChild_root_of_not_child_root {F : Type*}
     exact hparent
 
 theorem val_size_eq_natDegree_add_one_of_ne_zero {F : Type*}
-    [Field F] [BEq F] [LawfulBEq F]
+    [Zero F]
     {p : CPolynomial F} (hp : p ≠ 0) :
-    p.val.size = p.natDegree + 1 := by
-  cases hs : p.val.size with
-  | zero =>
-      exfalso
-      apply hp
-      apply CPolynomial.ext
-      exact Array.eq_empty_of_size_eq_zero hs
-  | succ n =>
-      simp [CPolynomial.natDegree, hs]
+    p.val.size = p.natDegree + 1 :=
+  (size_eq_natDegree_add_one_iff p).mpr hp
 
 theorem val_size_le_of_toPoly_natDegree_le {F : Type*}
-    [Field F] [BEq F] [LawfulBEq F]
+    [Semiring F] [BEq F] [LawfulBEq F]
     {p q : CPolynomial F} (hq : q ≠ 0)
     (hdegree : p.toPoly.natDegree ≤ q.toPoly.natDegree) :
     p.val.size ≤ q.val.size := by
-  by_cases hp : p = 0
-  · subst p
-    change 0 ≤ q.val.size
-    exact Nat.zero_le _
-  · rw [val_size_eq_natDegree_add_one_of_ne_zero hp,
-      val_size_eq_natDegree_add_one_of_ne_zero hq]
-    rw [CPolynomial.natDegree_toPoly p, CPolynomial.natDegree_toPoly q]
-    omega
+  rw [← CPolynomial.natDegree_toPoly, ← CPolynomial.natDegree_toPoly] at hdegree
+  rw [val_size_eq_natDegree_add_one_of_ne_zero hq]
+  exact (size_le_natDegree_add_one p).trans (Nat.succ_le_succ hdegree)
 
 theorem val_size_lt_of_toPoly_degree_lt {F : Type*}
-    [Field F] [BEq F] [LawfulBEq F]
+    [Semiring F] [BEq F] [LawfulBEq F]
     {p q : CPolynomial F} (hq : q ≠ 0)
     (hdegree : p.toPoly.degree < q.toPoly.degree) :
     p.val.size < q.val.size := by
-  by_cases hp : p = 0
-  · subst p
-    cases hs : q.val.size with
-    | zero =>
-        apply False.elim
-        apply hq
-        apply CPolynomial.ext
-        exact Array.eq_empty_of_size_eq_zero hs
-    | succ n =>
-        change (0 : Nat) < n + 1
-        exact Nat.zero_lt_succ n
-  · rw [val_size_eq_natDegree_add_one_of_ne_zero hp,
-      val_size_eq_natDegree_add_one_of_ne_zero hq]
-    rw [CPolynomial.natDegree_toPoly p, CPolynomial.natDegree_toPoly q]
-    have hpPoly : p.toPoly ≠ 0 := (CPolynomial.toPoly_eq_zero_iff p).not.mpr hp
-    have hqPoly : q.toPoly ≠ 0 := (CPolynomial.toPoly_eq_zero_iff q).not.mpr hq
-    rw [Polynomial.degree_eq_natDegree hpPoly, Polynomial.degree_eq_natDegree hqPoly] at hdegree
-    have hnat : p.toPoly.natDegree < q.toPoly.natDegree := by
-      exact_mod_cast hdegree
-    omega
+  rw [val_size_eq_natDegree_add_one_of_ne_zero hq, Nat.lt_succ_iff,
+    size_le_iff_degree_lt, degree_toPoly, natDegree_toPoly]
+  rwa [Polynomial.degree_eq_natDegree ((toPoly_eq_zero_iff q).not.mpr hq)] at hdegree
 
 theorem monicNormalize_size_le_self {F : Type*}
     [Field F] [BEq F] [LawfulBEq F] (p : CPolynomial F) :

@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+import CompPoly.Univariate.Size
 public import CompPoly.Univariate.DivisionCorrectness
 public import CompPoly.Univariate.Lagrange
 public import CompPoly.Univariate.ToPoly.Degree
@@ -72,17 +73,15 @@ abbrev DegreeLT (R : Type*) [Zero R] (n : ℕ) : Type _ :=
 /-- `degreeLT n` is closed under negation. -/
 theorem neg_mem_degreeLT {R : Type*} [Ring R] [BEq R] [LawfulBEq R] {n : ℕ} {p : CPolynomial R}
     (hp : p ∈ degreeLT (R := R) n) : -p ∈ degreeLT (R := R) n := by
-  rw [degreeLT_toPoly] at hp ⊢
-  rw [toPoly_neg]
-  exact Submodule.neg_mem _ hp
+  rw [mem_degreeLT_iff_size_le] at hp ⊢
+  exact (size_neg p).trans_le hp
 
 /-- `degreeLT n` is closed under subtraction. -/
 theorem sub_mem_degreeLT {R : Type*} [Ring R] [BEq R] [LawfulBEq R] {n : ℕ}
     {p q : CPolynomial R} (hp : p ∈ degreeLT (R := R) n) (hq : q ∈ degreeLT (R := R) n) :
     p - q ∈ degreeLT (R := R) n := by
-  rw [degreeLT_toPoly] at hp hq ⊢
-  rw [toPoly_sub]
-  exact Submodule.sub_mem _ hp hq
+  rw [mem_degreeLT_iff_size_le] at hp hq ⊢
+  exact (size_sub_le p q).trans (max_le hp hq)
 
 /-- The product of a polynomial of degree less than `m` and a polynomial of degree less than `n`
 has degree less than `m + n - 1`. The bound also holds when `m` or `n` is zero, because a factor
@@ -90,19 +89,8 @@ is then zero. -/
 theorem mul_mem_degreeLT {R : Type*} [Semiring R] [BEq R] [LawfulBEq R] {m n : ℕ}
     {p q : CPolynomial R} (hp : p ∈ degreeLT (R := R) m) (hq : q ∈ degreeLT (R := R) n) :
     p * q ∈ degreeLT (R := R) (m + n - 1) := by
-  rw [degreeLT_toPoly, Polynomial.mem_degreeLT] at hp hq ⊢
-  rw [toPoly_mul]
-  by_cases hp0 : p.toPoly = 0
-  · rw [hp0, MulZeroClass.zero_mul, Polynomial.degree_zero]
-    exact WithBot.bot_lt_coe _
-  by_cases hq0 : q.toPoly = 0
-  · rw [hq0, MulZeroClass.mul_zero, Polynomial.degree_zero]
-    exact WithBot.bot_lt_coe _
-  have hpm := (Polynomial.natDegree_lt_iff_degree_lt hp0).mpr hp
-  have hqn := (Polynomial.natDegree_lt_iff_degree_lt hq0).mpr hq
-  have hlt : (p.toPoly * q.toPoly).natDegree < m + n - 1 :=
-    Polynomial.natDegree_mul_le.trans_lt (by omega)
-  exact Polynomial.degree_le_natDegree.trans_lt (by exact_mod_cast hlt)
+  rw [mem_degreeLT_iff_size_le] at hp hq ⊢
+  exact (size_mul_le p q).trans (Nat.sub_le_sub_right (Nat.add_le_add hp hq) 1)
 
 /-! ### Division by a monic polynomial -/
 
