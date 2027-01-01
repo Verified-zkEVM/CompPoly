@@ -11,7 +11,7 @@ import CompPoly.Univariate.Size
 # Stored sizes through the public canonical polynomial API
 
 The degree tests use only a zero on the coefficient type. The zero polynomial and
-a nonzero constant explain why a zero cap cannot be treated as a degree bound.
+a nonzero constant explain why a zero cap cannot be treated as a strict natural-degree bound.
 -/
 
 public section
