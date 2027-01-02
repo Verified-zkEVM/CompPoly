@@ -115,6 +115,7 @@ a context instance and inherits every theorem.
 | Candidate filtering | `Filter.lean`, `FilterCorrectness.lean` | `gsFilteredCore_sound`, `mem_gsFilteredCore_iff`, `gsFilteredCore_complete_of_enough_matches` |
 | Concrete instances | `Implementations.lean` | named dense / Lee-O'Sullivan / Roth-Ruckenstein combinations with specialized correctness theorems |
 | Executable API | `Executable.lean` | `GSReceivedWord`, `GSExecParams`, `GSParamSelector`, `decodeWithParams`, `decode` |
+| Parameter selection | `ParamSelection.lean` | `GSExecParams.AdequateFor`, `johnsonExecParams`, `johnsonParamSelector`, `decodeAgreement`, `mem_decode_johnsonParamSelector_iff`, `mem_decodeAgreement_johnsonParamSelector_iff` |
 | Shared helpers | `Polynomial.lean`, `PolynomialCorrectness.lean`, `Util.lean` | polynomial operations used by both kernels |
 
 ### Interpolation backends

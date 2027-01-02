@@ -17,6 +17,7 @@ public import CompPolyTests.Bivariate.GuruswamiSudan.Hasse
 public import CompPolyTests.Bivariate.GuruswamiSudan.Interpolation.ApproximantBasis
 public import CompPolyTests.Bivariate.GuruswamiSudan.Interpolation.Dense
 public import CompPolyTests.Bivariate.GuruswamiSudan.Interpolation.LeeOSullivan
+public import CompPolyTests.Bivariate.GuruswamiSudan.ParamSelection
 public import CompPolyTests.Bivariate.GuruswamiSudan.Root.Alekhnovich
 public import CompPolyTests.Bivariate.GuruswamiSudan.Root.FieldRoots.KoalaBear
 public import CompPolyTests.Bivariate.GuruswamiSudan.Root.RothRuckenstein

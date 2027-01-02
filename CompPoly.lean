@@ -44,6 +44,7 @@ public import CompPoly.Bivariate.GuruswamiSudan.Interpolation.LeeOSullivan.Corre
 public import CompPoly.Bivariate.GuruswamiSudan.Interpolation.LeeOSullivan.Correctness.Soundness
 public import CompPoly.Bivariate.GuruswamiSudan.Interpolation.WitnessDivisibility
 public import CompPoly.Bivariate.GuruswamiSudan.Interpolation.WitnessDivisibilityCorrectness
+public import CompPoly.Bivariate.GuruswamiSudan.ParamSelection
 public import CompPoly.Bivariate.GuruswamiSudan.Polynomial
 public import CompPoly.Bivariate.GuruswamiSudan.PolynomialCorrectness
 public import CompPoly.Bivariate.GuruswamiSudan.Root.Alekhnovich.Algorithm
